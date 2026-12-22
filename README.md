@@ -112,7 +112,8 @@ Dados brutos em `docs/desempenho-bruto.json`.
 | Baixar a base inteira em GeoJSON compactado, para comparar | 226 MB |
 | Tamanho do site | 241 MB em 7.062 arquivos |
 
-Não inclui a leitura do servidor oficial: cerca de 45 páginas de 10 mil imóveis para Santa Catarina, com 1,5 segundo de pausa entre elas.
+No site do país os arquivos de cada município viajam juntos e comprimidos: ver um imóvel baixa 230 KB na mediana de Santa Catarina, contra 250 MB do
+arquivo oficial do estado. Não inclui a leitura do servidor oficial: cerca de 45 páginas de 10 mil imóveis para Santa Catarina, com 1,5 segundo de pausa entre elas.
 
 ## Quanto custa manter o país inteiro
 
