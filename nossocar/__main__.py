@@ -26,6 +26,7 @@ def main():
     s = p.add_subparsers(dest="cmd", required=True)
     a = s.add_parser("atualizar", help="lê a fonte e publica uma nova versão se algo mudou")
     a.add_argument("--config", default="config/nossocar.toml")
+    a.add_argument("--prodes", help="arquivo do comando prodes, para cruzar a terra que saiu com o desmatamento visto por satélite")
     a.add_argument("--uf", help="estado a ler, no lugar do que está na configuração")
     a.add_argument("--saida", default="publico")
     a.add_argument("--data", default=date.today().isoformat())
@@ -89,7 +90,7 @@ def main():
             cfg["uf"], o.data = fonte.ficha["uf"], fonte.ficha["data"]
         else:
             fonte = FonteArquivo(o.arquivo, o.municipios) if o.arquivo else FonteWFS(cfg["fonte"], cfg["uf"])
-        e = atualizar(cfg, o.saida, fonte, o.data, aceitar=o.aceitar, nota=o.nota)
+        e = atualizar(cfg, o.saida, fonte, o.data, aceitar=o.aceitar, nota=o.nota, prodes=o.prodes)
         print(json.dumps(e, ensure_ascii=False, indent=1))
         # Bloqueio e fonte fora do ar terminam com código 3: o agendador abre um aviso.
         return 0 if e["resultado"] in ("publicada", "sem_mudanca") else 3

@@ -31,7 +31,7 @@ def leitor(origem):
     ordem, guardado = {}, {}
 
     def ler(p):
-        ibge = p.split("/")[1][:7] if re.match(r"(imoveis|municipios|mapas|historico|contornos)/\d{7}", p) else None
+        ibge = p.split("/")[1][:7] if re.match(r"(imoveis|municipios|mapas|historico|contornos|cruzamentos)/\d{7}", p) else None
         if not ibge:
             return gzip.decompress(cru(p + ".gz")) if p.endswith("-arquivos.json") else cru(p)
         if not ordem:
@@ -52,7 +52,7 @@ def leitor(origem):
 def _abre(b):
     """Separa os arquivos de um pacote sem mudar nenhum byte deles."""
     r = {}
-    for parte in re.split(rb',\n(?="(?:imoveis|municipios|mapas|historico|contornos)/)', b[2:-3]):
+    for parte in re.split(rb',\n(?="(?:imoveis|municipios|mapas|historico|contornos|cruzamentos)/)', b[2:-3]):
         nome, conteudo = parte.split(b":", 1)
         r[json.loads(nome)] = conteudo + b"\n"
     return r

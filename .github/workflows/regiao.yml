@@ -52,6 +52,8 @@ jobs:
           dia=$(basename "${p:-}" .leitura.gz | cut -c4-)
           ultima=$(python -c "import json; print(json.load(open('publico/v1/atual.json'))['ultima_execucao'])" 2>/dev/null || true)
           if [ -z "$p" ] || [[ ! "$dia" > "$ultima" ]]; then echo "nova=" >> "$GITHUB_OUTPUT"; echo "$UF: nada novo para publicar"; else echo "nova=$p" >> "$GITHUB_OUTPUT"; fi
+      - name: Buscar o desmatamento medido pelo INPE
+        run: curl -sfL "https://raw.githubusercontent.com/nossocar/nossocar/prodes/$UF.gz" -o prodes.gz || rm -f prodes.gz
       - name: Ler, conferir, comparar e publicar
         if: vars.EXECUTOR != '' || steps.leitura.outputs.nova != ''
         id: ciclo
@@ -62,7 +64,8 @@ jobs:
           NOSSOCAR_EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set +e
-          python -m nossocar atualizar --uf "$UF" --saida ../publico ${LEITURA:+--arquivo "$LEITURA"} ${ACEITAR:+--aceitar "$ACEITAR"} | tee ../resultado.json
+          PRODES=$(ls ../prodes.gz 2>/dev/null)
+          python -m nossocar atualizar --uf "$UF" --saida ../publico ${PRODES:+--prodes "$PRODES"} ${LEITURA:+--arquivo "$LEITURA"} ${ACEITAR:+--aceitar "$ACEITAR"} | tee ../resultado.json
           codigo=${PIPESTATUS[0]}
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
           test "$codigo" = 0 || test "$codigo" = 3

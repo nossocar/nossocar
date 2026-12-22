@@ -484,3 +484,19 @@ def test_dia_no_horario_de_brasilia():
     assert modelo.data("2016-12-10T01:30:00Z") == "2016-12-09"           # 23h30, no horário de verão
     assert modelo.data("2016-05-19T13:11:55.185Z") == modelo.data("2016-05-19") == "2016-05-19"
     assert modelo.data("19/05") is None
+
+
+def test_cruzamento_com_satelite(tmp_path):
+    """Metade da terra que saiu está desmatada: o corte por linhas acha a metade, sem contar o que ficou nem anos antigos."""
+    import gzip
+    from nossocar import cruzamento
+    ret = lambda x0, x1: [[[(x0, -27.0), (x1, -27.0), (x1, -26.99), (x0, -26.99), (x0, -27.0)]]]
+    f = tmp_path / "p.gz"
+    with gzip.open(f, "wt") as g:
+        for ano, x0, x1 in ((2015, -49.995, -49.985), (2016, -49.995, -49.985), (2006, -50.0, -49.98)):   # dois anos no mesmo lugar contam uma vez
+            g.write(json.dumps([ano, None, geo.codificar(ret(x0, x1), 5)]) + "\n")
+    assert cruzamento.abrir(str(f)) == 2
+    fora, dentro, anos = cruzamento.cruzar(ret(-50.0, -49.98), ret(-50.0, -49.99))
+    assert fora == pytest.approx(geo.area(ret(-49.99, -49.985)), rel=.01) and dentro == 0 and anos == [2015, 2016]
+    assert cruzamento.cruzar(ret(-50.0, -49.99), ret(-50.0, -49.98))[1] == pytest.approx(fora, rel=.01)
+    assert cruzamento.cruzar(ret(-51.0, -50.9), ret(-51.0, -50.95)) == (0, 0, [])

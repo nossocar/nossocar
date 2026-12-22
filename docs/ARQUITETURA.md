@@ -54,6 +54,13 @@ sem acento em algumas cópias.
 Conferência independente, em Santa Catarina inteira: dos 14.371 contornos que mudaram entre 02/08 e 17/12/2026, 14.361 têm
 retificação posterior a 1º de agosto no arquivo oficial.
 
+## Película e satélite
+
+`python -m nossocar prodes UF` baixa os polígonos do PRODES (INPE, TerraBrasilis). A cada publicação, `cruzamento.py` mede, com as mesmas linhas
+de corte da película, quanto da terra que saiu ou entrou em cada contorno tem desmatamento de 2009 em diante. O ano do PRODES vai de agosto a
+julho, então 2009 começa logo depois de 22/07/2008, o marco do Código Florestal. Menos de 0,1 ha é ignorado. O resultado vai para
+`cruzamentos/{ibge}.json`, entra na lista de impressões digitais, e o manifesto guarda o SHA-256 do arquivo do INPE usado.
+
 ## Memória das datas
 
 No arquivo oficial, a data de criação de um cadastro retificado é a da última retificação, o que encurta a espera aparente. A data

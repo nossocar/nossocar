@@ -40,7 +40,7 @@ def dados(origem, b, gz=False):
     for i, m in enumerate(json.load(open(os.path.join(v1, man), encoding="utf-8"))["municipios"]):
         c = m["ibge"]
         nomes = [f"municipios/{c}.json", f"historico/{c}.json", f"mapas/{c}.json"]
-        nomes += [f"contornos/{c}.json"] if os.path.exists(os.path.join(v1, "contornos", c + ".json")) else []
+        nomes += [f"{p}/{c}.json" for p in ("contornos", "cruzamentos") if os.path.exists(os.path.join(v1, p, c + ".json"))]
         nomes += [f"imoveis/{c}/{n}" for n in sorted(os.listdir(os.path.join(v1, "imoveis", c)))]
         _grava(os.path.join(b, "d", f"{i}.json"), _junta(v1, nomes), gz)
         t = sum(os.path.getsize(os.path.join(v1, n)) for n in nomes[:2])

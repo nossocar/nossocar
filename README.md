@@ -14,6 +14,9 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 1. **Película do imóvel.** Guarda cada versão do contorno e mostra a terra que saiu ou entrou, com a área e as datas.
    Em Santa Catarina, entre 02/08 e 17/12/2026, 14.371 imóveis mudaram de contorno e 84.389 ha ficaram de fora.
    Em 14.361 deles (99,9%), o arquivo oficial registra retificação depois de 1º de agosto.
+   **Cruza com o satélite.** O INPE mede o desmatamento (PRODES). Em 929 imóveis catarinenses, 2.137 ha da terra que saiu têm desmatamento
+   registrado depois de julho de 2008. É uma ordem para conferir, não uma acusação: na soma do estado, a proporção (2,5% da terra que
+   saiu) é parecida com a do território em geral, então os números não mostram intenção.
 2. **Comprovante com QR.** O produtor leva uma folha; quem recebe aponta o celular e descobre se ela bate com a base.
 3. **Carteira confidencial.** Um banco ou órgão acompanha a lista de imóveis que lhe interessa sem enviar a lista a ninguém.
 4. **Amostra que ninguém escolhe.** O sorteio nasce da impressão digital da publicação. Qualquer pessoa refaz e chega à mesma lista.

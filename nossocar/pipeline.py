@@ -1,4 +1,5 @@
 """Ciclo completo: ler, conferir, comparar, publicar e registrar. Sem nenhuma etapa manual."""
+import hashlib
 import json
 import math
 import os
@@ -8,7 +9,7 @@ import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 
-from . import VERSAO, merkle
+from . import VERSAO, cruzamento, merkle
 from .diferencas import comparar, merece_atencao
 from .fonte import FonteIndisponivel
 from .modelo import CAMPOS_FONTE, canonico, codigo_ibge_do, sha, texto
@@ -65,7 +66,7 @@ def disjuntor(cfg, contagem, lidos, anunciado, anterior):
     return m[:8]
 
 
-def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=None, nota=None):
+def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=None, nota=None, prodes=None):
     inicio = time.time()
     v1 = os.path.join(saida, "v1")
     os.makedirs(v1, exist_ok=True)
@@ -179,6 +180,23 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
             gravar(os.path.join(preparo, "historico", r["ibge"] + ".json"),
                    "[\n" + ",\n".join(canonico(h) for h in hist) + "\n]\n" if hist else "[]\n")
         gravar(os.path.join(preparo, "panorama.json"), "{\n" + ",\n".join(f'"{k}":{canonico(v)}' for k, v in sorted(panorama.items())) + "\n}\n")
+        satelite, vistos = None, []
+        if prodes:              # a terra que saiu ou entrou, desde a primeira publicação, contra o desmatamento visto pelo INPE
+            alvos = [(r["ibge"], preparo) for r in res if r["n_contornos"]]
+            por = {}
+            with ProcessPoolExecutor(processos, initializer=cruzamento.abrir, initargs=(prodes,)) as ex:
+                for ibge, linhas in ex.map(cruzamento.municipio, alvos, chunksize=2):
+                    por[ibge] = len(linhas)
+                    vistos += linhas
+                    if linhas:
+                        gravar(os.path.join(preparo, "cruzamentos", ibge + ".json"), "[\n" + ",\n".join(canonico(x) for x in linhas) + "\n]\n")
+            for r in res:
+                r["n_satelite"] = por.get(r["ibge"], 0)
+            vistos.sort(key=lambda x: (-x[2], x[0], x[1]))
+            fora = [x for x in vistos if x[2] >= cruzamento.MINIMO]
+            with open(prodes, "rb") as f:
+                satelite = {"fonte": "PRODES/INPE", "arquivo": hashlib.file_digest(f, "sha256").hexdigest(), "desde": cruzamento.DESDE,
+                            "n": len(fora), "fora_m2": sum(x[2] for x in fora), "saiu_m2": sum(x[5] for x in fora)}
         recortes.sort(key=lambda c: (-c[1], c[0]))
         atencao.sort(key=lambda e: (-abs((e[3] or 0) - (e[2] or 0)) if e[1] in ("area", "saiu") else 0, e[0]))
         gravar(os.path.join(preparo, "mudancas", f"{num:06d}.json"), canonico({
@@ -188,6 +206,7 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
             "atencao": atencao[:LIMITE_ATENCAO],
             "contornos": {"n": len(recortes), "saiu_m2": sum(c[1] for c in recortes), "entrou_m2": sum(c[2] for c in recortes),
                           "maiores": recortes[:LIMITE_ATENCAO]},
+            **({"satelite": {**satelite, "maiores": vistos[:LIMITE_ATENCAO]}} if satelite else {}),
             "municipios": {r["ibge"]: len(r["eventos"]) for r in res if r["eventos"]}}) + "\n")
 
         arquivos = {}
@@ -211,9 +230,10 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
             "software": {"versao": VERSAO, "codigo": assinatura_do_codigo(), "commit": os.environ.get("GITHUB_SHA")},
             "quarentena": quarentena, "datas_lembradas": sum(r["lembradas"] for r in res), "sem_data": sem_data, "regras": regras, "mudancas": contas, "atencao": len(atencao),
             "arquivos": {"n": len(arquivos), "bytes": sum(a[1] for a in arquivos.values()), "lista": sha(lista)},
-            "grupos": grupos,
+            "grupos": grupos, **({"satelite": satelite} if satelite else {}),
             "municipios": [{**{k: r[k] for k in ("ibge", "nome", "n", "raiz", "area_m2", "area_max", "matriz",
-                                                 "com_alerta", "x", "y", "mf_ha", "fila")}, "grupo": grupo[r["ibge"]], "contornos": r["n_contornos"]}
+                                                 "com_alerta", "x", "y", "mf_ha", "fila")}, "grupo": grupo[r["ibge"]], "contornos": r["n_contornos"],
+                            **({"satelite": r["n_satelite"]} if satelite else {})}
                            for r in res]}) + "\n"
         gravar(os.path.join(preparo, "publicacoes", f"{num:06d}.json"), manifesto)
 
@@ -226,6 +246,7 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
                 p = os.path.join(v1, d, i + ".json")
                 if os.path.exists(p):
                     os.remove(p)
+        shutil.rmtree(os.path.join(v1, "cruzamentos"), ignore_errors=True)     # refeito inteiro a cada publicação
         shutil.copytree(preparo, v1, dirs_exist_ok=True)
         novo = {**atual, "publicacao": num, "manifesto": sha(manifesto), "data": hoje}
         mais = {"aceite": aceitar} if aceitar else {}
