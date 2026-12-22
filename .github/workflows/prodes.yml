@@ -6,6 +6,9 @@ on:
       ufs: { description: "Siglas separadas por espaço", required: true, default: "SC" }
 permissions:
   contents: write
+concurrency:
+  group: prodes
+  cancel-in-progress: false
 jobs:
   prodes:
     runs-on: ubuntu-latest
@@ -14,9 +17,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - env: { UFS: "${{ inputs.ufs }}" }
-        run: for uf in $UFS; do python -m nossocar prodes "$uf" "/tmp/prodes/$uf.gz"; done
-      - run: |
+      - name: Baixar e guardar, um estado por vez
+        env: { UFS: "${{ inputs.ufs }}" }
+        run: |
           git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
-          git fetch -q --depth 1 origin prodes && git checkout -q -f -B prodes FETCH_HEAD || { git checkout -q --orphan prodes && git rm -rfq .; }
-          cp /tmp/prodes/*.gz . && git add *.gz && git commit -qm "PRODES de $(date -u +%F)" && git push -f origin prodes
+          git fetch -q --depth 1 origin prodes && git worktree add -q -B prodes /tmp/ramo FETCH_HEAD
+          faltou=""
+          for uf in $UFS; do
+            python -m nossocar prodes "$uf" "/tmp/prodes/$uf.gz" || { faltou="$faltou $uf"; continue; }
+            cp "/tmp/prodes/$uf.gz" /tmp/ramo/
+            git -C /tmp/ramo add "$uf.gz"
+            git -C /tmp/ramo diff --cached --quiet || { git -C /tmp/ramo commit -qm "PRODES de $uf em $(date -u +%F)" && git -C /tmp/ramo push -q origin prodes; }
+          done
+          test -z "$faltou" || { echo "::error::Sem resposta para:$faltou"; exit 1; }

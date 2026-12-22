@@ -9,9 +9,9 @@ import os
 
 from . import geo
 from .modelo import GEOM
+from .prodes import DESDE
 from .publicar import ler_particoes
 
-DESDE = 2009            # o ano do PRODES vai de agosto a julho: 2009 começa depois de 22/07/2008
 CELULA = 0.02           # graus; tamanho do quadrado do índice
 _indice = None
 

@@ -12,6 +12,7 @@ import urllib.request
 
 from . import geo
 
+DESDE = 2009            # o ano do PRODES vai de agosto a julho: 2009 começa depois de 22/07/2008, o marco do Código Florestal
 BASE = "https://terrabrasilis.dpi.inpe.br/geoserver/"
 CAMADAS = {"mata-atlantica": "prodes-mata-atlantica-nb:yearly_deforestation", "cerrado": "prodes-cerrado-nb:yearly_deforestation",
            "caatinga": "prodes-caatinga-nb:yearly_deforestation", "pampa": "prodes-pampa-nb:yearly_deforestation",
@@ -21,8 +22,14 @@ BIOMAS = {"SC": ["mata-atlantica"], "PR": ["mata-atlantica", "cerrado"], "RS": [
           "DF": ["cerrado"], "MS": ["cerrado", "mata-atlantica", "pantanal"], "MT": ["amazonia", "cerrado", "pantanal"],
           "BA": ["mata-atlantica", "cerrado", "caatinga"], "SE": ["mata-atlantica", "caatinga"], "AL": ["mata-atlantica", "caatinga"],
           "PE": ["mata-atlantica", "caatinga"], "PB": ["mata-atlantica", "caatinga"], "RN": ["mata-atlantica", "caatinga"], "CE": ["caatinga"],
-          "PI": ["caatinga", "cerrado"], "MA": ["amazonia", "cerrado", "caatinga"], "TO": ["cerrado", "amazonia"], "PA": ["amazonia"],
-          "AM": ["amazonia"], "AC": ["amazonia"], "RO": ["amazonia"], "RR": ["amazonia"], "AP": ["amazonia"]}
+          "PI": ["caatinga", "cerrado"], "MA": ["amazonia", "cerrado", "caatinga"], "TO": ["cerrado", "amazonia"], "PA": ["amazonia", "cerrado"],
+          "AM": ["amazonia"], "AC": ["amazonia"], "RO": ["amazonia", "cerrado"], "RR": ["amazonia"], "AP": ["amazonia"]}
+# Cada camada escreve o estado do seu jeito: "GO" na Mata Atlântica, "GOIÁS" no Cerrado. O filtro aceita os dois.
+NOMES = {"AC": "ACRE", "AL": "ALAGOAS", "AM": "AMAZONAS", "AP": "AMAPÁ", "BA": "BAHIA", "CE": "CEARÁ", "DF": "DISTRITO FEDERAL",
+         "ES": "ESPÍRITO SANTO", "GO": "GOIÁS", "MA": "MARANHÃO", "MG": "MINAS GERAIS", "MS": "MATO GROSSO DO SUL", "MT": "MATO GROSSO",
+         "PA": "PARÁ", "PB": "PARAÍBA", "PE": "PERNAMBUCO", "PI": "PIAUÍ", "PR": "PARANÁ", "RJ": "RIO DE JANEIRO",
+         "RN": "RIO GRANDE DO NORTE", "RO": "RONDÔNIA", "RR": "RORAIMA", "RS": "RIO GRANDE DO SUL", "SC": "SANTA CATARINA",
+         "SE": "SERGIPE", "SP": "SÃO PAULO", "TO": "TOCANTINS"}
 
 
 def baixar(uf, destino, pagina=5000, pausa=2, avisa=print):
@@ -33,7 +40,7 @@ def baixar(uf, destino, pagina=5000, pausa=2, avisa=print):
             camada, i = CAMADAS[bioma], 0
             while True:
                 q = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": camada, "outputFormat": "application/json",
-                     "srsName": "EPSG:4674", "sortBy": "uuid", "count": pagina, "startIndex": i, "cql_filter": f"state='{uf}'"}
+                     "srsName": "EPSG:4674", "sortBy": "uuid", "count": pagina, "startIndex": i, "cql_filter": f"state IN ('{uf}','{NOMES[uf]}') AND year>={DESDE}"}
                 url = BASE + camada.split(":")[0] + "/ows?" + urllib.parse.urlencode(q)
                 for t in range(6):
                     try:
@@ -53,6 +60,8 @@ def baixar(uf, destino, pagina=5000, pausa=2, avisa=print):
                 i += len(j["features"])
                 avisa(f"{uf} {bioma}: {i} de {j.get('numberMatched')}")
                 if len(j["features"]) < pagina:
+                    if i != j.get("numberMatched"):
+                        raise ValueError(f"{uf} {bioma}: a fonte anunciou {j.get('numberMatched')} polígonos e entregou {i}")
                     break
                 time.sleep(pausa)
     return total

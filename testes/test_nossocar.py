@@ -523,3 +523,26 @@ def test_com_quem_esta_a_bola():
 def test_coordenada_fora_do_brasil_e_desenho_invalido():
     assert geo.valido([[QUAD]])
     assert not geo.valido([[[(x, 236420472.0 if i == 2 else y) for i, (x, y) in enumerate(QUAD)]]])
+
+
+def test_prodes_aceita_sigla_e_nome_do_estado(tmp_path, monkeypatch):
+    """O Cerrado e o Pampa gravam o estado por extenso. Só com a sigla, quase todo o bioma ficava de fora."""
+    import io
+    import urllib.parse
+    from nossocar import prodes
+    pedidos = []
+
+    def responde(req, timeout):
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(req.full_url).query))
+        pedidos.append(q["cql_filter"])
+        x = {"properties": {"year": 2012, "image_date": "2012-08-01"},
+             "geometry": {"type": "Polygon", "coordinates": [[[-50, -15], [-49.9, -15], [-49.9, -14.9], [-50, -15]]]}}
+        return io.BytesIO(json.dumps({"features": [x], "numberMatched": anunciado}).encode())
+    monkeypatch.setattr(prodes.urllib.request, "urlopen", responde)
+    anunciado = 1
+    assert prodes.baixar("GO", str(tmp_path / "GO.gz"), avisa=lambda *_: None) == 2
+    assert all("'GO'" in p and "'GOIÁS'" in p and "2009" in p for p in pedidos)
+    assert set(prodes.NOMES) == set(prodes.BIOMAS) and len(prodes.NOMES) == 27
+    anunciado = 7                       # entrega incompleta não passa em silêncio
+    with pytest.raises(ValueError):
+        prodes.baixar("GO", str(tmp_path / "GO2.gz"), avisa=lambda *_: None)
