@@ -9,19 +9,20 @@ TIPOS = {"novo": "Cadastro novo", "saiu": "Saiu da base", "cancelado": "Cancelad
 def comparar(antes, depois, mexeu=(), desde=None):
     """Recebe {codigo: registro} e os códigos com contorno realmente alterado. Devolve [codigo, tipo, valor_antes, valor_depois].
 
-    Com `desde` (a fonte mudou de formato entre as duas publicações), mudança de situação ou de etapa só vale se o
+    Com `desde` (a fonte mudou de formato entre as duas publicações), cadastro novo e mudança de situação ou de etapa só valem se o
     cadastro tiver data oficial a partir desse dia: arquivos diferentes do mesmo órgão podem trazer códigos diferentes
     para o mesmo estado, e isso não é um fato novo. O que ficou de fora volta marcado como "sem_data"."""
     ev = []
     for c in sorted(set(antes) | set(depois)):
         a, d = antes.get(c), depois.get(c)
+        datado = desde is None or (d is not None and max(d[ATU] or "", d[CRI] or "") >= desde)
         if a is None:
-            ev.append([c, "novo", None, d[AREA]])
+            # O serviço ao vivo traz os cancelados e o arquivo do portal não: aparecer já cancelado não é cadastro novo.
+            ev.append([c, "novo" if datado and d[SIT] != "CA" else "sem_data", None, d[AREA]])
         elif d is None:
             # O arquivo oficial baixado do portal não traz os cancelados: não é um cadastro que sumiu.
             ev.append([c, "cancelado" if a[SIT] == "CA" else "saiu", a[AREA], None])
         elif a != d:
-            datado = desde is None or max(d[ATU] or "", d[CRI] or "") >= desde
             if a[SIT] != d[SIT]:
                 ev.append([c, "situacao" if datado else "sem_data", a[SIT], d[SIT]])
             if a[AREA] != d[AREA]:

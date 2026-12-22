@@ -500,3 +500,14 @@ def test_cruzamento_com_satelite(tmp_path):
     assert fora == pytest.approx(geo.area(ret(-49.99, -49.985)), rel=.01) and dentro == 0 and anos == [2015, 2016]
     assert cruzamento.cruzar(ret(-50.0, -49.99), ret(-50.0, -49.98))[1] == pytest.approx(fora, rel=.01)
     assert cruzamento.cruzar(ret(-51.0, -50.9), ret(-51.0, -50.95)) == (0, 0, [])
+
+
+def test_cancelado_que_reaparece_nao_e_novo():
+    base_ = ["SC-4209102-" + "A" * 32, "CA", "IRU", "x", "2016-01-01", None, 100, 100, None, None, "", None]
+    ativo = [*base_[:1], "AT", *base_[2:]]
+    recente = [*ativo[:4], "2026-12-18", *ativo[5:]]
+    c = base_[0]
+    assert comparar({}, {c: base_})[0][1] == "sem_data"
+    assert comparar({}, {c: ativo})[0][1] == "novo"
+    assert comparar({}, {c: ativo}, desde="2026-12-17")[0][1] == "sem_data"      # já existia: só o outro arquivo não trazia
+    assert comparar({}, {c: recente}, desde="2026-12-17")[0][1] == "novo"

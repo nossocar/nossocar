@@ -21,6 +21,7 @@ case "$1" in
 buscar)
   mkdir -p "$3"
   n=$(nomes estado | grep -E "^estado-$2-" | tail -1 || true)
+  [ -z "${RECOMECAR:-}" ] || n=       # refaz a história a partir do que foi entregue por git; as versões antigas continuam guardadas
   if [ -n "$n" ]; then gh release download "$T" -R "$R" -p "$n" -O - | tar xz -C "$3"
   else                        # a história trazida de fora da nuvem, só na primeira vez
     t=$(mktemp -d); n=$(ramo "estado-$2-" 'tar\.gz' "$t")

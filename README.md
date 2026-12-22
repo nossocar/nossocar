@@ -131,8 +131,8 @@ Não inclui a leitura do servidor oficial: cerca de 45 páginas de 10 mil imóve
 - **O que a prova de ausência diz.** Que o código não estava naquela publicação. Não diz por quê, nem que ele nunca existiu.
 - **Tempo de fila é aproximado.** A base pública não informa a entrada em cada etapa. No arquivo oficial, a data de criação de um
   cadastro retificado é a da última retificação. A do primeiro envio só aparece quando uma versão guardada a trouxe (147.665 casos em SC).
-- **Cancelados.** O arquivo oficial baixado do portal não traz os cancelados. Os 2.835 que existiam em agosto aparecem como
-  "Cancelado, fora da base", não como cadastro que sumiu.
+- **Cancelados.** O serviço ao vivo traz os cadastros cancelados; o arquivo do portal, não. Um cancelado que reaparece quando a fonte muda
+  não é contado como cadastro novo. Os 2.835 que existiam em agosto e não vieram no arquivo de dezembro aparecem como "Cancelado, fora da base".
 - **O que a prova garante.** Que o registro é igual ao que foi publicado naquela data. Não garante que o cadastro original esteja certo.
 
 Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md). Licença MIT.

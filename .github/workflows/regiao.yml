@@ -12,6 +12,10 @@ on:
         description: "Motivo para publicar apesar do disjuntor (fica gravado no diário)"
         required: false
         type: string
+      recomecar:
+        description: "Motivo para refazer a história do estado a partir da entregue por git (fica gravado em diarios/)"
+        required: false
+        type: string
 permissions: {}
 jobs:
   estado:
@@ -40,6 +44,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - name: Recuperar a publicação anterior
+        env: { RECOMECAR: "${{ inputs.recomecar }}" }
         run: bash codigo/ferramentas/cofre.sh buscar "$UF" "$PWD/publico"
       # O Sicar só responde a conexões feitas do Brasil. Sem um executor no país (variável EXECUTOR), esta etapa usa a leitura
       # entregue pelo coletor: python -m nossocar ler UF --enviar
@@ -97,7 +102,9 @@ jobs:
       - name: Guardar o diário no histórico do Git, uma segunda testemunha
         if: steps.auditoria.outputs.tem == '1'
         working-directory: dados
+        env: { RECOMECAR: "${{ inputs.recomecar }}" }
         run: |
+          test -z "$RECOMECAR" || { mkdir -p "diarios/$UF"; echo "$(date -u +%FT%TZ) história refeita: $RECOMECAR" >> "diarios/$UF/CORRECOES.txt"; }
           mkdir -p "diarios/$UF" && cp ../publico/v1/diario.txt ../publico/v1/atual.json "diarios/$UF/"
           git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
           git add diarios && git diff --cached --quiet || { git commit -m "$UF: execução de $(date -u +%F)" && git pull --rebase && git push; }
