@@ -477,3 +477,10 @@ def test_regioes_cobrem_o_pais():
     assert len(ufs) == len(set(ufs)) == 27
     for r, u in REGIOES.items():
         assert all(f'"{x}"' in (RAIZ / f"regioes/dados-{r}/.github/workflows/atualizar.yml").read_text() for x in u.split())
+
+
+def test_dia_no_horario_de_brasilia():
+    assert modelo.data("2016-05-19T01:11:55.185Z") == "2016-05-18"       # 22h11 do dia 18
+    assert modelo.data("2016-12-10T01:30:00Z") == "2016-12-09"           # 23h30, no horário de verão
+    assert modelo.data("2016-05-19T13:11:55.185Z") == modelo.data("2016-05-19") == "2016-05-19"
+    assert modelo.data("19/05") is None
