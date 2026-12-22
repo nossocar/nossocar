@@ -518,3 +518,8 @@ def test_com_quem_esta_a_bola():
     assert [e("Aguardando análise"), e("Em análise"), e("Aguardando análise, após revisão ou atendimento da notificação")] == [0, 0, 0]
     assert [e("Analisado, aguardando atendimento a notificação"), e("Analisado, em regularização ambiental (Lei nº 12.651/2012)")] == [1, 1]
     assert [e("Analisado, em conformidade com a Lei nº 12.651/2012"), e("Analisado sem pendências"), e("Cancelado por decisão judicial"), e(None)] == [2, 2, 3, 4]
+
+
+def test_coordenada_fora_do_brasil_e_desenho_invalido():
+    assert geo.valido([[QUAD]])
+    assert not geo.valido([[[(x, 236420472.0 if i == 2 else y) for i, (x, y) in enumerate(QUAD)]]])

@@ -106,8 +106,16 @@ def anel_valido(anel):
     return True
 
 
+BRASIL = (-74.5, -34.5, -28.0, 6.0)
+
+
 def valido(pols):
-    return bool(pols) and all(p and all(anel_valido(a) for a in p) for p in pols)
+    """Contorno que dá para usar: fechado, sem se cruzar e dentro do Brasil. A base oficial tem ao menos um imóvel do Maranhão
+    com latitude de 236 milhões de graus; sem este limite, o índice de vizinhos esgotaria a memória."""
+    if not pols or not all(p and all(anel_valido(a) for a in p) for p in pols):
+        return False
+    x0, y0, x1, y1 = limites(pols)
+    return x0 >= BRASIL[0] and y0 >= BRASIL[1] and x1 <= BRASIL[2] and y1 <= BRASIL[3]
 
 
 # --- codificação compacta: diferenças inteiras em texto (mesmo algoritmo "encoded polyline") ---
