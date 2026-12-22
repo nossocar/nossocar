@@ -307,7 +307,7 @@ const PASSOS = [
   ["Cada imóvel tem uma ficha em palavras simples.", 5500, async () => { const x = res.itens?.[0]; if (x) await abrir(`${man.uf}-${x[0].ibge}-${x[0].cod[x[1]]}`, true) }],
   ["Este aparelho confere sozinho se o registro é autêntico.", 5500, async () => { $("v-ok")?.click(); await espera(250); $("v-ok")?.scrollIntoView({ behavior: "smooth" }) }],
   ["Se alguém trocar um número, a conta não fecha.", 5500, async () => { $("v-falso")?.click() }],
-  ["O contorno antigo e o novo. A terra que saiu aparece em laranja.", 8500, async () => { const e = mudancas[man.publicacao]?.contornos?.maiores?.[0] || (await pega(`mudancas/${n6(man.publicacao)}.json`)).contornos?.maiores?.[0]; $("ficha").close(); if (e) await abrir(e[0], true) }],
+  ["O contorno antigo e o novo. A terra que saiu aparece em laranja.", 8500, async () => { $("ficha").close(); let e; for (let n = man.publicacao; n > 1 && !e; n--) { const x = await pega(`mudancas/${n6(n)}.json`); e = x.satelite?.maiores?.[0] || (x.contornos?.maiores?.[0]?.[1] > 1e6 && x.contornos.maiores[0]); if (x.satelite?.n) $("g-texto").textContent = "A terra que saiu do cadastro aparece em laranja. O satélite do INPE mostra quanto dela foi desmatado." } if (!e) return false; await abrir(e[0], true) }],
   ["Um banco acompanha seus clientes sem revelar quem são.", 8000, async () => { $("ficha").close(); location.hash = "carteira"; await espera(300); await exemploCarteira() }],
   ["O auditor recebe uma amostra que ninguém escolheu.", 5500, async () => { qa = { ...vazio(), alerta: "*", municipio: man.municipios.length > 40 ? [...man.municipios].sort((a, b) => b.com_alerta - a.com_alerta)[0].ibge : null }; sincronizaAmostra(); location.hash = "amostra"; await espera(300); await sortear(); $("s-saida").scrollIntoView({ behavior: "smooth" }) }],
   ["Tentar de novo dá a mesma lista. Não há como escolher.", 5000, async () => { await sortear(true) }],
@@ -317,7 +317,7 @@ const PASSOS = [
 async function guiar() {
   if (guia) return; const g = guia = { pausa: false }; $("guiado").hidden = false; $("g-pausa").textContent = "Pausar"; document.body.classList.add("guiando");
   for (let i = 0; i < PASSOS.length && guia === g; i++) {
-    const [t, dura, f] = PASSOS[i], ms = typeof dura === "function" ? dura() : dura; $("g-texto").textContent = t; try { await f() } catch { } let feito = 0, ant = performance.now();
+    const [t, dura, f] = PASSOS[i], ms = typeof dura === "function" ? dura() : dura; $("g-texto").textContent = t; let pula; try { pula = await f() === false } catch { } if (pula) continue; let feito = 0, ant = performance.now();
     while (feito < ms && guia === g) { await espera(60); const a = performance.now(); if (!g.pausa) feito += a - ant; ant = a; $("g-barra").style.width = (i + Math.min(1, feito / ms)) / PASSOS.length * 100 + "%" }
   }
   if (guia === g) sairGuia();
