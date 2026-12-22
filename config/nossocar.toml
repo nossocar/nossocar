@@ -1,0 +1,25 @@
+# Tudo o que muda entre ambientes fica aqui. Nenhum valor é digitado à mão durante a execução.
+uf = "SC"
+
+[fonte]
+url = "https://geoserver.car.gov.br/geoserver/sicar/ows"
+camada = "sicar:sicar_imoveis_{uf}"
+registros_por_pagina = 2000
+pausa_segundos = 1.0
+tentativas = 5
+espera_inicial_segundos = 5
+tempo_limite_segundos = 120
+identificacao = "NossoCAR/1.0 (projeto aberto, consulta de dados publicos; github.com/nossocar)"
+
+[particao]
+registros_por_arquivo = 96     # tamanho-alvo de cada arquivo de detalhe
+imoveis_no_panorama = 12000    # desenhos do mapa do estado, os maiores de cada município; ao entrar num município, todos aparecem
+
+# O disjuntor: se algum limite estourar, nada é publicado e a versão anterior continua no ar.
+[disjuntor]
+queda_total = 0.05             # a base não pode encolher mais de 5% de uma vez
+queda_municipio = 0.20         # nem um município mais de 20%
+minimo_municipio = 50          # municípios menores que isso não disparam a regra acima
+mudanca_em_massa = 0.05        # no máximo 5% dos registros mudando de situação de uma vez
+quarentena = 0.02              # no máximo 2% de linhas recusadas
+leitura_incompleta = 0.001     # diferença aceita entre o total anunciado e o lido

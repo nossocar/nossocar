@@ -1,0 +1,17 @@
+name: Testes
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install pytest
+      - run: python -m simulador.demo
+      - run: python -m pytest -q
+      - run: node --test testes/web.test.cjs

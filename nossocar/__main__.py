@@ -1,0 +1,159 @@
+import argparse
+import csv
+import json
+import os
+import sys
+import tomllib
+from datetime import date, datetime
+
+from . import amostra as am
+from . import geo
+from .carimbo import carimbar
+from .carteira import acompanhar, ler_lista
+from .empacotar import empacotar, estado, portal, regiao
+from .fonte import FonteArquivo, FonteWFS
+from .modelo import COLUNAS, GEOM, porte, PORTES, MOD
+from .pipeline import atualizar
+from .verificar import ausencia_ok, comprovante_ok, leitor, verificar
+
+
+LIMITE_SITE = 950_000_000     # a hospedagem gratuita aceita até 1 GB por site
+
+
+def main():
+    p = argparse.ArgumentParser(prog="nossocar", description="NossoCAR")
+    s = p.add_subparsers(dest="cmd", required=True)
+    a = s.add_parser("atualizar", help="lê a fonte e publica uma nova versão se algo mudou")
+    a.add_argument("--config", default="config/nossocar.toml")
+    a.add_argument("--uf", help="estado a ler, no lugar do que está na configuração")
+    a.add_argument("--saida", default="publico")
+    a.add_argument("--data", default=date.today().isoformat())
+    a.add_argument("--arquivo", help="GPKG ou GeoJSON oficial, ou pasta com vários, no lugar do serviço")
+    a.add_argument("--nota", help="origem dos dados, mostrada no site")
+    a.add_argument("--municipios", nargs="*", default=[], help="só estes códigos do IBGE (recorte de um arquivo maior)")
+    a.add_argument("--aceitar", metavar="MOTIVO", help="publica apesar do disjuntor; o motivo fica no diário")
+    a = s.add_parser("verificar", help="confere hashes, raízes e diário")
+    a.add_argument("origem", nargs="?", default="publico")
+    a.add_argument("--amostra", type=int)
+    a.add_argument("--maximo-dias", type=int, help="falha se a última execução for mais antiga que isso")
+    a = s.add_parser("comprovante", help="confere um comprovante (arquivo JSON)")
+    a.add_argument("arquivo")
+    a = s.add_parser("carimbar", help="pede a uma autoridade externa um carimbo de tempo da última linha do diário")
+    a.add_argument("origem", nargs="?", default="publico")
+    a = s.add_parser("empacotar", help="junta site e dados em poucos arquivos, para hospedagem com limite de quantidade")
+    a.add_argument("destino")
+    a.add_argument("--origem", default="publico")
+    a.add_argument("--web", default="web")
+    a = s.add_parser("portal", help="monta o site principal, que lê os sites das regiões")
+    a.add_argument("destino")
+    a.add_argument("--web", default="web")
+    a = s.add_parser("regiao", help="monta o site de dados de uma região a partir das publicações de vários estados")
+    a.add_argument("destino")
+    a.add_argument("origens", nargs="*", help="publicações a incluir ou renovar; sem nenhuma, só refaz o índice")
+    a = s.add_parser("exportar", help="exporta um município em GeoJSON ou CSV")
+    a.add_argument("ibge")
+    a.add_argument("--origem", default="publico")
+    a.add_argument("--formato", choices=["geojson", "csv"], default="geojson")
+    a = s.add_parser("carteira", help="acompanha uma lista de imóveis pedindo só blocos, nunca os códigos")
+    a.add_argument("lista", help="arquivo de texto ou CSV com os códigos")
+    a.add_argument("--origem", default="publico")
+    a.add_argument("--desde", type=int, default=0, help="número da última publicação já revisada")
+    a.add_argument("--saida", help="grava o relatório completo com as provas")
+    a = s.add_parser("amostra", help="sorteia uma amostra que qualquer pessoa consegue refazer")
+    a.add_argument("--origem", default="publico")
+    a.add_argument("--municipio")
+    a.add_argument("--situacao", nargs="*", default=[])
+    a.add_argument("--porte", nargs="*", type=int, default=[])
+    a.add_argument("--alerta")
+    a.add_argument("--area-min", type=float)
+    a.add_argument("--area-max", type=float)
+    a.add_argument("--n", type=int)
+    a.add_argument("--confianca", type=int, choices=[90, 95, 99], default=95)
+    a.add_argument("--margem", type=float, default=0.05)
+    o = p.parse_args()
+
+    if o.cmd == "atualizar":
+        cfg = tomllib.load(open(o.config, "rb"))
+        cfg["uf"] = (o.uf or cfg["uf"]).upper()
+        fonte = FonteArquivo(o.arquivo, o.municipios) if o.arquivo else FonteWFS(cfg["fonte"], cfg["uf"])
+        e = atualizar(cfg, o.saida, fonte, o.data, aceitar=o.aceitar, nota=o.nota)
+        print(json.dumps(e, ensure_ascii=False, indent=1))
+        # Bloqueio e fonte fora do ar terminam com código 3: o agendador abre um aviso.
+        return 0 if e["resultado"] in ("publicada", "sem_mudanca") else 3
+    if o.cmd == "verificar":
+        erros, r = verificar(o.origem, o.amostra)
+        if o.maximo_dias is not None:
+            dias = (date.today() - datetime.strptime(r["ultima_execucao"], "%Y-%m-%d").date()).days
+            if dias > o.maximo_dias:
+                erros.append(f"última execução há {dias} dias")
+        print(json.dumps(r, ensure_ascii=False))
+        print("\n".join(["FALHOU"] + erros) if erros else "TUDO CONFERE")
+        return 1 if erros else 0
+    if o.cmd == "comprovante":
+        c = json.load(open(o.arquivo, encoding="utf-8"))
+        lote = [i.get("comprovante") or i.get("ausencia") for i in c["itens"]] if "itens" in c else [c]
+        lote = [x for x in lote if x]
+        ok = bool(lote) and all((ausencia_ok if "bloco" in x else comprovante_ok)(x) and x["raiz"] == c["raiz"] for x in lote)
+        faltas = sum("bloco" in x for x in lote)
+        print(f"{len(lote) - faltas} registro(s) presente(s) e {faltas} ausência(s) provada(s), raiz {c['raiz'][:16]}")
+        print("COMPROVANTE VÁLIDO" if ok else "COMPROVANTE INVÁLIDO")
+        return 0 if ok else 1
+    if o.cmd == "carimbar":
+        quando = carimbar(os.path.join(o.origem, "v1"))
+        print(f"Carimbo externo de {quando}" if quando else "Sem carimbo desta vez: a autoridade não respondeu")
+        return 0
+    if o.cmd == "portal":
+        portal(o.web, o.destino)
+        return 0
+    if o.cmd == "regiao":
+        for x in o.origens:
+            estado(x, o.destino)
+        ufs, peso = regiao(o.destino)
+        print(f"{' '.join(ufs)}: {peso / 1e6:.0f} MB em {o.destino}")
+        return 0 if peso < LIMITE_SITE else 3
+    if o.cmd == "empacotar":
+        print(empacotar(o.origem, o.web, o.destino), "arquivos em", o.destino)
+        return 0
+    ler = leitor(o.origem)
+    if o.cmd == "carteira":
+        r = acompanhar(ler_lista(open(o.lista, encoding="utf-8", errors="replace").read()), ler, o.desde)
+        if o.saida:
+            json.dump(r, open(o.saida, "w", encoding="utf-8"), ensure_ascii=False)
+        w = csv.writer(sys.stdout)
+        w.writerow(["codigo", "resultado", "situacao", "condicao", "alertas", "mudancas"])
+        for i in r["itens"]:
+            w.writerow([i["codigo"], i["resultado"], i.get("situacao", ""), i.get("condicao", ""), i.get("alertas", ""),
+                        "; ".join(f"{e[0]}:{e[2]}" for e in i["eventos"])])
+        return 3 if any(i["resultado"] != "sem mudança" for i in r["itens"]) else 0
+    if o.cmd == "amostra":
+        man = json.loads(ler(f"publicacoes/{json.loads(ler('atual.json'))['publicacao']:06d}.json"))
+        ha = lambda v: None if v is None else round(v * 10000)
+        f = am.filtro_canonico(o.municipio, o.situacao, o.porte, None, ha(o.area_min), ha(o.area_max), o.alerta)
+        cods = []
+        for m in man["municipios"]:
+            if o.municipio in (None, m["ibge"]):
+                for i in range(json.loads(ler(f"municipios/{m['ibge']}.json"))["particoes"]):
+                    cods += [r[0] for r in json.loads(ler(f"imoveis/{m['ibge']}/{i:03x}.json")) if am.atende(r, f)]
+        sem = am.semente(man["raiz"], f)
+        n = o.n or am.tamanho(len(cods), o.confianca, o.margem)
+        print(f"# publicacao {man['publicacao']} raiz {man['raiz']}\n# populacao {len(cods)} amostra {min(n, len(cods))} semente {sem}")
+        print("\n".join(am.sortear(cods, sem, n)))
+        return 0
+    n = json.loads(ler(f"municipios/{o.ibge}.json"))["particoes"]
+    regs = [r for i in range(n) for r in json.loads(ler(f"imoveis/{o.ibge}/{i:03x}.json"))]
+    if o.formato == "csv":
+        w = csv.writer(sys.stdout)
+        w.writerow([c for i, c in enumerate(COLUNAS) if i != GEOM] + ["porte"])
+        w.writerows([[v for i, v in enumerate(r) if i != GEOM] + [PORTES[porte(r[MOD])]] for r in regs])
+    else:
+        json.dump({"type": "FeatureCollection", "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::4674"}},
+                   "features": [{"type": "Feature", "id": r[0],
+                                 "properties": {c: v for i, (c, v) in enumerate(zip(COLUNAS, r)) if i != GEOM},
+                                 "geometry": {"type": "MultiPolygon", "coordinates": geo.decodificar(r[GEOM])} if r[GEOM] else None}
+                                for r in regs]}, sys.stdout, ensure_ascii=False)
+    return 0
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("PYTHONUTF8", "1")
+    sys.exit(main())

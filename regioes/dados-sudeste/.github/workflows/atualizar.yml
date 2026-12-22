@@ -1,0 +1,29 @@
+# Roda sozinho toda quinta-feira. Nenhum computador da equipe precisa estar ligado.
+# Cada região tem o seu dia, para o servidor do Sicar receber um estado por vez.
+name: Atualizar
+on:
+  schedule:
+    - cron: "17 4 * * 4"        # 01:17 em Brasília
+  workflow_dispatch:
+    inputs:
+      ufs:
+        description: 'Só estes estados, em JSON. Exemplo: ["SP"]'
+        required: false
+      aceitar:
+        description: "Motivo para publicar apesar do disjuntor (fica gravado no diário)"
+        required: false
+concurrency:
+  group: atualizar
+  cancel-in-progress: false
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+  attestations: write
+jobs:
+  regiao:
+    uses: nossocar/nossocar/.github/workflows/regiao.yml@main
+    with:
+      ufs: ${{ inputs.ufs || '["ES","MG","RJ","SP"]' }}
+      aceitar: ${{ inputs.aceitar || '' }}

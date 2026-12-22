@@ -1,0 +1,22 @@
+# Confere quais fontes públicas respondem a partir da nuvem. Grava o resultado no ramo "sonda".
+name: Sonda
+on:
+  workflow_dispatch:
+  push:
+    paths: [ferramentas/sonda.py, .github/workflows/sonda.yml]
+permissions:
+  contents: write
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: python ferramentas/sonda.py /tmp/sonda.json
+      - if: always()
+        run: |
+          git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
+          git checkout --orphan sonda && git rm -rfq . && cp /tmp/sonda.json . 2>/dev/null || echo '{"erro":"sem resultado"}' > sonda.json
+          git add sonda.json && git commit -qm "Sonda de $(date -u +%FT%TZ)" && git push -f origin sonda

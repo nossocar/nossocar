@@ -1,0 +1,1 @@
+{"name": "NossoCAR", "short_name": "NossoCAR", "lang": "pt-BR", "start_url": "./", "display": "standalone", "background_color": "#1b060b", "theme_color": "#1b060b", "icons": [{"src": "icone.svg", "sizes": "any", "type": "image/svg+xml"}]}

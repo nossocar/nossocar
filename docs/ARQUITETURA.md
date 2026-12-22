@@ -1,0 +1,141 @@
+# Arquitetura
+
+```
+Sicar (WFS público)
+   |  1 página por vez, com pausa, novas tentativas e paginação por chave
+   v
+GitHub Actions, uma região por dia, um estado por vez
+   ler -> disjuntor -> regras -> comparar -> dividir -> assinar -> auditar -> publicar
+   |                                                                   |
+   | falhou: grava no diário, abre aviso, mantém a versão anterior     v
+   +-------------------------------------------------------->  arquivos estáticos (CDN)
+                                                                       |
+                         Vigia diário confere por fora <---------------+---> navegador, QGIS, bancos, pesquisadores
+```
+
+Não há servidor de aplicação nem banco de dados. O que o público acessa são arquivos prontos, então o acesso
+não gera carga no Sicar e não existe serviço para cair ou ser invadido.
+
+## Por que é auditável
+
+| Pergunta de auditoria | Onde está a resposta |
+|---|---|
+| Que versão do programa gerou este dado? | `software.codigo` e `software.commit` no manifesto |
+| A leitura foi completa? | `fonte.anunciado` contra `fonte.lidos` |
+| O que veio da fonte? | `fonte.raiz_dos_lotes`, hash de cada resposta recebida |
+| Quem recusou linhas, e por quê? | `quarentena`, contagem por motivo |
+| Alguém mexeu num arquivo? | `-arquivos.json`, SHA-256 de cada um |
+| Alguém mexeu num registro? | árvore de Merkle: registro, partição, município, publicação |
+| Alguém reescreveu o passado? | `diario.txt`: cada linha contém o hash da anterior |
+| E se reescreverem o diário inteiro? | assinatura da execução, guardada pelo GitHub fora do repositório |
+| E se os donos do repositório combinarem de reescrever tudo? | `carimbos/{linha}.tsr`: uma autoridade externa assinou a hora de cada linha (RFC 3161) |
+| Um código que "não aparece" está mesmo fora da base? | prova de ausência, abaixo |
+| O que mudou neste imóvel? | `historico/{ibge}.json` |
+
+Falhas também ficam no diário. Um registro só de acertos não serve para auditoria.
+
+## O disjuntor
+
+Automação sem freio publica erro rápido. Antes de publicar, o ciclo compara a leitura com a versão no ar e para se:
+a base encolher mais de 5%, um município perder mais de 20%, mais de 2% das linhas forem recusadas, ou o total lido
+for diferente do anunciado. Também para se mais de 5% dos registros mudarem de situação de uma vez, porque isso costuma ser
+troca de regra na fonte. Uma pessoa pode liberar, e o motivo que ela escrever fica no diário. Os limites ficam em `config/nossocar.toml`.
+
+O freio já pegou um caso real: um arquivo de terceiros com Santa Catarina trazia 10.000 imóveis no lugar de 436 mil. O ciclo
+recusou com o motivo "a base encolheu de 436177 para 10000 registros".
+
+## Película do imóvel
+
+Quando o contorno muda, o desenho antigo vai para `contornos/{ibge}.json` com a área que saiu e a que entrou, medidas por 400
+linhas de corte. Diferenças de escrita (ordem dos pontos, última casa decimal) são ignoradas, para trocar de formato de arquivo
+não virar notícia: sem isso, 5.501 mudanças falsas apareceriam em 8 municípios. O mesmo vale para a grafia da condição, que circula
+sem acento em algumas cópias.
+
+Conferência independente, em Santa Catarina inteira: dos 14.371 contornos que mudaram entre 02/08 e 17/12/2026, 14.361 têm
+retificação posterior a 1º de agosto no arquivo oficial.
+
+## Memória das datas
+
+No arquivo oficial, a data de criação de um cadastro retificado é a da última retificação, o que encurta a espera aparente. A data
+do primeiro envio não anda para a frente: se uma publicação anterior já a tinha, ela é mantida, e a data da fonte vai para
+`atualizado`. O manifesto informa quantos registros usam essa memória em `datas_lembradas`.
+
+## Troca de fonte
+
+A mesma base circula em formatos diferentes (serviço, arquivo do portal, cópias de terceiros), e um campo pode estar mais atrasado em
+um deles. Quando a publicação anterior veio de outro formato, uma mudança de situação ou de etapa só entra no histórico se a fonte
+trouxer data oficial no período. As outras são contadas em `sem_data` e ditas na tela. Em Santa Catarina, foram 1.004: sem essa regra,
+a publicação anunciaria 1.081 mudanças de situação no lugar de 120.
+
+## Prova de ausência
+
+O código decide o bloco em que o imóvel estaria. Para provar que ele não está na publicação, basta entregar esse bloco inteiro e o
+caminho dele até a raiz: quem confere refaz a impressão digital do bloco, vê que é o publicado e que o código não está lá. A quantidade
+de blocos do município não pode ser trocada sem mudar o caminho.
+
+## Mapa do Brasil
+
+`indice.json`, em cada site de região, traz os totais de cada estado e um resumo por quadrado de 0,25 grau: imóveis, situação mais comum e
+espera média. O mapa nacional desenha um bloco por quadrado e pesa poucas dezenas de KB por região. Os dados do estado só são lidos quando a pessoa entra nele.
+
+## Pacotes
+
+Hospedagens com limite de arquivos recebem `d/{i}.json` (um município inteiro) e `l/{k}.json` (resumo e histórico de vários
+municípios, para buscas no estado). O conteúdo dos blocos é o mesmo, então as provas continuam valendo. Os sites das
+regiões usam os mesmos pacotes comprimidos, e `verificar`, `carteira` e `amostra` leem os dois formatos.
+
+## Carteira confidencial
+
+Uma API comum exige enviar os códigos, e a lista de imóveis de um banco revela seus clientes. Aqui o aparelho calcula em
+que bloco cada código estaria (`últimos 4 dígitos hexadecimais módulo número de blocos`), pede o bloco inteiro e procura
+nele localmente. O servidor vê pedidos de blocos com dezenas de imóveis. O relatório traz a prova de cada registro e pode
+ser conferido sem internet com `python -m nossocar comprovante relatorio.json`.
+
+## Amostra que ninguém escolhe
+
+    semente = SHA-256("nossocar/amostra/1|" + raiz da publicação + "|" + definição da população)
+    ordem   = SHA-256(semente + ":" + código do imóvel), da menor para a maior
+
+O auditor não controla a raiz nem consegue sortear de novo: para mudar o resultado, teria de mudar a população, e ela fica
+escrita no papel de trabalho. Aumentar a amostra acrescenta itens sem trocar os anteriores. Tamanho calculado para proporção,
+pior caso de 50%, com correção para população finita.
+
+## Mapa em três dimensões
+
+Cada imóvel é um bloco com o contorno dele, e a altura são os anos de espera por análise. O desenho é feito na placa gráfica
+com cerca de 160 linhas próprias, sem biblioteca. O estado carrega `panorama.json`, com os maiores imóveis de cada município;
+ao entrar num município, `mapas/{ibge}.json` completa o conjunto. A busca não espera pelo mapa. Quando poucos municípios estão
+na base, os conjuntos são ampliados para dar leitura, e a posição do centro de cada um continua correta.
+
+## Decisões
+
+- **Arquivos estáticos em vez de API com banco.** Custo quase zero, sem ponto único de falha. O filtro roda no aparelho de quem consulta.
+- **JSON dividido em vez de GeoParquet no navegador.** GeoParquet com DuckDB é ótimo para análise pesada, mas exige baixar um motor grande no celular. Pode ser acrescentado como segundo formato.
+- **Só a biblioteca padrão do Python.** Nenhuma dependência para atualizar ou que possa ser comprometida.
+- **Números inteiros nos registros.** Área em m² e módulos x 10.000, para Python e navegador chegarem ao mesmo hash.
+- **Pergunta por regras fixas, sem IA externa.** A mesma frase dá sempre o mesmo filtro, a pessoa vê o que foi entendido e nada digitado sai do aparelho.
+- **Arquivo sem mudança fica idêntico.** O Git guarda só a diferença entre publicações.
+
+## Proteção de dados
+
+A entrada usa lista de permissão: só passam os campos públicos de `CAMPOS_FONTE`. Nome, CPF ou qualquer campo novo
+são descartados, e um teste garante isso. O site não usa cookies nem registra quem consulta. As letras vêm do Google Fonts;
+para uso oficial, hospede a fonte junto com o site.
+
+## Dicionário do registro
+
+| Posição | Campo | Conteúdo |
+|---|---|---|
+| 0 | cod_imovel | código no Sicar |
+| 1 | situacao | AT ativo, PE pendente, SU suspenso, CA cancelado |
+| 2 | tipo | IRU imóvel rural, AST assentamento, PCT território tradicional |
+| 3 | condicao | etapa da análise, como veio da fonte |
+| 4, 5 | criado, atualizado | datas AAAA-MM-DD |
+| 6 | area_m2 | área declarada |
+| 7 | modulos_e4 | módulos fiscais x 10.000 |
+| 8 | geometria | polilinha codificada, 6 casas, SIRGAS 2000 |
+| 9 | area_desenho_m2 | área calculada pelo desenho, no elipsoide GRS80 |
+| 10 | alertas | regras R1 a R7 |
+| 11 | retificacoes | número de retificações, quando a fonte informa |
+
+Porte segundo a Lei 8.629/1993: pequeno até 4 módulos fiscais, médio até 15; abaixo de 1 mostramos como minifúndio.

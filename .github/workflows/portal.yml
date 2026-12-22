@@ -1,0 +1,27 @@
+# O site principal: só a página. Os dados vêm dos sites das regiões.
+name: Portal
+on:
+  push:
+    branches: [main]
+    paths: [web/**, nossocar/empacotar.py, .github/workflows/portal.yml]
+  workflow_dispatch:
+concurrency: portal
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  portal:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: python -m nossocar portal /tmp/site
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: /tmp/site }
+      - uses: actions/deploy-pages@v4
+        id: pagina

@@ -1,0 +1,101 @@
+"""Formato do registro publicado. Só entram campos desta lista (LGPD: lista de permissão)."""
+import hashlib
+import json
+import re
+import unicodedata
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+COLUNAS = ["cod_imovel", "situacao", "tipo", "condicao", "criado", "atualizado",
+           "area_m2", "modulos_e4", "geometria", "area_desenho_m2", "alertas", "retificacoes"]
+COD, SIT, TIPO, COND, CRI, ATU, AREA, MOD, GEOM, DESENHO, ALERTAS, RETIF = range(len(COLUNAS))
+
+# Campos lidos do serviço público do Sicar. Qualquer outro é descartado na entrada.
+CAMPOS_FONTE = ("cod_imovel", "status_imovel", "tipo_imovel", "condicao", "dat_criacao",
+                "data_atualizacao", "area", "m_fiscal", "municipio", "cod_municipio_ibge", "uf", "num_retific")
+
+SITUACOES = {"AT": "Ativo", "PE": "Pendente", "SU": "Suspenso", "CA": "Cancelado"}
+FAIXAS_FILA = ["menos de 1 ano", "1 a 2 anos", "2 a 5 anos", "5 a 10 anos", "10 anos ou mais"]
+PORTES = ["Minifúndio", "Pequeno", "Médio", "Grande"]
+RE_CODIGO = re.compile(r"^([A-Z]{2})-(\d{7})-([0-9A-F]{32})$")
+
+
+def codigo_ibge_do(cod):
+    return cod[3:10]
+
+
+def texto(v):
+    if v is None:
+        return None
+    s = " ".join(unicodedata.normalize("NFC", str(v)).split())
+    return s or None
+
+
+# Grafia oficial da condição. Cópias da base circulam sem acento, e isso não pode virar mudança.
+CONDICOES = ("Aguardando análise", "Em análise", "Analisado sem pendências", "Analisado pelo Filtro Automático",
+             "Analisado, aguardando atendimento a notificação",
+             "Analisado, aguardando regularização ambiental (Lei nº 12.651/2012)",
+             "Analisado, em conformidade com a Lei nº 12.651/2012", "Cancelado por decisão administrativa",
+             "Cancelado por decisão judicial", "Cancelado por duplicidade")
+
+
+def _simples(s):
+    return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode().lower()
+
+
+_OFICIAL = {_simples(c): c for c in CONDICOES}
+
+
+def condicao(v):
+    s = texto(v)
+    return _OFICIAL.get(_simples(s), s) if s else None
+
+
+def inteiro(v, escala):
+    """Decimal -> inteiro escalado. Inteiros evitam diferença de arredondamento entre linguagens."""
+    try:
+        return int((Decimal(str(v)) * escala).to_integral_value())
+    except (InvalidOperation, ValueError, OverflowError):
+        return None
+
+
+def data(v):
+    s = texto(v)
+    return s[:10] if s and re.match(r"^\d{4}-\d{2}-\d{2}", s) else None
+
+
+def canonico(registro):
+    """Texto idêntico ao JSON.stringify do navegador (só há texto, inteiro e nulo)."""
+    return json.dumps(registro, ensure_ascii=False, separators=(",", ":"))
+
+
+def porte(modulos_e4):
+    """Lei 8.629/1993: pequena até 4 módulos fiscais, média até 15; abaixo de 1, minifúndio."""
+    if modulos_e4 is None:
+        return 0
+    m = modulos_e4 / 10000
+    return 0 if m < 1 else 1 if m <= 4 else 2 if m <= 15 else 3
+
+
+def na_fila(condicao):
+    return bool(condicao) and condicao.lower().startswith("aguardando an")
+
+
+def faixa_fila(criado, hoje):
+    """Tempo desde o envio do cadastro. A base pública não informa a entrada em cada etapa."""
+    if not criado:
+        return 0
+    anos = (date.fromisoformat(hoje) - date.fromisoformat(criado)).days / 365.25
+    return 0 if anos < 1 else 1 if anos < 2 else 2 if anos < 5 else 3 if anos < 10 else 4
+
+
+def digito_ibge_ok(cod):
+    s = 0
+    for i, c in enumerate(cod[:6]):
+        p = int(c) * (1 + i % 2)
+        s += p // 10 + p % 10
+    return (10 - s % 10) % 10 == int(cod[6])
+
+
+def sha(b):
+    return hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()

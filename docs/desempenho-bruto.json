@@ -1,0 +1,22 @@
+{
+ "registros": 398903,
+ "municipios": 295,
+ "vertices_por_imovel": 66.4,
+ "primeira_carga_s": 151.7,
+ "atualizacao_s": 137.2,
+ "auditoria_total_s": 3.7,
+ "nucleos": 2,
+ "bytes_inicio_gz": 31710,
+ "bytes_mapa_gz": 653730,
+ "bytes_lista_municipio_gz": 40023,
+ "bytes_ficha_imovel_gz": 61993,
+ "bytes_base_completa_geojson_gz": 225564189,
+ "arquivos": 7062,
+ "disco_bytes": 241363623,
+ "atualizacoes_medidas_s": [
+  151.4,
+  156.0,
+  137.2
+ ],
+ "atualizacao_media_s": 148.2
+}

@@ -1,0 +1,144 @@
+"""Junta a publicação em poucos arquivos, para hospedagens que limitam a quantidade deles.
+
+O conteúdo de cada bloco é o mesmo, byte a byte, então as provas e as impressões digitais continuam valendo.
+  d/{i}.json   tudo de um município (i = posição dele no manifesto)
+  l/{k}.json   resumo e histórico de vários municípios, para buscas no estado inteiro
+"""
+import gzip
+import json
+import os
+import shutil
+from datetime import date
+
+from .modelo import na_fila
+
+LOTE = 4_000_000
+
+
+def _grava(caminho, txt, gz):
+    b = txt.encode()
+    with open(caminho + (".gz" if gz else ""), "wb") as f:
+        f.write(gzip.compress(b, 9, mtime=0) if gz else b)      # mtime=0: mesmo conteúdo, mesmo arquivo
+
+
+def dados(origem, b, gz=False):
+    """Pacotes de um estado na pasta b. Devolve a lista que diz em que lote está cada município."""
+    v1 = os.path.join(origem, "v1")
+    for d in ("d", "l", "publicacoes"):
+        os.makedirs(os.path.join(b, d))
+    atual = json.load(open(os.path.join(v1, "atual.json"), encoding="utf-8"))
+    man = f"publicacoes/{atual['publicacao']:06d}.json"
+    for n in ("atual.json", "diario.txt", "panorama.json", man):
+        shutil.copy(os.path.join(v1, n), os.path.join(b, n))
+    if gz:                                  # a lista de impressões digitais, para a conferência por fora
+        lista = man.replace(".json", "-arquivos.json")
+        _grava(os.path.join(b, lista), open(os.path.join(v1, lista), encoding="utf-8").read(), True)
+    for d in ("mudancas", "carimbos"):
+        if os.path.isdir(os.path.join(v1, d)):
+            shutil.copytree(os.path.join(v1, d), os.path.join(b, d))
+    lotes, lote, peso, onde = [], [], 0, []
+    for i, m in enumerate(json.load(open(os.path.join(v1, man), encoding="utf-8"))["municipios"]):
+        c = m["ibge"]
+        nomes = [f"municipios/{c}.json", f"historico/{c}.json", f"mapas/{c}.json"]
+        nomes += [f"contornos/{c}.json"] if os.path.exists(os.path.join(v1, "contornos", c + ".json")) else []
+        nomes += [f"imoveis/{c}/{n}" for n in sorted(os.listdir(os.path.join(v1, "imoveis", c)))]
+        _grava(os.path.join(b, "d", f"{i}.json"), _junta(v1, nomes), gz)
+        t = sum(os.path.getsize(os.path.join(v1, n)) for n in nomes[:2])
+        if lote and peso + t > LOTE:
+            lotes.append(lote)
+            lote, peso = [], 0
+        lote += nomes[:2]
+        peso += t
+        onde.append(len(lotes))
+    for k, nomes in enumerate(lotes + [lote]):
+        _grava(os.path.join(b, "l", f"{k}.json"), _junta(v1, nomes), gz)
+    return onde
+
+
+def quadros(v1, muns, hoje):
+    """Quadrados de 0,25 grau: quantos imóveis há, a situação mais comum e os anos de espera (em décimos)."""
+    base = (date.fromisoformat(hoje) - date(2012, 1, 1)).days
+    q = {}
+    for m in muns:
+        r = json.load(open(os.path.join(v1, "municipios", m["ibge"] + ".json"), encoding="utf-8"))
+        fila = [na_fila(c) for c in r["condicoes"]]
+        for x, y, s, c, dia in zip(r["x"], r["y"], r["sit"], r["cond"], r["criado"]):
+            if x is None:
+                continue
+            k = q.setdefault((x // 25000, y // 25000), [0, 0, 0, 0, 0, 0])
+            k[s] += 1
+            if s != 3 and fila[c] and dia is not None:
+                k[4] += 1
+                k[5] += max(0, base - dia)
+    return [[x, y, sum(k[:4]), k.index(max(k[:4])), round(k[5] / k[4] * 10 / 365) if k[4] else -1]
+            for (x, y), k in sorted(q.items())]
+
+
+def resumo(origem):
+    """O que o mapa do Brasil precisa saber de um estado: totais, mudanças e a espera em cada pedaço do território."""
+    v1 = os.path.join(origem, "v1")
+    le = lambda p: json.load(open(os.path.join(v1, p), encoding="utf-8"))
+    atual = le("atual.json")
+    m, d = le(f"publicacoes/{atual['publicacao']:06d}.json"), le(f"mudancas/{atual['publicacao']:06d}.json")
+    muns = m["municipios"]
+    soma = lambda f: sum(f(x) for x in muns)
+    return {"uf": m["uf"], "publicacao": m["publicacao"], "data": m["data"], "total": m["total"], "area_m2": m["area_m2"],
+            "municipios": len(muns), "nomes": [x["nome"] for x in muns], "fila": [soma(lambda x: x["fila"][k]) for k in range(5)], "com_alerta": soma(lambda x: x["com_alerta"]),
+            "matriz": [soma(lambda x: x["matriz"][k]) for k in range(16)], "mudancas": m["mudancas"], "fluxo": d.get("fluxo"),
+            "contornos": {k: v for k, v in d.get("contornos", {}).items() if k != "maiores"}, "raiz": m["raiz"],
+            "manifesto": atual["manifesto"], "carimbos": len(atual.get("carimbos", [])),
+            "x": round(sum(x["x"] * x["n"] for x in muns if x["x"]) / max(1, sum(x["n"] for x in muns if x["x"])), 3),
+            "y": round(sum(x["y"] * x["n"] for x in muns if x["y"]) / max(1, sum(x["n"] for x in muns if x["y"])), 3),
+            "quadros": quadros(v1, muns, m["data"])}
+
+
+def estado(origem, destino):
+    """Um estado pronto para o site da região: destino/{uf}/ comprimido e destino/{uf}/resumo.json."""
+    r = resumo(origem)
+    b = os.path.join(destino, r["uf"].lower())
+    shutil.rmtree(b, ignore_errors=True)
+    os.makedirs(b)
+    _grava(os.path.join(b, "lotes.json"), json.dumps({"lotes": dados(origem, b, True)}, separators=(",", ":")), False)
+    _grava(os.path.join(b, "resumo.json"), json.dumps(r, ensure_ascii=False, separators=(",", ":")), False)
+    return b
+
+
+def regiao(destino):
+    """Junta os resumos dos estados que estão na pasta em indice.json, lido pelo mapa do Brasil."""
+    r = [json.load(open(os.path.join(destino, u, "resumo.json"), encoding="utf-8")) for u in sorted(os.listdir(destino))
+         if os.path.exists(os.path.join(destino, u, "resumo.json"))]
+    _grava(os.path.join(destino, "indice.json"), json.dumps(r, ensure_ascii=False, separators=(",", ":")), False)
+    open(os.path.join(destino, ".nojekyll"), "w").close()
+    peso = sum(os.path.getsize(os.path.join(p, f)) for p, _, fs in os.walk(destino) for f in fs)
+    return [x["uf"] for x in r], peso
+
+
+def _junta(v1, nomes):
+    partes = []
+    for n in nomes:
+        with open(os.path.join(v1, n), encoding="utf-8") as f:
+            partes.append(f'"{n}":{f.read().strip()}')
+    return "{\n" + ",\n".join(partes) + "\n}\n"
+
+
+def empacotar(origem, web, destino, base="dados"):
+    shutil.rmtree(destino, ignore_errors=True)
+    shutil.copytree(web, destino)
+    b = os.path.join(destino, base)
+    os.makedirs(b)
+    onde = dados(origem, b)
+    p = os.path.join(destino, "index.html")
+    s = open(p, encoding="utf-8").read()
+    marca = f'<meta name="nossocar-pacotes" content="{base}" data-lotes="{" ".join(map(str, onde))}">'
+    open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", "<title>NossoCAR</title>\n" + marca, 1))
+    return sum(len(f) for _, _, f in os.walk(destino))
+
+
+def portal(web, destino):
+    """O site principal: a mesma página, avisada de que os dados estão nos sites das regiões."""
+    shutil.rmtree(destino, ignore_errors=True)
+    shutil.copytree(web, destino)
+    p = os.path.join(destino, "index.html")
+    s = open(p, encoding="utf-8").read()
+    open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", '<title>NossoCAR</title>\n<meta name="nossocar-brasil" content="1">', 1))
+    open(os.path.join(destino, ".nojekyll"), "w").close()

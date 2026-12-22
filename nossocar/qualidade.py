@@ -1,0 +1,96 @@
+"""Regras automáticas. Um alerta é um ponto de atenção no dado, não uma acusação de irregularidade."""
+from statistics import median
+
+from . import geo
+from .modelo import (ALERTAS, AREA, COD, CRI, DESENHO, GEOM, MOD, RE_CODIGO, SIT, SITUACOES, TIPO,
+                     condicao, data, inteiro, texto)
+
+REGRAS = {
+    "R1": ["Município não confere", "O município informado é diferente do município do código do imóvel."],
+    "R2": ["Código repetido na fonte", "O mesmo código veio mais de uma vez. Publicamos a versão mais recente."],
+    "R3": ["Área não bate com o desenho", "A área declarada difere mais de 10% da área calculada pelo desenho."],
+    "R4": ["Desenho ausente ou inválido", "O contorno não foi enviado, está aberto ou se cruza."],
+    "R5": ["Data estranha", "Falta a data de cadastro, ela está no futuro ou é anterior à criação do CAR (2012)."],
+    "R6": ["Módulos fiscais não batem", "O número de módulos fiscais não combina com a área e o município."],
+    "R7": ["Sobreposição grande", "Metade ou mais deste imóvel cai dentro de outros imóveis particulares cadastrados."],
+}
+
+
+def normalizar(props, geom):
+    """Linha da fonte -> registro. Devolve (registro, pols) ou (None, motivo) para a quarentena."""
+    cod = (texto(props["cod_imovel"]) or "").upper()
+    if not RE_CODIGO.match(cod):
+        return None, "código fora do padrão"
+    pols = geo.poligonos(geom)
+    r = [cod, texto(props["status_imovel"]), texto(props["tipo_imovel"]), condicao(props["condicao"]),
+         data(props["dat_criacao"]), data(props["data_atualizacao"]), inteiro(props["area"], 10000),
+         inteiro(props["m_fiscal"], 10000), geo.codificar(pols) if pols else None, None, "",
+         inteiro(props["num_retific"], 1)]
+    if r[SIT] not in SITUACOES:
+        return None, "situação desconhecida"
+    if not r[AREA] or r[AREA] < 0:
+        return None, "área ausente ou negativa"
+    return r, pols
+
+
+def avaliar(registros, municipio_informado, nome, repetidos, hoje):
+    """Aplica as regras a um município inteiro. Altera os registros no lugar."""
+    pols, alertas = {}, {r[COD]: set() for r in registros}
+    for r in registros:
+        a = alertas[r[COD]]
+        if (municipio_informado.get(r[COD]) or nome) != nome:
+            a.add("R1")
+        if r[COD] in repetidos:
+            a.add("R2")
+        p = geo.decodificar(r[GEOM]) if r[GEOM] else None
+        if geo.valido(p):
+            pols[r[COD]] = p
+            r[DESENHO] = geo.area(p)
+            if abs(r[DESENHO] - r[AREA]) > 0.10 * r[AREA]:
+                a.add("R3")
+        else:
+            a.add("R4")
+        if not r[CRI] or not "2012-05-01" <= r[CRI] <= hoje:
+            a.add("R5")
+    razoes = [r[AREA] / r[MOD] for r in registros if r[MOD]]
+    mf = median(razoes) if razoes else None
+    for r in registros:
+        if mf and (not r[MOD] or abs(r[AREA] / r[MOD] - mf) > 0.05 * mf + 1 / r[MOD] * mf):
+            alertas[r[COD]].add("R6")
+    _sobrepostos(registros, pols, alertas)
+    for r in registros:
+        r[ALERTAS] = " ".join(sorted(alertas[r[COD]]))
+    return pols, (mf or 0)
+
+
+def _sobrepostos(registros, pols, alertas):
+    """Grade espacial: compara só com vizinhos, custo quase linear. Ignora cancelados.
+
+    Lote dentro de assentamento ou de território tradicional é o esperado, então só imóveis IRU contam.
+    """
+    ativos = {r[COD] for r in registros if r[SIT] != "CA" and r[TIPO] == "IRU"}
+    caixas = {c: geo.limites(p) for c, p in pols.items() if c in ativos}
+    if not caixas:
+        return
+    lados = sorted(max(b[2] - b[0], b[3] - b[1]) for b in caixas.values())
+    t = max(lados[len(lados) // 2] * 2, 1e-4)
+    grade = {}
+    for c, b in caixas.items():
+        for i in range(int(b[0] // t), int(b[2] // t) + 1):
+            for j in range(int(b[1] // t), int(b[3] // t) + 1):
+                grade.setdefault((i, j), []).append(c)
+    for c in caixas:
+        x, y = geo.ponto_interno(pols[c])
+        if not _coberto(c, x, y, t, grade, caixas, pols):
+            continue
+        ps = geo.pontos_internos(pols[c]) or [(x, y)]
+        if sum(_coberto(c, px, py, t, grade, caixas, pols) for px, py in ps) * 2 >= len(ps):
+            alertas[c].add("R7")
+
+
+def _coberto(c, x, y, t, grade, caixas, pols):
+    for o in grade.get((int(x // t), int(y // t)), ()):
+        b = caixas[o]
+        if o != c and b[0] <= x <= b[2] and b[1] <= y <= b[3] and geo.contem(pols[o], x, y):
+            return True
+    return False

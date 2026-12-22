@@ -1,0 +1,30 @@
+# Confere todo dia, por fora, o que está no ar em cada estado. Se alguém alterar um arquivo ou o ciclo parar, avisa.
+name: Vigia
+on:
+  schedule:
+    - cron: "47 10 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Sortear municípios de cada estado e refazer as contas
+        run: |
+          ruim=0
+          for r in norte nordeste centro-oeste sudeste sul; do
+            site="https://nossocar.github.io/dados-$r"
+            ufs=$(curl -sf "$site/indice.json" | python -c "import json,sys; print(*[x['uf'].lower() for x in json.load(sys.stdin)])") || { echo "dados-$r: ainda sem site"; continue; }
+            for uf in $ufs; do
+              echo "== $uf"; python -m nossocar verificar "$site/$uf" --amostra 6 --maximo-dias 9 || ruim=1
+            done
+          done
+          exit $ruim
+      - if: failure()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh issue create --title "Vigia encontrou problema em $(date -u +%F)" --body "Execução ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

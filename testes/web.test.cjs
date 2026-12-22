@@ -1,0 +1,106 @@
+const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
+const N = require("../web/nucleo.js"), P = require("../web/pergunta.js");
+const V1 = path.join(process.env.NOSSOCAR_PUBLICO || path.join(__dirname, "..", "publico"), "v1");
+const txt = p => fs.readFileSync(path.join(V1, p), "utf8"), le = p => JSON.parse(txt(p));
+const atual = le("atual.json"), man = le(`publicacoes/${String(atual.publicacao).padStart(6, "0")}.json`);
+const deHex = s => Uint8Array.from(s.match(/../g), x => parseInt(x, 16));
+
+test("navegador recalcula a mesma raiz que o Python publicou", async () => {
+  for (const m of man.municipios) {
+    const r = le(`municipios/${m.ibge}.json`), raizes = [];
+    for (let i = 0; i < r.particoes; i++) raizes.push(await N.raizParticao(le(`imoveis/${m.ibge}/${i.toString(16).padStart(3, "0")}.json`)));
+    assert.equal(N.hex(await N.raiz(raizes)), m.raiz, m.nome);
+    assert.deepEqual(raizes.map(N.hex), r.raizes);
+  }
+  const f = await Promise.all(man.municipios.map(m => N.folhaMunicipio(m.ibge, m.raiz)));
+  assert.equal(N.hex(await N.raiz(f)), man.raiz);
+});
+test("comprovante vale para qualquer imóvel e falha com um só número trocado", async () => {
+  let n = 0;
+  for (const m of man.municipios.slice(0, 6)) {
+    const r = le(`municipios/${m.ibge}.json`), regs = le(`imoveis/${m.ibge}/000.json`);
+    for (const reg of [regs[0], regs[regs.length >> 1], regs.at(-1)]) {
+      const c = await N.comprovante(reg, regs, r, man, atual.manifesto);
+      assert.ok(await N.conferir(c));
+      const falso = structuredClone(c); falso.registro[6] += 1;
+      assert.equal(await N.conferir(falso), false); n++;
+    }
+    fs.writeFileSync(path.join(require("os").tmpdir(), "comprovante.json"), JSON.stringify(await N.comprovante(regs[0], regs, r, man, atual.manifesto)));
+  }
+  assert.equal(n, 18);
+});
+test("diário encadeado: mexer numa linha quebra a seguinte", async () => {
+  const l = txt("diario.txt").trim().split("\n");
+  let r = await N.conferirDiario(l);
+  assert.ok(r.ok.every(Boolean)); assert.equal(r.fim, atual.diario);
+  l[2] = l[2].replace('"publicada"', '"bloqueada"'); r = await N.conferirDiario(l);
+  assert.equal(r.ok[3], false);
+});
+test("filtros do navegador batem com a contagem direta nos registros", () => {
+  const m = man.municipios.find(x => x.nome === "Lages"), r = le(`municipios/${m.ibge}.json`);
+  let regs = []; for (let i = 0; i < r.particoes; i++) regs = regs.concat(le(`imoveis/${m.ibge}/${i.toString(16).padStart(3, "0")}.json`));
+  const R = Object.keys(man.regras);
+  assert.equal(N.filtrar(r, { sit: ["PE"], min: 1000000 }, R).length, regs.filter(x => x[1] === "PE" && x[6] >= 1000000).length);
+  assert.equal(N.filtrar(r, { alerta: "R7" }, R).length, regs.filter(x => x[10].includes("R7")).length);
+  assert.equal(N.contaMatriz(m, { sit: ["PE"], porte: [3] }), regs.filter(x => x[1] === "PE" && N.porte(x[7]) === 3).length);
+});
+test("perguntas em português e espanhol", () => {
+  const cod = n => man.municipios.find(m => m.nome === n).ibge, e = s => P.entender(s, man.municipios);
+  let q = e("Imóveis pendentes acima de 100 ha em Lages");
+  assert.deepEqual([q.municipio, q.sit, q.min, q.ignorado], [cod("Lages"), ["PE"], 1000000, []]);
+  q = e("quantos imóveis pequenos têm sobreposição em São Joaquim?");
+  assert.deepEqual([q.municipio, q.porte, q.alerta], [cod("São Joaquim"), [0, 1], "R7"]);
+  q = e("fincas entre 1.500 y 2,5 mil hectáreas"); assert.deepEqual([q.min, q.max], [15000000, 25000000]);
+  q = e("o que mudou em São Francisco do Sul"); assert.deepEqual([q.municipio, q.mudou], [cod("São Francisco do Sul"), true]);
+  q = e("menores que 1,5 ha em Joinville"); assert.deepEqual([q.max, q.ordem, q.municipio], [15000, null, cod("Joinville")]);
+  q = e("assentamentos ativos com piscina"); assert.deepEqual([q.tipo, q.sit, q.ignorado], ["AST", ["AT"], ["piscina"]]);
+  q = e("SC-4209102-000000000000001E76FF65F555778140"); assert.equal(q.codigo, "SC-4209102-000000000000001E76FF65F555778140");
+  q = e("maiores imóveis suspensos de Mafra"); assert.deepEqual([q.ordem, q.sit, q.municipio], ["maior", ["SU"], cod("Mafra")]);
+});
+test("todos os desenhos decodificam dentro de Santa Catarina", () => {
+  for (const m of man.municipios) for (const p of le(`mapas/${m.ibge}.json`)) if (p)
+    for (const [x, y] of N.decodificar(p, 5)[0][0]) assert.ok(x > -54.5 && x < -48 && y > -29.6 && y < -25.8);
+});
+
+test("SHA-256 rápido é idêntico ao do navegador", async () => {
+  for (const t of ["", "abc", "ção", "x".repeat(55), "x".repeat(56), "x".repeat(64), "y".repeat(1000)]) assert.equal(N.sha256(t), N.hex(await N.sha(t)));
+});
+test("amostra no navegador é a mesma do programa em Python", () => {
+  const m = man.municipios.find(x => x.nome === "Lages"), r = le(`municipios/${m.ibge}.json`), R = Object.keys(man.regras), q = { municipio: m.ibge, sit: ["PE"], porte: [], min: 200000 };
+  const cods = N.filtrar(r, q, R).map(i => `SC-${m.ibge}-${r.cod[i]}`), n = N.tamanho(cods.length, 90, .1), sem = N.semente(man.raiz, N.filtroCanonico(q));
+  const py = require("child_process").execFileSync("python3", ["-m", "nossocar", "amostra", "--origem", path.dirname(V1), "--municipio", m.ibge, "--situacao", "PE", "--area-min", "20", "--confianca", "90", "--margem", "0.1"], { cwd: path.join(__dirname, ".."), encoding: "utf8" }).trim().split("\n");
+  assert.ok(py[1].includes(sem) && py[1].includes(`populacao ${cods.length} amostra ${n} `)); assert.deepEqual(py.slice(2), N.sortear(cods, sem, n));
+});
+test("carteira no navegador: mesmos resultados do Python, provas válidas, nenhum código nos pedidos", async () => {
+  const h = le("historico/4209300.json"), cods = [...new Set(h.map(e => e[1]))].slice(0, 12).concat("SC-4209102-000000000000001E76FF65F555778140", "SC-4209102-" + "F".repeat(32));
+  const pedidos = [], rel = await N.acompanhar(N.lerLista(cods.join("\n")), async p => { pedidos.push(p); return le(p) }, man, atual, 0);
+  const tmp = path.join(require("os").tmpdir(), "lista.txt"), sai = tmp + ".json"; fs.writeFileSync(tmp, cods.join("\n"));
+  require("child_process").spawnSync("python3", ["-m", "nossocar", "carteira", tmp, "--origem", path.dirname(V1), "--saida", sai], { cwd: path.join(__dirname, "..") });
+  const py = JSON.parse(fs.readFileSync(sai)); assert.deepEqual(rel.itens, py.itens);
+  for (const i of rel.itens) if (i.comprovante) assert.ok(await N.conferir(i.comprovante));
+  assert.ok(!pedidos.some(p => cods.some(c => p.includes(c.slice(11)))));
+});
+
+test("mapa 3D: cada bloco aponta para o imóvel certo", () => {
+  const pan = le("panorama.json"); let n = 0;
+  for (const m of man.municipios) { const r = le(`municipios/${m.ibge}.json`); for (const [poly, s, , , i] of pan[m.ibge]) { n++; assert.equal(s % 4, r.sit[i]); assert.equal(s >> 2, N.porte(r.mod_e4[i])); const [x, y] = N.decodificar(poly, 4)[0][0][0]; assert.ok(x > -54 && x < -48 && y > -30 && y < -25) } }
+  assert.ok(n > man.total * .9);
+});
+test("site fica pronto sem internet: o cache lista todos os arquivos da tela", () => {
+  const sw = fs.readFileSync(path.join(__dirname, "../web/sw.js"), "utf8"), html = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8");
+  for (const [, f] of html.matchAll(/<script src="([^"]+)"/g)) assert.ok(sw.includes(`"${f}"`), f);
+});
+test("QR do comprovante: tamanho, marcas de canto e texto longo recusado", () => {
+  const QR = require("../web/qr.js"), m = QR.gerar("https://exemplo/#c=" + "A".repeat(100)); assert.equal((m.length - 17) % 4, 0);
+  for (const [x, y] of [[0, 0], [m.length - 7, 0], [0, m.length - 7]]) { assert.equal(m[y][x], 1); assert.equal(m[y + 1][x + 1], 0); assert.equal(m[y + 3][x + 3], 1) } assert.throws(() => QR.gerar("x".repeat(500)));
+});
+test("ausência provada: o bloco inteiro mostra que o código não está lá", async () => {
+  const falta = `SC-${man.municipios[0].ibge}-${"0".repeat(28)}BEEF`, r = await N.acompanhar([falta], async p => le(p), man, atual), a = r.itens[0].ausencia;
+  assert.ok(await N.conferirAusencia(a));
+  assert.equal(await N.conferirAusencia({ ...a, bloco: a.bloco.slice(1) }), false);
+  assert.equal(await N.conferirAusencia({ ...a, codigo: a.bloco[0][0] }), false);
+});
+test("carimbo externo: o navegador lê a mesma data e recusa outra linha", async () => {
+  const [linha, tsr, quando] = JSON.parse(fs.readFileSync(path.join(__dirname, "carimbo.json"), "utf8"));
+  assert.equal(await N.lerCarimbo(deHex(tsr), linha), quando); assert.equal(await N.lerCarimbo(deHex(tsr), linha + " "), null);
+});

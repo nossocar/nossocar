@@ -1,0 +1,445 @@
+import base64
+import json
+import os
+import shutil
+import struct
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from simulador.dados import MUNICIPIOS, base, semana
+from simulador.servidor import Servidor
+from nossocar import amostra, carimbo, geo, merkle, modelo, qualidade
+from nossocar.carteira import acompanhar, ler_lista
+from nossocar.diferencas import comparar, merece_atencao
+from nossocar.fonte import FonteArquivo, FonteWFS
+from nossocar.modelo import ATU, COND, CRI
+from nossocar.pipeline import atualizar
+from nossocar.publicar import lembrar_data
+from nossocar.qualidade import normalizar
+from nossocar.verificar import ausencia_ok, comprovante_ok, leitor, verificar
+
+RAIZ = Path(__file__).parent.parent
+QUAD = [(-50.0, -27.0), (-49.99, -27.0), (-49.99, -26.99), (-50.0, -26.99), (-50.0, -27.0)]
+
+
+@pytest.fixture
+def amb(tmp_path, monkeypatch):
+    cfg = tomllib.load(open(RAIZ / "config/nossocar.toml", "rb"))
+    cfg["fonte"].update(registros_por_pagina=200, pausa_segundos=0, espera_inicial_segundos=0, tentativas=3)
+    im, g = base([m for m in MUNICIPIOS if m[0] in ("4209102", "4205803", "4204202")])
+    s = Servidor(im)
+    monkeypatch.setenv("NOSSOCAR_FONTE_URL", s.url)
+    monkeypatch.setattr("time.sleep", lambda *_: None)
+
+    def roda(dia="2026-11-02", saida=tmp_path / "a", **k):
+        return atualizar(cfg, str(saida), FonteWFS(cfg["fonte"], "SC"), dia, True, 2, **k)
+    yield s, im, g, roda, tmp_path, cfg
+    s.fechar()
+
+
+def arquivos(p):
+    return {str(f.relative_to(p)): f.read_bytes() for f in p.rglob("*") if f.is_file()}
+
+
+def test_area_no_elipsoide():
+    # conferida com a fórmula dos raios de curvatura M e N do GRS80
+    import math
+    la, e2, a = math.radians(-26.995), 0.00669438002290, 6378137
+    m = a * (1 - e2) / (1 - e2 * math.sin(la) ** 2) ** 1.5
+    n = a / math.sqrt(1 - e2 * math.sin(la) ** 2)
+    assert abs(geo.area([[QUAD]]) / (math.radians(.01) ** 2 * m * n * math.cos(la)) - 1) < 1e-5
+
+
+def test_furo_desconta_area_e_ponto_fica_dentro():
+    furo = [(-49.997, -26.997), (-49.993, -26.997), (-49.993, -26.993), (-49.997, -26.993), (-49.997, -26.997)]
+    assert geo.area([[QUAD, furo]]) == pytest.approx(geo.area([[QUAD]]) * .84, rel=1e-3)
+    assert geo.contem([[QUAD, furo]], *geo.ponto_interno([[QUAD, furo]]))
+
+
+def test_codificacao_ida_e_volta():
+    p = [[[(round(x + 1e-6 * i, 6), y) for i, (x, y) in enumerate(QUAD)]], [QUAD, QUAD]]
+    assert geo.decodificar(geo.codificar(p)) == p
+
+
+def test_desenho_cruzado_e_aberto_sao_invalidos():
+    x = [QUAD[0], QUAD[2], QUAD[1], QUAD[3], QUAD[0]]
+    assert geo.valido([[QUAD]]) and not geo.valido([[x]]) and not geo.valido([[QUAD[:-1]]]) and not geo.valido(None)
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 5, 8, 13])
+def test_provas_de_merkle(n):
+    f = [merkle.folha(str(i)) for i in range(n)]
+    for i in range(n):
+        assert merkle.aplicar(f[i], merkle.prova(f, i)) == merkle.raiz(f)
+
+
+def test_lgpd_campo_desconhecido_nunca_e_publicado(amb):
+    s, im, *_, roda, tmp, cfg = amb
+    s.usar([dict(f, nome_proprietario="FULANO DE TAL", cpf="12345678909") for f in im])
+    assert roda()["resultado"] == "publicada"
+    for nome, b in arquivos(tmp / "a").items():
+        assert b"FULANO" not in b and b"12345678909" not in b, nome
+
+
+def test_reprodutivel_e_independente_do_tamanho_da_pagina(amb):
+    s, im, g, roda, tmp, cfg = amb
+    roda()
+    cfg["fonte"]["registros_por_pagina"] = 77
+    roda(saida=tmp / "b")
+    pega = lambda p: json.loads((tmp / p / "v1/publicacoes/000001.json").read_text())["raiz"]
+    assert pega("a") == pega("b")
+
+
+def test_sem_mudanca_nao_publica_e_nao_mexe_nos_dados(amb):
+    *_, roda, tmp, cfg = amb
+    roda()
+    antes = arquivos(tmp / "a")
+    e = roda("2026-11-09")
+    depois = arquivos(tmp / "a")
+    assert e["resultado"] == "sem_mudanca"
+    assert {k for k in depois if antes.get(k) != depois[k]} == {"v1/atual.json", "v1/diario.txt"}
+
+
+def test_mudanca_aparece_no_historico(amb):
+    s, im, g, roda, tmp, cfg = amb
+    roda()
+    novo = [dict(f) for f in im]
+    alvo = next(f for f in novo if f["status_imovel"] == "AT" and f["geom"])
+    alvo["status_imovel"] = "SU"
+    alvo["area"] = round(alvo["area"] * 2, 4)
+    fora = novo.pop()
+    s.usar(novo + [g[0]])
+    assert roda("2026-11-09")["publicacao"] == 2
+    ev = [e for f in (tmp / "a/v1/historico").iterdir() for e in json.loads(f.read_text())]
+    assert [2, alvo["cod_imovel"], "situacao", "AT", "SU"] in ev
+    assert any(e[1] == alvo["cod_imovel"] and e[2] == "area" for e in ev)
+    assert any(e[1] == fora["cod_imovel"] and e[2] == "saiu" for e in ev)
+    assert any(e[1] == g[0]["cod_imovel"] and e[2] == "novo" for e in ev) and len(ev) == 4
+    assert not verificar(str(tmp / "a"))[0]
+
+
+def test_disjuntor_segura_leitura_truncada(amb):
+    s, im, *_, roda, tmp, cfg = amb
+    roda()
+    antes = arquivos(tmp / "a")
+    s.corta = 200
+    e = roda("2026-11-09")
+    assert e["resultado"] == "bloqueada" and "incompleta" in e["motivos"][0]
+    depois = arquivos(tmp / "a")
+    assert all(depois[k] == antes[k] for k in antes if k not in ("v1/atual.json", "v1/diario.txt"))
+
+
+def test_falha_passageira_e_repetida_e_queda_total_e_registrada(amb):
+    s, *_, roda, tmp, cfg = amb
+    s.falhas = 2
+    assert roda()["resultado"] == "publicada"
+    s.fora = True
+    assert roda("2026-11-09")["resultado"] == "fonte_indisponivel"
+    assert not verificar(str(tmp / "a"))[0]
+
+
+def test_repetido_fica_com_a_versao_mais_recente(amb):
+    s, im, *_, roda, tmp, cfg = amb
+    velho = dict(im[0], data_atualizacao="2013-01-01T00:00:00Z", area=1.0)
+    novo = dict(im[0], data_atualizacao="2026-10-30T00:00:00Z")
+    s.usar([novo] + im[1:], [velho])
+    roda()
+    regs = [r for f in (tmp / "a/v1/imoveis").rglob("*.json") for r in json.loads(f.read_text())]
+    r = next(r for r in regs if r[0] == im[0]["cod_imovel"])
+    assert r[6] == round(im[0]["area"] * 1e4) and "R2" in r[10] and len(regs) == len(im)
+
+
+@pytest.mark.parametrize("arq", ["imoveis/4209102/000.json", "municipios/4204202.json", "diario.txt",
+                                 "publicacoes/000001.json", "publicacoes/000001-arquivos.json"])
+def test_verificador_pega_qualquer_adulteracao(amb, arq):
+    *_, roda, tmp, cfg = amb
+    roda()
+    p = tmp / "a/v1" / arq
+    t = p.read_text()
+    i = next(i for i in range(len(t) // 2, len(t)) if t[i] in "12345678")
+    p.write_text(t[:i] + str(int(t[i]) + 1) + t[i + 1:])
+    erros, _ = verificar(str(tmp / "a"))
+    assert erros
+
+
+def test_regras_encontram_os_defeitos_plantados():
+    def reg(i, area, geom=QUAD, criado="2015-01-01", mod=None, ibge="4209102"):
+        c = f"SC-{ibge}-{i:032X}"
+        a = round(area * 1e4)
+        return [c, "AT", "IRU", None, criado, None, a, mod if mod is not None else round(a / 12e4 * 1e4),
+                geo.codificar([[geom]]) if geom else None, None, "", 0]
+    ha = geo.area([[QUAD]]) / 1e4
+    longe = [[(x + .1 * k, y) for x, y in QUAD] for k in range(9)]
+    rs = [reg(1, ha, longe[1]), reg(2, ha * 1.5, longe[2]), reg(3, ha, None), reg(4, ha, longe[4], criado="2031-01-01"),
+          reg(5, ha, longe[5], mod=1), reg(6, ha, longe[6]), reg(7, ha, longe[6]), reg(8, ha, longe[7])]
+    inf = {r[0]: "Joinville" for r in rs}
+    inf[rs[7][0]] = "Garuva"
+    qualidade.avaliar(rs, inf, "Joinville", set(), "2026-12-22")
+    assert [r[10] for r in rs] == ["", "R3", "R4", "R5", "R6", "R7", "R7", "R1"]
+
+
+def test_porte_segue_a_lei():
+    assert [modelo.porte(m) for m in (None, 9999, 10000, 40000, 40001, 150000, 150001)] == [0, 0, 1, 1, 2, 2, 3]
+
+
+def test_codigos_ibge_da_simulacao():
+    assert all(modelo.digito_ibge_ok(m[0]) for m in MUNICIPIOS)
+
+
+def test_lote_dentro_de_assentamento_nao_e_alerta():
+    def reg(i, tipo, geom):
+        ha = geo.area([[geom]])
+        return [f"SC-4209102-{i:032X}", "AT", tipo, None, "2015-01-01", None, ha, round(ha / 12), geo.codificar([[geom]]), None, "", 0]
+    dentro = [(-49.997, -26.997), (-49.996, -26.997), (-49.996, -26.996), (-49.997, -26.996), (-49.997, -26.997)]
+    for tipo, esperado in (("AST", ""), ("IRU", "R7")):
+        rs = [reg(1, tipo, QUAD), reg(2, "IRU", dentro)]
+        qualidade.avaliar(rs, {}, "Joinville", set(), "2026-12-22")
+        assert [r[10] for r in rs] == ["", esperado]
+
+
+def test_mudanca_em_massa_pede_confirmacao_e_o_motivo_fica_no_diario(amb):
+    s, im, *_, roda, tmp, cfg = amb
+    roda()
+    s.usar([dict(f, status_imovel="AT" if f["status_imovel"] == "PE" else f["status_imovel"]) for f in im])
+    e = roda("2026-11-09")
+    assert e["resultado"] == "bloqueada" and "de uma vez" in e["motivos"][0]
+    e = roda("2026-11-10", aceitar="Regra nova na fonte oficial")
+    assert e["resultado"] == "publicada" and e["aceite"] == "Regra nova na fonte oficial"
+    assert not verificar(str(tmp / "a"))[0]
+
+
+def test_carteira_so_pede_blocos_e_prova_cada_imovel(amb):
+    s, im, g, roda, tmp, cfg = amb
+    roda()
+    novo = [dict(f) for f in im]
+    novo[5]["area"] = round(novo[5]["area"] * 1.1, 4)
+    fora = novo.pop(50)
+    s.usar(novo)
+    roda("2026-11-09")
+    ler, pedidos = leitor(str(tmp / "a")), []
+    def espia(p):
+        pedidos.append(p)
+        return ler(p)
+    alvo = [im[5]["cod_imovel"], im[9]["cod_imovel"], fora["cod_imovel"], "SC-4209102-" + "F" * 32, "SC-9999999-" + "0" * 32]
+    r = acompanhar(alvo, espia, 1)
+    assert [i["resultado"] for i in r["itens"]] == ["mudou", "sem mudança", "saiu da base", "não encontrado", "não encontrado"]
+    assert all(comprovante_ok(i["comprovante"]) for i in r["itens"] if "comprovante" in i)
+    assert not any(c[11:] in p for c in alvo for p in pedidos) and r["menor_bloco"] >= 20
+
+
+def test_lista_aceita_planilha_baguncada():
+    c = "SC-4209102-" + "0123456789ABCDEF" * 2
+    pontuado = "SC-4209102-" + ".".join(["0123", "4567", "89AB", "CDEF"] * 2)
+    assert ler_lista(f"cliente;car\nA;{c.lower()}\nB;{pontuado}\nC;SC-42-XYZ") == [c]
+
+
+def test_amostra_reproduzivel_e_crescente(amb):
+    *_, roda, tmp, cfg = amb
+    roda()
+    regs = [r for f in sorted((tmp / "a/v1/imoveis").rglob("*.json")) for r in json.loads(f.read_text())]
+    raiz = json.loads((tmp / "a/v1/publicacoes/000001.json").read_text())["raiz"]
+    f = amostra.filtro_canonico("4209102", ["PE", "AT"])
+    cods = [r[0] for r in regs if amostra.atende(r, f)]
+    s = amostra.semente(raiz, f)
+    assert amostra.sortear(cods, s, 10) == amostra.sortear(cods[::-1], s, 40)[:10]
+    assert s != amostra.semente(raiz, amostra.filtro_canonico("4209102", ["PE"]))
+    assert s == amostra.semente(raiz, amostra.filtro_canonico("4209102", ["AT", "PE"]))
+
+
+def test_tamanho_da_amostra_confere_com_tabelas_usuais():
+    assert [amostra.tamanho(n) for n in (0, 100, 1000, 10000, 10 ** 7)] == [0, 80, 278, 370, 385]
+
+
+def test_geopackage_oficial(tmp_path, amb):
+    import sqlite3
+    import struct
+    *_, tmp, cfg = amb
+    wkb = b"\x00" + struct.pack(">II", 6, 1) + b"\x00" + struct.pack(">III", 3, 1, len(QUAD)) + b"".join(struct.pack(">2d", *v) for v in QUAD)
+    p = tmp_path / "SC_AREA_IMOVEL.gpkg"
+    c = sqlite3.connect(p)
+    c.executescript("CREATE TABLE gpkg_geometry_columns(table_name, column_name);INSERT INTO gpkg_geometry_columns VALUES('AREA_IMOVEL','the_geom');"
+                    "CREATE TABLE AREA_IMOVEL(id INTEGER, the_geom BLOB, cod_imovel, cod_estado, municipio, nom_tema, des_condic, ind_status, num_area, dat_criaca, dat_atuali, num_retific, mod_fiscal, ind_tipo, cpf)")
+    for i, env in enumerate((b"", struct.pack(">4d", 0, 0, 0, 0))):
+        cab = b"GP\x00" + bytes([2 if env else 0]) + struct.pack(">I", 4326) + env
+        c.execute("INSERT INTO AREA_IMOVEL VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (i, cab + wkb, f"SC-4209102-{i:032X}", "SC", "Joinville", "Área do imóvel",
+                  "Aguardando análise", "AT", 110.4, "2019-05-02", "2026-04-17", 3, 9.2, "IRU", "12345678909"))
+    c.commit()
+    c.close()
+    e = atualizar(cfg, str(tmp / "g"), FonteArquivo(str(p)), "2026-12-22")
+    r = json.loads((tmp / "g/v1/imoveis/4209102/000.json").read_text())
+    assert e["resultado"] == "publicada" and len(r) == 2 and r[0][11] == 3 and r[0][9] == geo.area([[QUAD]])
+    assert b"12345678909" not in b"".join(arquivos(tmp / "g").values())
+
+
+def test_mapa_3d_bate_com_os_registros_e_marca_o_que_mudou(amb):
+    s, im, g, roda, tmp, cfg = amb
+    roda()
+    novo = [dict(f) for f in im]
+    alvo = next(f for f in novo if f["status_imovel"] == "AT" and f["geom"])
+    alvo["status_imovel"] = "SU"
+    s.usar(novo)
+    roda("2026-11-09")
+    v1, vistos, achou = tmp / "a/v1", 0, False
+    for ibge, itens in json.loads((v1 / "panorama.json").read_text()).items():
+        lista = json.loads((v1 / f"municipios/{ibge}.json").read_text())
+        for desenho, situacao_porte, espera, mudou, i in itens:
+            assert situacao_porte % 4 == lista["sit"][i] and situacao_porte // 4 == modelo.porte(lista["mod_e4"][i])
+            assert desenho and espera >= -1
+            if f"SC-{ibge}-{lista['cod'][i]}" == alvo["cod_imovel"]:
+                achou = True
+                assert mudou & 1 and situacao_porte % 4 == list(modelo.SITUACOES).index("SU")
+            else:
+                assert mudou & 1 == 0
+            vistos += 1
+    assert achou and vistos > 50
+
+
+def test_pelicula_mede_a_terra_que_saiu(amb):
+    s, im, g, roda, tmp, cfg = amb
+    roda()
+    novo = [dict(f) for f in im]
+    alvo = next(f for f in novo if f["geom"] and f["area"] > 5)
+    lados = alvo["geom"]
+    while not isinstance(lados[0][0], (int, float)):      # desce até o primeiro anel
+        lados = lados[0]
+    lados = [tuple(p) for p in lados[:-1]]
+    xs = sorted(x for x, _ in lados)
+    corte = (xs[0] + xs[-1]) / 2
+
+    def recorta(anel):                       # guarda só o lado oeste do desenho
+        r = []
+        for (xa, ya), (xb, yb) in zip(anel, anel[1:] + anel[:1]):
+            if xa <= corte:
+                r.append((xa, ya))
+            if (xa <= corte) != (xb <= corte):
+                r.append((corte, ya + (corte - xa) * (yb - ya) / (xb - xa)))
+        return r + r[:1]
+    antes = geo.area([[lados + lados[:1]]])
+    metade = [recorta(lados)]
+    depois = geo.area([metade])
+    saiu, entrou = geo.comparar_contornos([[lados + lados[:1]]], [metade])
+    assert abs(saiu - (antes - depois) / antes) < 0.01 and abs(entrou) < 0.005
+
+
+def test_comparar_contornos_casos_simples():
+    q = lambda x0, x1: [[[(x0, -27.0), (x1, -27.0), (x1, -26.99), (x0, -26.99), (x0, -27.0)]]]
+    assert geo.comparar_contornos(q(-50, -49.99), q(-50, -49.99)) == pytest.approx((0, 0), abs=1e-9)
+    assert geo.comparar_contornos(q(-50, -49.98), q(-50, -49.99)) == pytest.approx((0.5, 0), abs=1e-6)
+    assert geo.comparar_contornos(q(-50, -49.99), q(-49.99, -49.98)) == pytest.approx((1, 1), abs=1e-6)
+
+
+def test_mesmo_desenho_em_outro_formato_nao_e_mudanca():
+    from nossocar.diferencas import contornos
+    a = [None] * 12
+    a[modelo.GEOM], a[modelo.DESENHO] = geo.codificar([[QUAD]]), round(geo.area([[QUAD]]))
+    d = list(a)
+    girado = QUAD[2:-1] + QUAD[:3]           # mesmo quadrado, começando em outro canto
+    d[modelo.GEOM] = geo.codificar([[girado]])
+    assert a[modelo.GEOM] != d[modelo.GEOM] and contornos({"x": a}, {"x": d}) == []
+
+
+def test_csv_com_desenho_em_wkb(tmp_path):
+    """Cópia da Base dos Dados: CSV sem acento, com o desenho em WKB e base64."""
+    anel = [[-49.0, -27.0], [-49.0, -26.99], [-48.99, -26.99], [-48.99, -27.0], [-49.0, -27.0]]
+    linha = struct.pack("<BII4d", 1, 2, 2, -49, -27, -48, -27)
+    wkb = struct.pack("<BII", 1, 7, 2) + linha + struct.pack("<BIII", 1, 3, 1, 5) + b"".join(struct.pack("<2d", *p) for p in anel)
+    p = tmp_path / "c.csv"
+    p.write_text("cod_imovel,cod_munici,ind_status,des_condic,ind_tipo,num_area,mod_fiscal,dat_criaca,dat_atuali,wkb\n"
+                 f"SC-4209102-{'A' * 32},4209102,AT,\"Analisado, em conformidade com a Lei n 12.651/2012\",IRU,110.5,5.5,2015-04-10,,"
+                 f"{base64.b64encode(wkb).decode()}\n", encoding="utf-8")
+    f = FonteArquivo(str(p))
+    (props, geom), = f.ler()
+    r, pols = normalizar(props, geom)
+    assert f.total() == 1 and [[[list(p) for p in a] for a in q] for q in pols] == [[anel]]
+    assert r[COND] == "Analisado, em conformidade com a Lei nº 12.651/2012" and r[CRI] == "2015-04-10" and r[ATU] is None
+
+
+def test_data_do_primeiro_cadastro_nao_anda_para_a_frente():
+    velho, novo = [None] * 12, [None] * 12
+    velho[CRI], novo[CRI] = "2015-04-10", "2024-08-16"
+    assert lembrar_data(novo, velho) and (novo[CRI], novo[ATU]) == ("2015-04-10", "2024-08-16")
+    assert not lembrar_data(novo, velho)
+    vazio = [None] * 12
+    vazio[CRI] = "2020-01-01"
+    assert not lembrar_data(vazio, [None] * 12) and vazio[CRI] == "2020-01-01"
+
+
+def test_cancelado_que_deixa_de_vir_nao_e_cadastro_sumido():
+    r = lambda sit: [None, sit, "IRU", None, None, None, 5, None, None, None, "", 0]
+    ev = comparar({"a": r("CA"), "b": r("AT")}, {})
+    assert ev == [["a", "cancelado", 5, None], ["b", "saiu", 5, None]]
+    assert [merece_atencao(e) for e in ev] == [False, True]
+
+
+def test_troca_de_fonte_nao_vira_fato_novo():
+    a, d = ["c", "PE", "IRU", "Em análise", "2015-01-01", None, 5, 1, None, None, "", 0], None
+    d = [*a[:1], "AT", *a[2:]]
+    assert comparar({"c": a}, {"c": d}) == [["c", "situacao", "PE", "AT"]]
+    assert comparar({"c": a}, {"c": d}, desde="2026-08-02") == [["c", "sem_data", "PE", "AT"]]
+    d[ATU] = "2026-09-01"
+    assert comparar({"c": a}, {"c": d}, desde="2026-08-02") == [["c", "situacao", "PE", "AT"]]
+
+
+def test_ausencia_se_prova_com_o_bloco_inteiro(amb):
+    _, im, _, roda, tmp, _ = amb
+    roda()
+    falta = im[0]["cod_imovel"][:11] + "0" * 28 + "BEEF"
+    ausente = acompanhar([falta], leitor(str(tmp / "a")))["itens"][0]["ausencia"]
+    assert ausencia_ok(ausente)
+    (tmp / "aus.json").write_text(json.dumps(ausente))
+    menos = {**ausente, "bloco": ausente["bloco"][1:]}                       # esconder um registro quebra a prova
+    outro = {**ausente, "codigo": falta[:-1] + "0"}                          # não vale para um código de outro bloco
+    assert not ausencia_ok(menos) and not ausencia_ok(outro)
+    assert not ausencia_ok({**ausente, "codigo": ausente["bloco"][0][0]})    # nem para quem está na base
+
+
+@pytest.mark.skipif(not shutil.which("openssl"), reason="precisa do openssl")
+def test_carimbo_de_autoridade_externa(amb, monkeypatch):
+    """Uma autoridade de verdade, feita com o OpenSSL, assina a última linha do diário."""
+    *_, roda, tmp, _ = amb
+    roda()
+    ssl = lambda *a: subprocess.run(["openssl", *a], cwd=tmp, check=True, capture_output=True)
+    ssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-days", "2", "-subj", "/CN=TSA",
+        "-addext", "extendedKeyUsage=critical,timeStamping")
+    (tmp / "tsa.cnf").write_text("[tsa]\ndefault_tsa=t\n[t]\nserial=s\ncrypto_device=builtin\nsigner_cert=c.pem\nsigner_key=k.pem\n"
+                                 "default_policy=1.2.3.4\ndigests=sha256\nsigner_digest=sha256\nordering=no\ntsa_name=no\ness_cert_id_chain=no\n")
+    (tmp / "s").write_text("01\n")
+
+    def responde(req, timeout):
+        (tmp / "q.tsq").write_bytes(req.data)
+        ssl("ts", "-reply", "-config", "tsa.cnf", "-queryfile", "q.tsq", "-out", "r.tsr")
+        return open(tmp / "r.tsr", "rb")
+    monkeypatch.setattr("nossocar.carimbo.urllib.request.urlopen", responde)
+    v1 = tmp / "a" / "v1"
+    quando = carimbo.carimbar(str(v1))
+    linha = (v1 / "diario.txt").read_text().splitlines()[-1]
+    assert quando and quando[:2] == "20" and carimbo.ler((v1 / "carimbos/000001.tsr").read_bytes(), modelo.sha(linha)) == quando
+    ssl("ts", "-verify", "-digest", modelo.sha(linha), "-in", str(v1 / "carimbos/000001.tsr"), "-CAfile", "c.pem")
+    assert verificar(str(tmp / "a"))[0] == []
+    (tmp / "carimbo.json").write_text(json.dumps([linha, (v1 / "carimbos/000001.tsr").read_bytes().hex(), quando]))
+    (v1 / "carimbos/000001.tsr").write_bytes(b"x" * 900)
+    assert any("carimbo" in e for e in verificar(str(tmp / "a"))[0])
+
+
+def test_site_da_regiao(tmp_path):
+    """Comprimido e em pacotes, o estado continua conferível byte a byte, e uma troca aparece."""
+    import gzip
+    from nossocar.empacotar import estado, portal, regiao
+    v1 = Path("publico/v1")
+    b = tmp_path / "dados-sul"
+    pasta = Path(estado("publico", str(b)))
+    ufs, peso = regiao(str(b))
+    assert ufs == ["SC"] and peso > 0
+    r = json.loads((b / "indice.json").read_text())[0]
+    man = json.loads((v1 / f"publicacoes/{r['publicacao']:06d}.json").read_text())
+    assert r["total"] == man["total"] and sum(q[2] for q in r["quadros"]) <= man["total"] and r["nomes"][0] == man["municipios"][0]["nome"]
+    erros, res = verificar(str(pasta))
+    assert erros == [] and res["registros"] == man["total"]
+    p = pasta / "d" / "0.json.gz"
+    p.write_bytes(gzip.compress(gzip.decompress(p.read_bytes()).replace(b'"AT"', b'"PE"', 1)))
+    assert any("diferente do publicado" in e for e in verificar(str(pasta))[0])
+    portal("web", str(tmp_path / "site"))
+    assert "nossocar-brasil" in (tmp_path / "site/index.html").read_text()

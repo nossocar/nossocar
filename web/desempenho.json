@@ -1,0 +1,22 @@
+{
+ "titulo": "Medido com Santa Catarina inteira, dados reais",
+ "nota": "436.188 registros do arquivo oficial de 17/12/2026, 295 municípios, num computador com 2 núcleos. Não inclui o download do arquivo. Os tamanhos são da publicação normal, compactada; nesta demonstração os arquivos vão juntos, um pacote por município, e cada consulta baixa mais.",
+ "medidas": [
+  [
+   "97 s",
+   "para ler, conferir, comparar com agosto e publicar o estado"
+  ],
+  [
+   "41 KB",
+   "para listar todos os imóveis de um município mediano"
+  ],
+  [
+   "622 KB",
+   "para desenhar o mapa 3D do estado"
+  ],
+  [
+   "52 KB",
+   "para ver um imóvel completo, com desenho e prova"
+  ]
+ ]
+}

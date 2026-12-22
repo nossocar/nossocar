@@ -1,0 +1,124 @@
+# NossoCAR
+
+Consulta aberta, automática e verificável dos dados públicos do Cadastro Ambiental Rural.
+Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
+
+> **Testado com dados reais.** Santa Catarina inteira, do arquivo oficial de 17/12/2026: 436.188 registros, 295 municípios,
+> nenhum recusado, comparados com a versão de 02/08/2026 e publicados em 97 segundos em 2 núcleos. Área calculada a 0,04% da declarada, na mediana.
+> A leitura automática pelo serviço WFS foi testada só contra um servidor que o imita e **ainda não rodou contra o Sicar**.
+> `python -m simulador.demo` gera uma demonstração separada, com imóveis inventados.
+
+## O que ele faz
+
+1. **Película do imóvel.** Guarda cada versão do contorno e mostra a terra que saiu ou entrou, com a área e as datas.
+   Em Santa Catarina, entre 02/08 e 17/12/2026, 14.371 imóveis mudaram de contorno e 84.389 ha ficaram de fora.
+   Em 14.361 deles (99,9%), o arquivo oficial registra retificação depois de 1º de agosto.
+2. **Comprovante com QR.** O produtor leva uma folha; quem recebe aponta o celular e descobre se ela bate com a base.
+3. **Carteira confidencial.** Um banco ou órgão acompanha a lista de imóveis que lhe interessa sem enviar a lista a ninguém.
+4. **Amostra que ninguém escolhe.** O sorteio nasce da impressão digital da publicação. Qualquer pessoa refaz e chega à mesma lista.
+5. **Mapa em três dimensões.** Cada imóvel é um bloco, e a altura mostra há quantos anos ele espera por análise. Sem biblioteca externa.
+6. **Responde sem baixar a base.** Pergunta em linguagem comum, mapa, lista e ficha, lendo só os arquivos necessários.
+7. **Mostra o que mudou e onde a fila parou.** Cada publicação é comparada com a anterior, imóvel por imóvel.
+8. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
+   Uma autoridade externa carimba a hora de cada publicação.
+9. **Trabalha sozinho.** Toda semana lê, confere, compara, publica e assina. Se algo parece errado, não publica e avisa.
+
+## Ver funcionando (sem instalar nada além do Python 3.11+)
+
+```bash
+python -m simulador.demo                 # oito semanas simuladas, com uma falha e uma leitura truncada
+cp web/* publico/ && python -m http.server -d publico 8000    # abra http://localhost:8000
+```
+
+No painel, **Ver demonstração** percorre o sistema sozinho em cerca de um minuto e meio, com pausa. Serve para apresentar ou gravar.
+Depois da primeira visita, o site abre sem internet com a última publicação vista. Sem placa 3D, a busca funciona do mesmo jeito.
+
+## O país inteiro, sem servidor e sem computador ligado
+
+A hospedagem gratuita aceita 1 GB por site, então o Brasil fica em seis repositórios da organização `nossocar`:
+
+| Repositório | O que guarda | Quando roda |
+|---|---|---|
+| `nossocar` | código, regras, página e o Vigia diário | a cada mudança |
+| `dados-norte`, `dados-nordeste`, `dados-centro-oeste`, `dados-sudeste`, `dados-sul` | a base de cada estado, o diário e o site de dados | um dia da semana por região, um estado por vez |
+
+Os cinco de dados só chamam `.github/workflows/regiao.yml`, então a regra é uma só. A versão completa de cada publicação fica guardada como
+arquivo de uma *release*, com as seis mais novas por estado, e o diário também entra no histórico do Git.
+
+Para montar uma cópia: crie os seis repositórios públicos, ponha em cada um de dados o conteúdo de `regioes/`, escolha
+**GitHub Actions** em *Settings > Pages* e rode **Atualizar** uma vez. Trocar `nossocar` pelo nome da sua organização nos arquivos de `.github/workflows` basta.
+
+Um estado só, no seu computador: `python -m nossocar atualizar --uf PR`.
+
+Sem acesso automático à fonte, baixe em consulta.car.gov.br/geoservices o tema "Perímetros dos Imóveis" (GPKG) e rode
+`python -m nossocar atualizar --arquivo SC_AREA_IMOVEL.gpkg --data 2026-12-17`. O resto do ciclo é igual.
+Também lê shapefile compactado e CSV com o desenho em WKB (base64), como o da Base dos Dados. `--municipios` faz um recorte.
+
+Hospedagem com limite de arquivos: `python -m nossocar empacotar DESTINO` junta site e dados. Santa Catarina passa de 7.823 arquivos para 322.
+
+## Carteira e amostra pela linha de comando
+
+```bash
+python -m nossocar carteira clientes.csv --origem https://nossocar.github.io/dados-sul/sc --desde 5 --saida relatorio.json
+python -m nossocar amostra --municipio 4209300 --situacao PE --confianca 95 --margem 0.05
+```
+
+`carteira` termina com código 3 quando há novidade, para o sistema que a chamou decidir o que fazer.
+
+## Conferir por conta própria
+
+```bash
+python -m nossocar verificar https://nossocar.github.io/dados-sul/sc   # refaz todos os hashes, raízes e o diário
+python -m nossocar comprovante comprovante.json            # confere um comprovante copiado do site, sem internet
+gh attestation verify diario.txt -R nossocar/dados-sul     # assinatura da execução
+openssl ts -reply -in 000002.tsr -text                     # carimbo de tempo da autoridade externa (RFC 3161)
+python -m nossocar exportar 4209102 --formato geojson > joinville.geojson   # abre no QGIS
+```
+
+## Testes
+
+```bash
+pip install pytest && python -m simulador.demo && python -m pytest -q && node --test testes/web.test.cjs
+python -m simulador.escala     # mede com um estado inteiro (cerca de 7 minutos)
+```
+
+## Desempenho medido
+
+398.903 imóveis simulados, 295 municípios, 66 vértices por imóvel em média, computador com 2 núcleos.
+Dados brutos em `docs/desempenho-bruto.json`.
+
+| Medida | Resultado |
+|---|---|
+| Comparar o estado inteiro com a versão anterior e publicar | 148 s, média de três medições (137 a 156 s) |
+| Refazer a auditoria completa | 4 s |
+| Abrir o site (dados) | 32 KB |
+| Desenhar o mapa 3D do estado | 654 KB, depois que a busca já responde |
+| Listar todos os imóveis de um município típico | 40 KB |
+| Ver um imóvel com desenho e prova | 62 KB |
+| Baixar a base inteira em GeoJSON compactado, para comparar | 226 MB |
+| Tamanho do site | 241 MB em 7.062 arquivos |
+
+Não inclui o tempo de leitura do servidor oficial. São no mínimo 200 páginas, com 1 segundo de pausa entre elas.
+
+## Limites conhecidos
+
+- **Acesso ao Sicar.** O serviço não respondeu a partir do ambiente em que este protótipo foi feito. Se ele recusar
+  endereços de fora do Brasil, o ciclo precisa de um executor hospedado no país: basta definir a variável `EXECUTOR`.
+- **Autorização.** Uma leitura semanal completa deve ser combinada com quem opera o Sicar. O ideal é receber só as mudanças.
+- **Só o perímetro.** O serviço público de consulta traz o limite do imóvel, não as camadas de APP e Reserva Legal.
+- **Tamanho.** O GitHub Pages aceita até 1 GB por site e cerca de 100 GB de tráfego por mês. Por isso o país fica dividido
+  em cinco sites de dados. Uso oficial com muito acesso pede armazenamento de objetos com CDN; os arquivos são os mesmos.
+- **Sobreposição (R7) é estimada.** Usa até 25 pontos dentro do imóvel e alerta quando metade ou mais cai em outros imóveis
+  particulares. No município real testado, 42% dos imóveis ficaram nessa condição: é um retrato da base, não uma acusação.
+- **O que a carteira esconde.** O servidor não recebe códigos, só pedidos de blocos com dezenas de imóveis. Ele ainda sabe quais
+  municípios e blocos foram pedidos. Para esconder até isso, baixe todos os blocos.
+- **Contorno que muda não é irregularidade.** Pode ser venda, divisão ou correção. O histórico começa na primeira publicação guardada.
+- **O QR confere com a base atual.** Se o cadastro mudou depois, ele avisa; para provar a versão antiga é preciso a prova completa (JSON).
+- **O que a prova de ausência diz.** Que o código não estava naquela publicação. Não diz por quê, nem que ele nunca existiu.
+- **Tempo de fila é aproximado.** A base pública não informa a entrada em cada etapa. No arquivo oficial, a data de criação de um
+  cadastro retificado é a da última retificação. A do primeiro envio só aparece quando uma versão guardada a trouxe (147.665 casos em SC).
+- **Cancelados.** O arquivo oficial baixado do portal não traz os cancelados. Os 2.835 que existiam em agosto aparecem como
+  "Cancelado, fora da base", não como cadastro que sumiu.
+- **O que a prova garante.** Que o registro é igual ao que foi publicado naquela data. Não garante que o cadastro original esteja certo.
+
+Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md). Licença MIT.

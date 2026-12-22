@@ -1,0 +1,290 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "NossoCAR, API de leitura",
+  "version": "1",
+  "description": "Arquivos estáticos em JSON (UTF-8). Sem chave, sem cadastro e sem limite por usuário. Coordenadas em SIRGAS 2000 (EPSG:4674). Não contém dados pessoais.",
+  "license": {
+   "name": "MIT"
+  }
+ },
+ "servers": [
+  {
+   "url": "./v1"
+  }
+ ],
+ "paths": {
+  "/atual.json": {
+   "get": {
+    "summary": "Aponta para a publicação vigente",
+    "responses": {
+     "200": {
+      "description": "Número da publicação, hash do manifesto e fim do diário",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Atual"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/diario.txt": {
+   "get": {
+    "summary": "Diário de todas as execuções, uma por linha, encadeadas por hash",
+    "responses": {
+     "200": {
+      "description": "JSON Lines"
+     }
+    }
+   }
+  },
+  "/publicacoes/{numero}.json": {
+   "get": {
+    "summary": "Manifesto da publicação: totais, raízes e resumo por município",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/numero"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Manifesto"
+     },
+     "404": {
+      "description": "Publicação inexistente"
+     }
+    }
+   }
+  },
+  "/publicacoes/{numero}-arquivos.json": {
+   "get": {
+    "summary": "SHA-256 e tamanho de cada arquivo",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/numero"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista de arquivos"
+     }
+    }
+   }
+  },
+  "/municipios/{ibge}.json": {
+   "get": {
+    "summary": "Todos os imóveis do município em colunas, sem o desenho",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/ibge"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Colunas de mesmo tamanho; a posição i descreve o imóvel i"
+     },
+     "404": {
+      "description": "Município sem imóveis"
+     }
+    }
+   }
+  },
+  "/mapas/{ibge}.json": {
+   "get": {
+    "summary": "Desenho simplificado, na mesma ordem de /municipios",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/ibge"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista de polilinhas codificadas com 5 casas"
+     }
+    }
+   }
+  },
+  "/imoveis/{ibge}/{particao}.json": {
+   "get": {
+    "summary": "Registros completos, com desenho",
+    "description": "particao = (últimos 4 dígitos hexadecimais do código do imóvel) módulo (campo 'particoes' de /municipios), em hexadecimal com 3 dígitos.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/ibge"
+     },
+     {
+      "name": "particao",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{3}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista de registros",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Registro"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/historico/{ibge}.json": {
+   "get": {
+    "summary": "Todas as mudanças já vistas no município",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/ibge"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista de [publicação, código, tipo, antes, depois]"
+     }
+    }
+   }
+  },
+  "/mudancas/{numero}.json": {
+   "get": {
+    "summary": "Resumo das mudanças de uma publicação",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/numero"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Contagens e casos para olhar primeiro"
+     }
+    }
+   }
+  },
+  "/panorama.json": {
+   "get": {
+    "summary": "Mapa do estado: os maiores imóveis de cada município",
+    "description": "Por município, lista de [desenho (4 casas), situação + 4 × porte, anos de espera em décimos ou -1, em quais publicações mudou (bit 0 = a atual), posição em municipios/{ibge}.json].",
+    "responses": {
+     "200": {
+      "description": "Panorama",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array",
+          "items": {
+           "type": "array"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/contornos/{ibge}.json": {
+   "get": {
+    "summary": "Contornos antigos dos imóveis cujo desenho mudou",
+    "description": "Por código: lista de [publicação em que mudou, desenho antigo, área antiga em m², m² que saíram, m² que entraram]. O arquivo só existe se o município tem mudanças (campo contornos no manifesto).",
+    "parameters": [
+     {
+      "name": "ibge",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Contornos antigos",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "array"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "parameters": {
+   "numero": {
+    "name": "numero",
+    "in": "path",
+    "required": true,
+    "schema": {
+     "type": "string",
+     "pattern": "^[0-9]{6}$"
+    }
+   },
+   "ibge": {
+    "name": "ibge",
+    "in": "path",
+    "required": true,
+    "schema": {
+     "type": "string",
+     "pattern": "^[0-9]{7}$"
+    }
+   }
+  },
+  "schemas": {
+   "Atual": {
+    "type": "object",
+    "required": [
+     "publicacao",
+     "manifesto",
+     "diario"
+    ],
+    "properties": {
+     "publicacao": {
+      "type": "integer"
+     },
+     "manifesto": {
+      "type": "string",
+      "description": "SHA-256 do manifesto"
+     },
+     "diario": {
+      "type": "string",
+      "description": "SHA-256 da última linha do diário"
+     },
+     "data": {
+      "type": "string",
+      "format": "date"
+     },
+     "simulado": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Registro": {
+    "type": "array",
+    "description": "Na ordem: cod_imovel, situacao, tipo, condicao, criado, atualizado, area_m2, modulos_e4 (módulos fiscais x 10.000), geometria (polilinha com 6 casas; espaço separa anéis e ! separa polígonos), area_desenho_m2, alertas, retificacoes",
+    "minItems": 12,
+    "maxItems": 12,
+    "items": {}
+   }
+  }
+ }
+}

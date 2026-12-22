@@ -1,0 +1,118 @@
+# O trabalho de uma região inteira. Os repositórios dados-norte, dados-nordeste, dados-centro-oeste,
+# dados-sudeste e dados-sul só chamam este arquivo, então a regra é uma só para o país.
+name: Região
+on:
+  workflow_call:
+    inputs:
+      ufs:
+        description: "Lista em JSON, por exemplo [\"PR\",\"RS\",\"SC\"]"
+        required: true
+        type: string
+      aceitar:
+        description: "Motivo para publicar apesar do disjuntor (fica gravado no diário)"
+        required: false
+        type: string
+permissions: {}
+jobs:
+  estado:
+    name: ${{ matrix.uf }}
+    runs-on: ${{ vars.EXECUTOR || 'ubuntu-latest' }}
+    timeout-minutes: 350
+    permissions:
+      contents: write               # guardar a base e o diário
+      issues: write                 # avisar quando algo parar
+      id-token: write               # assinar com a identidade desta execução
+      attestations: write
+    strategy:
+      fail-fast: false              # um estado com problema não segura os outros
+      max-parallel: 1               # um estado por vez, para não pesar no servidor do Sicar
+      matrix:
+        uf: ${{ fromJSON(inputs.ufs) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      UF: ${{ matrix.uf }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: nossocar/nossocar, path: codigo }
+      - uses: actions/checkout@v4
+        with: { path: dados }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Recuperar a publicação anterior
+        run: bash codigo/ferramentas/cofre.sh buscar "$UF" "$PWD/publico"
+      - name: Ler, conferir, comparar e publicar
+        id: ciclo
+        working-directory: codigo
+        env:
+          ACEITAR: ${{ inputs.aceitar }}
+          NOSSOCAR_EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set +e
+          python -m nossocar atualizar --uf "$UF" --saida ../publico ${ACEITAR:+--aceitar "$ACEITAR"} | tee ../resultado.json
+          codigo=${PIPESTATUS[0]}
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          test "$codigo" = 0 || test "$codigo" = 3
+      - name: Carimbo de tempo de uma autoridade externa
+        working-directory: codigo
+        continue-on-error: true
+        run: python -m nossocar carimbar ../publico
+      - name: Auditar antes de pôr no ar
+        id: auditoria
+        working-directory: codigo
+        run: |
+          if ls ../publico/v1/publicacoes/*.json >/dev/null 2>&1; then
+            python -m nossocar verificar ../publico
+            python -m nossocar regiao ../site ../publico
+            echo "tem=1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Assinar o diário e o manifesto
+        if: steps.auditoria.outputs.tem == '1' && github.event.repository.private == false
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: |
+            publico/v1/atual.json
+            publico/v1/diario.txt
+      - name: Guardar a base completa
+        if: steps.auditoria.outputs.tem == '1'
+        run: bash codigo/ferramentas/cofre.sh guardar "$UF" "$PWD/publico" "$PWD/site"
+      - name: Guardar o diário no histórico do Git, uma segunda testemunha
+        working-directory: dados
+        run: |
+          mkdir -p "diarios/$UF" && cp ../publico/v1/diario.txt ../publico/v1/atual.json "diarios/$UF/"
+          git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
+          git add diarios && git commit -m "$UF: execução de $(date -u +%F)"
+          git pull --rebase && git push
+      - name: Avisar se o disjuntor segurou ou a fonte caiu
+        if: always() && (failure() || steps.ciclo.outputs.codigo == '3')
+        run: |
+          gh issue create --title "$UF: atualização parada em $(date -u +%F)" --body "$(cat resultado.json 2>/dev/null)
+
+          Execução: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          A versão anterior continua no ar."
+  site:
+    needs: estado
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: nossocar/nossocar, path: codigo }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: bash codigo/ferramentas/cofre.sh sites "$PWD/site"
+      - run: python -m nossocar regiao ../site
+        working-directory: codigo
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - uses: actions/deploy-pages@v4
+        id: pagina
