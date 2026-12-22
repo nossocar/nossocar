@@ -5,6 +5,7 @@ nenhum registro é pulado se a base mudar durante a leitura.
 """
 import base64
 import csv
+import gzip
 import hashlib
 import json
 import os
@@ -19,8 +20,6 @@ import urllib.request
 import zipfile
 
 from .modelo import CAMPOS_FONTE, sha
-
-GEOM = "geo_area_imovel"
 
 
 class FonteIndisponivel(Exception):
@@ -63,25 +62,21 @@ class FonteWFS:
 
     def total(self):
         """Total anunciado pela fonte, usado depois para provar que a leitura foi completa."""
-        _, j = self._pede(count=1, propertyName="cod_imovel")
+        _, j = self._pede(count=1)
         n = j.get("numberMatched", j.get("totalFeatures"))
         return n if isinstance(n, int) else None
 
-    def ler(self):
-        ultimo = None
+    def paginas(self, ultimo=None):
+        """Respostas inteiras, a partir do último código já lido."""
         while True:
-            p = {"count": self.pagina, "sortBy": "cod_imovel",
-                 "propertyName": ",".join(CAMPOS_FONTE + (GEOM,))}
+            p = {"count": self.pagina, "sortBy": "cod_imovel"}
             if ultimo:
-                p["cql_filter"] = "cod_imovel > '%s'" % ultimo.replace("'", "''")
+                p["cql_filter"] = "cod_imovel>'%s'" % ultimo.replace("'", "''")
             bruto, j = self._pede(**p)
             itens = j.get("features")
             if itens is None:
                 raise FonteIndisponivel("resposta sem a lista 'features'")
-            self.lotes.append(sha(bruto))
-            for f in itens:
-                pr = f.get("properties") or {}
-                yield {c: pr.get(c) for c in CAMPOS_FONTE}, f.get("geometry")
+            yield bruto, j
             if len(itens) < self.pagina:
                 return
             novo = (itens[-1].get("properties") or {}).get("cod_imovel")
@@ -89,6 +84,47 @@ class FonteWFS:
                 raise FonteIndisponivel("a paginação não avançou")
             ultimo = novo
             time.sleep(self.pausa)
+
+    def ler(self):
+        for bruto, j in self.paginas():
+            self.lotes.append(sha(bruto))
+            yield from _registros(j)
+
+
+def _registros(j):
+    for f in j["features"]:
+        pr = f.get("properties") or {}
+        yield {c: pr.get(c) for c in CAMPOS_FONTE}, f.get("geometry")
+
+
+class FonteLeitura:
+    """Leitura feita pelo coletor (coletor.py) em um computador no Brasil e guardada como veio, uma resposta por linha.
+
+    A primeira linha é a ficha: total anunciado, horários e o SHA-256 de cada resposta. Uma resposta trocada interrompe a leitura."""
+    formato = "wfs"
+
+    def __init__(self, caminho):
+        self.caminho, self.lotes = caminho, []
+        with gzip.open(caminho, "rt", encoding="utf-8") as f:
+            self.ficha = json.loads(f.readline())
+        if self.ficha.get("formato") != "nossocar/leitura/1":
+            raise SystemExit(f"{caminho} não é uma leitura do coletor")
+
+    def total(self):
+        return self.ficha["anunciado"]
+
+    def ler(self):
+        with gzip.open(self.caminho, "rb") as f:
+            f.readline()
+            for n, h in self.ficha["lotes"]:
+                bruto = f.readline()
+                if sha(bruto) != h:
+                    raise FonteIndisponivel(f"a resposta {len(self.lotes) + 1} foi alterada ou está incompleta")
+                j = json.loads(bruto)
+                if len(j["features"]) != n:
+                    raise FonteIndisponivel(f"a resposta {len(self.lotes) + 1} tem quantidade diferente da ficha")
+                self.lotes.append(h)
+                yield from _registros(j)
 
 
 # --- arquivos oficiais baixados em consulta.car.gov.br (GPKG), respostas WFS salvas (GeoJSON) ou cópias em CSV (Base dos Dados) ---

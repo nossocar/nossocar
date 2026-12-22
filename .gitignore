@@ -1,4 +1,5 @@
 publico/
+leituras/
 __pycache__/
 .pytest_cache/
 resultado.json

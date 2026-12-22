@@ -45,7 +45,7 @@ class Servidor:
         self.chaves = [f["cod_imovel"] for f in self.itens]
 
     def responder(self, q):
-        m = re.search(r"cod_imovel > '([^']+)'", q.get("cql_filter", [""])[0])
+        m = re.search(r"cod_imovel ?> ?'([^']+)'", q.get("cql_filter", [""])[0])
         i = bisect.bisect_right(self.chaves, m.group(1)) if m else 0
         lim = self.corta if self.corta is not None else len(self.itens)
         pag = self.itens[i:min(i + int(q["count"][0]), lim)] if i < lim else []

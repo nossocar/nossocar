@@ -41,24 +41,39 @@ jobs:
         with: { python-version: "3.13" }
       - name: Recuperar a publicação anterior
         run: bash codigo/ferramentas/cofre.sh buscar "$UF" "$PWD/publico"
+      # O Sicar só responde a conexões feitas do Brasil. Sem um executor no país (variável EXECUTOR), esta etapa usa a leitura
+      # entregue pelo coletor: python -m nossocar ler UF --enviar
+      - name: Buscar a leitura do coletor
+        if: vars.EXECUTOR == ''
+        id: leitura
+        run: |
+          bash codigo/ferramentas/cofre.sh leitura "$UF" "$PWD/leitura"
+          p=$(ls "$PWD"/leitura/*.leitura.gz 2>/dev/null | tail -1)
+          dia=$(basename "${p:-}" .leitura.gz | cut -c4-)
+          ultima=$(python -c "import json; print(json.load(open('publico/v1/atual.json'))['ultima_execucao'])" 2>/dev/null || true)
+          if [ -z "$p" ] || [[ ! "$dia" > "$ultima" ]]; then echo "nova=" >> "$GITHUB_OUTPUT"; echo "$UF: nada novo para publicar"; else echo "nova=$p" >> "$GITHUB_OUTPUT"; fi
       - name: Ler, conferir, comparar e publicar
+        if: vars.EXECUTOR != '' || steps.leitura.outputs.nova != ''
         id: ciclo
         working-directory: codigo
         env:
+          LEITURA: ${{ steps.leitura.outputs.nova }}
           ACEITAR: ${{ inputs.aceitar }}
           NOSSOCAR_EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set +e
-          python -m nossocar atualizar --uf "$UF" --saida ../publico ${ACEITAR:+--aceitar "$ACEITAR"} | tee ../resultado.json
+          python -m nossocar atualizar --uf "$UF" --saida ../publico ${LEITURA:+--arquivo "$LEITURA"} ${ACEITAR:+--aceitar "$ACEITAR"} | tee ../resultado.json
           codigo=${PIPESTATUS[0]}
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
           test "$codigo" = 0 || test "$codigo" = 3
       - name: Carimbo de tempo de uma autoridade externa
         working-directory: codigo
+        if: steps.ciclo.outputs.codigo == '0'
         continue-on-error: true
         run: python -m nossocar carimbar ../publico
       - name: Auditar antes de pôr no ar
         id: auditoria
+        if: steps.ciclo.outputs.codigo != ''
         working-directory: codigo
         run: |
           if ls ../publico/v1/publicacoes/*.json >/dev/null 2>&1; then
@@ -77,12 +92,12 @@ jobs:
         if: steps.auditoria.outputs.tem == '1'
         run: bash codigo/ferramentas/cofre.sh guardar "$UF" "$PWD/publico" "$PWD/site"
       - name: Guardar o diário no histórico do Git, uma segunda testemunha
+        if: steps.auditoria.outputs.tem == '1'
         working-directory: dados
         run: |
           mkdir -p "diarios/$UF" && cp ../publico/v1/diario.txt ../publico/v1/atual.json "diarios/$UF/"
           git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
-          git add diarios && git commit -m "$UF: execução de $(date -u +%F)"
-          git pull --rebase && git push
+          git add diarios && git diff --cached --quiet || { git commit -m "$UF: execução de $(date -u +%F)" && git pull --rebase && git push; }
       - name: Avisar se o disjuntor segurou ou a fonte caiu
         if: always() && (failure() || steps.ciclo.outputs.codigo == '3')
         run: |

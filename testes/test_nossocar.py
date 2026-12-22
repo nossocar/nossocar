@@ -443,3 +443,37 @@ def test_site_da_regiao(tmp_path):
     assert any("diferente do publicado" in e for e in verificar(str(pasta))[0])
     portal("web", str(tmp_path / "site"))
     assert "nossocar-brasil" in (tmp_path / "site/index.html").read_text()
+
+
+def test_coletor(amb):
+    """Leitura guardada como veio: retoma se cair, dá a mesma base que a leitura direta e recusa resposta trocada."""
+    import gzip
+    from nossocar import coletor
+    from nossocar.fonte import FonteLeitura
+    *_, tmp, cfg = amb
+    avisos = []
+
+    def cai(m):
+        avisos.append(m)
+        if len(avisos) == 2:
+            raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        coletor.ler(cfg, "SC", str(tmp / "l"), cai)
+    p = coletor.ler(cfg, "SC", str(tmp / "l"), avisos.append)
+    direto = list(FonteWFS(cfg["fonte"], "SC").ler())
+    f = FonteLeitura(p)
+    assert f.total() == f.ficha["lidos"] == len(direto) and list(f.ler()) == direto
+    e = atualizar(cfg, str(tmp / "c"), FonteLeitura(p), "2026-11-02", True, 2)
+    assert e["resultado"] == "publicada" and verificar(str(tmp / "c"))[0] == []
+    b = gzip.decompress(Path(p).read_bytes())
+    Path(p).write_bytes(gzip.compress(b.replace(b'"AT"', b'"PE"', 1)))
+    with pytest.raises(Exception, match="alterada"):
+        list(FonteLeitura(p).ler())
+
+
+def test_regioes_cobrem_o_pais():
+    from nossocar.coletor import REGIOES
+    ufs = " ".join(REGIOES.values()).split()
+    assert len(ufs) == len(set(ufs)) == 27
+    for r, u in REGIOES.items():
+        assert all(f'"{x}"' in (RAIZ / f"regioes/dados-{r}/.github/workflows/atualizar.yml").read_text() for x in u.split())

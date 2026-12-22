@@ -8,10 +8,11 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
+from . import coletor
 from .carimbo import carimbar
 from .carteira import acompanhar, ler_lista
 from .empacotar import empacotar, estado, portal, regiao
-from .fonte import FonteArquivo, FonteWFS
+from .fonte import FonteArquivo, FonteLeitura, FonteWFS
 from .modelo import COLUNAS, GEOM, porte, PORTES, MOD
 from .pipeline import atualizar
 from .verificar import ausencia_ok, comprovante_ok, leitor, verificar
@@ -44,6 +45,11 @@ def main():
     a.add_argument("destino")
     a.add_argument("--origem", default="publico")
     a.add_argument("--web", default="web")
+    a = s.add_parser("ler", help="lê estados no Sicar, de um computador no Brasil, e guarda as respostas para a nuvem processar")
+    a.add_argument("ufs", nargs="*", help="siglas; sem nenhuma, o país inteiro")
+    a.add_argument("--config", default="config/nossocar.toml")
+    a.add_argument("--pasta", default="leituras")
+    a.add_argument("--enviar", action="store_true", help="entrega ao repositório da região e pede a publicação (precisa do gh conectado)")
     a = s.add_parser("portal", help="monta o site principal, que lê os sites das regiões")
     a.add_argument("destino")
     a.add_argument("--web", default="web")
@@ -75,11 +81,23 @@ def main():
     if o.cmd == "atualizar":
         cfg = tomllib.load(open(o.config, "rb"))
         cfg["uf"] = (o.uf or cfg["uf"]).upper()
-        fonte = FonteArquivo(o.arquivo, o.municipios) if o.arquivo else FonteWFS(cfg["fonte"], cfg["uf"])
+        if o.arquivo and o.arquivo.endswith(".leitura.gz"):
+            fonte = FonteLeitura(o.arquivo)
+            cfg["uf"], o.data = fonte.ficha["uf"], fonte.ficha["data"]
+        else:
+            fonte = FonteArquivo(o.arquivo, o.municipios) if o.arquivo else FonteWFS(cfg["fonte"], cfg["uf"])
         e = atualizar(cfg, o.saida, fonte, o.data, aceitar=o.aceitar, nota=o.nota)
         print(json.dumps(e, ensure_ascii=False, indent=1))
         # Bloqueio e fonte fora do ar terminam com código 3: o agendador abre um aviso.
         return 0 if e["resultado"] in ("publicada", "sem_mudanca") else 3
+    if o.cmd == "ler":
+        cfg = tomllib.load(open(o.config, "rb"))
+        for uf in o.ufs or " ".join(coletor.REGIOES.values()).split():
+            p = coletor.ler(cfg, uf, o.pasta)
+            print(p)
+            if o.enviar:
+                coletor.enviar(p)
+        return 0
     if o.cmd == "verificar":
         erros, r = verificar(o.origem, o.amostra)
         if o.maximo_dias is not None:

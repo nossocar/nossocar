@@ -5,7 +5,8 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 
 > **Testado com dados reais.** Santa Catarina inteira, do arquivo oficial de 17/12/2026: 436.188 registros, 295 municípios,
 > nenhum recusado, comparados com a versão de 02/08/2026 e publicados em 97 segundos em 2 núcleos. Área calculada a 0,04% da declarada, na mediana.
-> A leitura automática pelo serviço WFS foi testada só contra um servidor que o imita e **ainda não rodou contra o Sicar**.
+> O serviço WFS do Sicar foi testado em 22/12/2026: responde a partir do Brasil (10 mil imóveis em cerca de 3 segundos) e não
+> responde às máquinas do GitHub, que ficam fora do país. Por isso a leitura é feita por um coletor no Brasil.
 > `python -m simulador.demo` gera uma demonstração separada, com imóveis inventados.
 
 ## O que ele faz
@@ -49,6 +50,16 @@ Para montar uma cópia: crie os seis repositórios públicos, ponha em cada um d
 **GitHub Actions** em *Settings > Pages* e rode **Atualizar** uma vez. Trocar `nossocar` pelo nome da sua organização nos arquivos de `.github/workflows` basta.
 
 Um estado só, no seu computador: `python -m nossocar atualizar --uf PR`.
+
+### O coletor
+
+```bash
+python -m nossocar ler                   # o país inteiro, de um computador no Brasil; se cair, continua de onde parou
+python -m nossocar ler PR SC --enviar    # lê, entrega ao repositório da região e pede a publicação (precisa do gh conectado)
+```
+
+Cada resposta do Sicar é guardada como veio, com a impressão digital dela na primeira linha do arquivo. A nuvem recusa a leitura se
+alguma resposta tiver sido trocada ou se o total for diferente do anunciado.
 
 Sem acesso automático à fonte, baixe em consulta.car.gov.br/geoservices o tema "Perímetros dos Imóveis" (GPKG) e rode
 `python -m nossocar atualizar --arquivo SC_AREA_IMOVEL.gpkg --data 2026-12-17`. O resto do ciclo é igual.
@@ -98,12 +109,12 @@ Dados brutos em `docs/desempenho-bruto.json`.
 | Baixar a base inteira em GeoJSON compactado, para comparar | 226 MB |
 | Tamanho do site | 241 MB em 7.062 arquivos |
 
-Não inclui o tempo de leitura do servidor oficial. São no mínimo 200 páginas, com 1 segundo de pausa entre elas.
+Não inclui a leitura do servidor oficial: cerca de 45 páginas de 10 mil imóveis para Santa Catarina, com 1,5 segundo de pausa entre elas.
 
 ## Limites conhecidos
 
-- **Acesso ao Sicar.** O serviço não respondeu a partir do ambiente em que este protótipo foi feito. Se ele recusar
-  endereços de fora do Brasil, o ciclo precisa de um executor hospedado no país: basta definir a variável `EXECUTOR`.
+- **Acesso ao Sicar.** O serviço só responde a conexões feitas do Brasil. Hoje um computador no país roda o coletor, e a nuvem faz o
+  resto. Com uma máquina hospedada no Brasil, a variável `EXECUTOR` liga a leitura automática sem computador de ninguém.
 - **Autorização.** Uma leitura semanal completa deve ser combinada com quem opera o Sicar. O ideal é receber só as mudanças.
 - **Só o perímetro.** O serviço público de consulta traz o limite do imóvel, não as camadas de APP e Reserva Legal.
 - **Tamanho.** O GitHub Pages aceita até 1 GB por site e cerca de 100 GB de tráfego por mês. Por isso o país fica dividido

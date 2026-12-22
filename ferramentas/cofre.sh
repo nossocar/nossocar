@@ -2,6 +2,7 @@
 # Guarda o estado completo de cada UF como arquivo de uma "release" do GitHub, com a data no nome.
 # Nunca apaga antes de gravar: o arquivo novo sobe primeiro, e só depois saem os mais antigos.
 #   cofre.sh buscar  UF PASTA      recupera a versão mais nova para PASTA (nada, se for a primeira vez)
+#   cofre.sh leitura UF PASTA      baixa a leitura mais nova do coletor, se houver
 #   cofre.sh guardar UF PASTA SITE sobe PASTA e a versão comprimida que vai para o site
 #   cofre.sh sites   DESTINO       monta em DESTINO a versão mais nova de cada estado
 set -euo pipefail
@@ -15,6 +16,12 @@ buscar)
   if [ -z "$n" ]; then echo "$2: primeira vez"; exit 0; fi
   gh release download "$T" -R "$R" -p "$n" -O - | tar xz -C "$3"
   echo "$2: recuperado $n" ;;
+leitura)
+  mkdir -p "$3"
+  n=$(gh release view leituras -R "$R" --json assets --jq '.assets[].name' 2>/dev/null | grep -E "^$2-[0-9-]+\.leitura\.gz$" | sort | tail -1 || true)
+  if [ -z "$n" ]; then echo "$2: nenhuma leitura entregue"; exit 0; fi
+  gh release download leituras -R "$R" -p "$n" -O "$3/$n"
+  echo "$2: leitura $n" ;;
 guardar)
   gh release view "$T" -R "$R" >/dev/null 2>&1 || gh release create "$T" -R "$R" --title "Bases publicadas" --notes "Cada arquivo é a publicação completa de um estado, com o diário e as provas. Confira com: python -m nossocar verificar PASTA"
   d=$(date -u +%Y%m%d-%H%M) w=$(mktemp -d)

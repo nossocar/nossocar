@@ -4,11 +4,11 @@ uf = "SC"
 [fonte]
 url = "https://geoserver.car.gov.br/geoserver/sicar/ows"
 camada = "sicar:sicar_imoveis_{uf}"
-registros_por_pagina = 2000
-pausa_segundos = 1.0
+registros_por_pagina = 10000    # o máximo que o serviço aceita; menos pedidos no total
+pausa_segundos = 1.5
 tentativas = 5
 espera_inicial_segundos = 5
-tempo_limite_segundos = 120
+tempo_limite_segundos = 180
 identificacao = "NossoCAR/1.0 (projeto aberto, consulta de dados publicos; github.com/nossocar)"
 
 [particao]
