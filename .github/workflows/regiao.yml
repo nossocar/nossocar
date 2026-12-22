@@ -12,6 +12,10 @@ on:
         description: "Motivo para publicar apesar do disjuntor (fica gravado no diário)"
         required: false
         type: string
+      remontar:
+        description: "Refaz só o pacote do site, sem nova publicação"
+        required: false
+        type: boolean
       recomecar:
         description: "Motivo para refazer a história do estado a partir da entregue por git (fica gravado em diarios/)"
         required: false
@@ -81,7 +85,7 @@ jobs:
         run: python -m nossocar carimbar ../publico
       - name: Auditar antes de pôr no ar
         id: auditoria
-        if: steps.ciclo.outputs.codigo != ''
+        if: steps.ciclo.outputs.codigo != '' || inputs.remontar
         working-directory: codigo
         run: |
           if ls ../publico/v1/publicacoes/*.json >/dev/null 2>&1; then

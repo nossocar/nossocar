@@ -12,6 +12,10 @@ on:
       aceitar:
         description: "Motivo para publicar apesar do disjuntor (fica gravado no diário)"
         required: false
+      remontar:
+        description: "Refaz só o pacote do site"
+        type: boolean
+        required: false
       recomecar:
         description: "Motivo para refazer a história a partir da entregue por git"
         required: false
@@ -31,3 +35,4 @@ jobs:
       ufs: ${{ inputs.ufs || '["AC","AM","AP","PA","RO","RR","TO"]' }}
       aceitar: ${{ inputs.aceitar || '' }}
       recomecar: ${{ inputs.recomecar || '' }}
+      remontar: ${{ inputs.remontar || false }}

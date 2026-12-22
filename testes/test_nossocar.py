@@ -511,3 +511,10 @@ def test_cancelado_que_reaparece_nao_e_novo():
     assert comparar({}, {c: ativo})[0][1] == "novo"
     assert comparar({}, {c: ativo}, desde="2026-12-17")[0][1] == "sem_data"      # já existia: só o outro arquivo não trazia
     assert comparar({}, {c: recente}, desde="2026-12-17")[0][1] == "novo"
+
+
+def test_com_quem_esta_a_bola():
+    e = modelo.etapa
+    assert [e("Aguardando análise"), e("Em análise"), e("Aguardando análise, após revisão ou atendimento da notificação")] == [0, 0, 0]
+    assert [e("Analisado, aguardando atendimento a notificação"), e("Analisado, em regularização ambiental (Lei nº 12.651/2012)")] == [1, 1]
+    assert [e("Analisado, em conformidade com a Lei nº 12.651/2012"), e("Analisado sem pendências"), e("Cancelado por decisão judicial"), e(None)] == [2, 2, 3, 4]

@@ -10,7 +10,7 @@ import os
 import shutil
 from datetime import date
 
-from .modelo import na_fila
+from .modelo import etapa, na_fila
 
 LOTE = 4_000_000
 
@@ -56,12 +56,15 @@ def dados(origem, b, gz=False):
 
 
 def quadros(v1, muns, hoje):
-    """Quadrados de 0,25 grau: quantos imóveis há, a situação mais comum e os anos de espera (em décimos)."""
+    """Quadrados de 0,25 grau: quantos imóveis há, a situação mais comum e os anos de espera (em décimos).
+    Devolve também quantos imóveis dependem do órgão, do dono ou de ninguém (modelo.etapa)."""
     base = (date.fromisoformat(hoje) - date(2012, 1, 1)).days
-    q = {}
+    q, etapas = {}, [0] * 5
     for m in muns:
         r = json.load(open(os.path.join(v1, "municipios", m["ibge"] + ".json"), encoding="utf-8"))
-        fila = [na_fila(c) for c in r["condicoes"]]
+        fila, passo = [na_fila(c) for c in r["condicoes"]], [etapa(c) for c in r["condicoes"]]
+        for c in r["cond"]:
+            etapas[passo[c]] += 1
         for x, y, s, c, dia in zip(r["x"], r["y"], r["sit"], r["cond"], r["criado"]):
             if x is None:
                 continue
@@ -71,7 +74,7 @@ def quadros(v1, muns, hoje):
                 k[4] += 1
                 k[5] += max(0, base - dia)
     return [[x, y, sum(k[:4]), k.index(max(k[:4])), round(k[5] / k[4] * 10 / 365) if k[4] else -1]
-            for (x, y), k in sorted(q.items())]
+            for (x, y), k in sorted(q.items())], etapas
 
 
 def resumo(origem):
@@ -82,6 +85,7 @@ def resumo(origem):
     m, d = le(f"publicacoes/{atual['publicacao']:06d}.json"), le(f"mudancas/{atual['publicacao']:06d}.json")
     muns = m["municipios"]
     soma = lambda f: sum(f(x) for x in muns)
+    pedacos, etapas = quadros(v1, muns, m["data"])
     return {"uf": m["uf"], "publicacao": m["publicacao"], "data": m["data"], "total": m["total"], "area_m2": m["area_m2"],
             "municipios": len(muns), "nomes": [x["nome"] for x in muns], "fila": [soma(lambda x: x["fila"][k]) for k in range(5)], "com_alerta": soma(lambda x: x["com_alerta"]),
             "matriz": [soma(lambda x: x["matriz"][k]) for k in range(16)], "mudancas": m["mudancas"], "fluxo": d.get("fluxo"),
@@ -89,7 +93,7 @@ def resumo(origem):
             "manifesto": atual["manifesto"], "carimbos": len(atual.get("carimbos", [])),
             "x": round(sum(x["x"] * x["n"] for x in muns if x["x"]) / max(1, sum(x["n"] for x in muns if x["x"])), 3),
             "y": round(sum(x["y"] * x["n"] for x in muns if x["y"]) / max(1, sum(x["n"] for x in muns if x["y"])), 3),
-            "quadros": quadros(v1, muns, m["data"])}
+            "etapas": etapas, "quadros": pedacos}
 
 
 def estado(origem, destino):

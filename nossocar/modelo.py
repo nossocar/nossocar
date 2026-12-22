@@ -89,6 +89,20 @@ def na_fila(condicao):
     return bool(condicao) and condicao.lower().startswith("aguardando an")
 
 
+def etapa(condicao):
+    """Quem precisa agir agora: 0 o órgão, 1 o dono, 2 ninguém (análise concluída), 3 cancelado, 4 sem informação."""
+    c = (condicao or "").lower()
+    if not c:
+        return 4
+    if c.startswith("cancelado"):
+        return 3
+    if c.startswith(("aguardando an", "em an")):
+        return 0
+    if "notifica" in c or "regulariza" in c:
+        return 1
+    return 2 if c.startswith("analisado") else 4
+
+
 def faixa_fila(criado, hoje):
     """Tempo desde o envio do cadastro. A base pública não informa a entrada em cada etapa."""
     if not criado:
