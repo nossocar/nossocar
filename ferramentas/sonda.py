@@ -2,7 +2,7 @@
 import json, ssl, sys, time, urllib.parse, urllib.request
 
 CTX = ssl.create_default_context(); CTX.set_ciphers("DEFAULT@SECLEVEL=1")
-AGENTE = {"User-Agent": "NossoCAR/0.2 (projeto aberto; https://github.com/nossocar/nossocar)"}
+AGENTE = {"User-Agent": "NossoCAR/1.0 (projeto aberto; https://github.com/nossocar/nossocar)"}
 OWS = "https://geoserver.car.gov.br/geoserver/sicar/ows?"
 
 
