@@ -114,6 +114,18 @@ Dados brutos em `docs/desempenho-bruto.json`.
 
 Não inclui a leitura do servidor oficial: cerca de 45 páginas de 10 mil imóveis para Santa Catarina, com 1,5 segundo de pausa entre elas.
 
+## Quanto custa manter o país inteiro
+
+| | Hoje, no protótipo | Operação sem computador de ninguém |
+|---|---|---|
+| Processar, assinar e publicar | US$ 0, repositórios públicos no GitHub | US$ 0, igual |
+| Ler o Sicar de dentro do Brasil | um computador, cerca de duas horas por leitura completa | máquina pequena em São Paulo, US$ 5 a 12 por mês |
+| Guardar e entregar os dados | US$ 0, GitHub Pages | US$ 0 até 10 GB no Cloudflare R2; depois US$ 0,015 por GB ao mês, sem cobrar tráfego |
+
+O país ocupa cerca de 2 GB publicados. A máquina precisa de pouca memória: o maior pico medido foi de 165 MB para um estado de 436 mil imóveis.
+Preços consultados em 22/12/2026: [Lightsail](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-bundles.html) e
+[R2](https://developers.cloudflare.com/r2/pricing/). Se a base oficial passar a oferecer só as mudanças, a leitura cai para minutos.
+
 ## Limites conhecidos
 
 - **Acesso ao Sicar.** O serviço só responde a conexões feitas do Brasil. Hoje um computador no país roda o coletor, e a nuvem faz o
