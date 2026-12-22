@@ -311,7 +311,7 @@ const PASSOS = [
   ["Um banco acompanha seus clientes sem revelar quem são.", 8000, async () => { $("ficha").close(); location.hash = "carteira"; await espera(300); await exemploCarteira() }],
   ["O auditor recebe uma amostra que ninguém escolheu.", 5500, async () => { qa = { ...vazio(), alerta: "*", municipio: man.municipios.length > 40 ? [...man.municipios].sort((a, b) => b.com_alerta - a.com_alerta)[0].ibge : null }; sincronizaAmostra(); location.hash = "amostra"; await espera(300); await sortear(); $("s-saida").scrollIntoView({ behavior: "smooth" }) }],
   ["Tentar de novo dá a mesma lista. Não há como escolher.", 5000, async () => { await sortear(true) }],
-  ["Toda semana ele lê, compara e publica. Se a leitura vem errada, não publica.", () => Math.max(9000, diario.length * 2300 + 2500), async () => { q = vazio(); $("q").value = ""; location.hash = "mapa"; await consultar(); M?.girar(true); tocar() }],
+  ["A cada leitura ele compara e publica. Se a leitura vem errada, não publica.", () => Math.max(9000, diario.length * 2300 + 2500), async () => { q = vazio(); $("q").value = ""; location.hash = "mapa"; await consultar(); M?.girar(true); tocar() }],
   ["Tudo fica no diário, inclusive as falhas.", 5500, async () => { pararTempo(); location.hash = "auditoria"; await espera(300); await conferir(false) }],
   ["NossoCAR. Qualquer pessoa confere.", 6000, async () => { location.hash = "mapa"; M?.crescer(); M?.girar(true) }]];
 async function guiar() {

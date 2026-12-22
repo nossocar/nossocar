@@ -1,16 +1,19 @@
 # Arquitetura
 
 ```
-Sicar (WFS público)
-   |  1 página por vez, com pausa, novas tentativas e paginação por chave
+Sicar (WFS público, só responde a conexões do Brasil)
+   |  1 página de 10 mil por vez, com pausa, novas tentativas e paginação por chave
    v
-GitHub Actions, uma região por dia, um estado por vez
-   ler -> disjuntor -> regras -> comparar -> dividir -> assinar -> auditar -> publicar
-   |                                                                   |
-   | falhou: grava no diário, abre aviso, mantém a versão anterior     v
-   +-------------------------------------------------------->  arquivos estáticos (CDN)
-                                                                       |
-                         Vigia diário confere por fora <---------------+---> navegador, QGIS, bancos, pesquisadores
+Coletor, em qualquer computador no Brasil: guarda as respostas como vieram, com SHA-256 de cada uma
+   |
+   v
+GitHub Actions, um estado por vez
+   conferir a leitura -> disjuntor -> regras -> comparar -> cruzar com o INPE -> dividir -> carimbar -> auditar -> assinar -> publicar
+   |                                                                                                    |
+   | falhou: grava no diário, abre aviso, mantém a versão anterior                                      v
+   +----------------------------------------------------------------->  cinco sites de dados, arquivos estáticos (CDN)
+                                                                                                        |
+                         Vigia diário confere por fora <------------------------------------------------+---> portal, QGIS, bancos, pesquisadores
 ```
 
 Não há servidor de aplicação nem banco de dados. O que o público acessa são arquivos prontos, então o acesso

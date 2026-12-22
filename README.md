@@ -25,7 +25,7 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 7. **Mostra o que mudou e onde a fila parou.** Cada publicação é comparada com a anterior, imóvel por imóvel.
 8. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
    Uma autoridade externa carimba a hora de cada publicação.
-9. **Trabalha sozinho.** Toda semana lê, confere, compara, publica e assina. Se algo parece errado, não publica e avisa.
+9. **Trabalha sozinho.** A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
 
 ## Ver funcionando (sem instalar nada além do Python 3.11+)
 
