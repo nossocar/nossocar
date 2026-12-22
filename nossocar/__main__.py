@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
-from . import coletor
+from . import coletor, prodes
 from .carimbo import carimbar
 from .carteira import acompanhar, ler_lista
 from .empacotar import empacotar, estado, portal, regiao
@@ -50,6 +50,9 @@ def main():
     a.add_argument("--config", default="config/nossocar.toml")
     a.add_argument("--pasta", default="leituras")
     a.add_argument("--enviar", action="store_true", help="entrega ao repositório da região e pede a publicação (precisa do gh conectado)")
+    a = s.add_parser("prodes", help="baixa o desmatamento medido por satélite (INPE) de um estado")
+    a.add_argument("uf")
+    a.add_argument("destino")
     a = s.add_parser("portal", help="monta o site principal, que lê os sites das regiões")
     a.add_argument("destino")
     a.add_argument("--web", default="web")
@@ -119,6 +122,9 @@ def main():
     if o.cmd == "carimbar":
         quando = carimbar(os.path.join(o.origem, "v1"))
         print(f"Carimbo externo de {quando}" if quando else "Sem carimbo desta vez: a autoridade não respondeu")
+        return 0
+    if o.cmd == "prodes":
+        print(prodes.baixar(o.uf.upper(), o.destino), "polígonos")
         return 0
     if o.cmd == "portal":
         portal(o.web, o.destino)
