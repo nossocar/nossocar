@@ -23,5 +23,6 @@ jobs:
       - run: python -m nossocar portal /tmp/site
       - uses: actions/upload-pages-artifact@v3
         with: { path: /tmp/site }
+      - run: sleep 10               # dá tempo de o pacote aparecer para a publicação
       - uses: actions/deploy-pages@v4
         id: pagina

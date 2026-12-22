@@ -9,25 +9,33 @@ set -euo pipefail
 R="${GH_REPO:?}" T=estado MANTER=6
 nomes() { gh release view "$T" -R "$R" --json assets --jq '.assets[].name' 2>/dev/null | grep -E "^$1-[A-Z]{2}-" | sort || true; }
 limpa() { nomes "$1" | grep -E "^$1-$2-" | head -n "-$3" | while read -r n; do gh release delete-asset "$T" "$n" -R "$R" -y; done; }
+# Arquivo mais novo entregue em partes por git, no ramo "leituras": ramo PREFIXO SUFIXO DESTINO. Imprime o nome, ou nada.
+ramo() {
+  local t n; t=$(mktemp -d)
+  git clone -q --depth 1 --filter=blob:none --no-checkout -b leituras "https://github.com/$R" "$t" 2>/dev/null || return 0
+  n=$(git -C "$t" ls-tree --name-only HEAD | sed -n "s/^\($1[0-9-]*\.$2\)\.[0-9]*$/\1/p" | sort -u | tail -1)
+  if [ -n "$n" ]; then git -C "$t" checkout -q HEAD -- "$n.*"; cat "$t/$n".* > "$3/$n"; echo "$n"; fi
+  rm -rf "$t"
+}
 case "$1" in
 buscar)
   mkdir -p "$3"
   n=$(nomes estado | grep -E "^estado-$2-" | tail -1 || true)
-  if [ -z "$n" ]; then echo "$2: primeira vez"; exit 0; fi
-  gh release download "$T" -R "$R" -p "$n" -O - | tar xz -C "$3"
+  if [ -n "$n" ]; then gh release download "$T" -R "$R" -p "$n" -O - | tar xz -C "$3"
+  else                        # a história trazida de fora da nuvem, só na primeira vez
+    t=$(mktemp -d); n=$(ramo "estado-$2-" 'tar\.gz' "$t")
+    if [ -z "$n" ]; then echo "$2: primeira vez"; exit 0; fi
+    tar xzf "$t/$n" -C "$3"; rm -rf "$t"
+  fi
   echo "$2: recuperado $n" ;;
 leitura)
   mkdir -p "$3"
   n=$(gh release view leituras -R "$R" --json assets --jq '.assets[].name' 2>/dev/null | grep -E "^$2-[0-9-]+\.leitura\.gz$" | sort | tail -1 || true)
   if [ -n "$n" ]; then
     gh release download leituras -R "$R" -p "$n" -O "$3/$n"
-  else                        # leitura entregue em partes por git, no ramo "leituras"
-    t=$(mktemp -d)
-    git clone -q --depth 1 --filter=blob:none --no-checkout -b leituras "https://github.com/$R" "$t" 2>/dev/null || { echo "$2: nenhuma leitura entregue"; exit 0; }
-    n=$(git -C "$t" ls-tree --name-only HEAD | sed -n "s/^\($2-[0-9-]*\.leitura\.gz\)\.[0-9]*$/\1/p" | sort -u | tail -1)
+  else
+    n=$(ramo "$2-" 'leitura\.gz' "$3")
     if [ -z "$n" ]; then echo "$2: nenhuma leitura entregue"; exit 0; fi
-    git -C "$t" checkout -q HEAD -- "$n.*"
-    cat "$t/$n".* > "$3/$n"; rm -rf "$t"
   fi
   echo "$2: leitura $n" ;;
 guardar)
