@@ -67,7 +67,7 @@ def avaliar(registros, municipio_informado, nome, repetidos, hoje):
 
 
 def por_familia(r, mf):
-    """Assentamento ou território tradicional: o Sicar costuma informar os módulos do lote médio de uma família, não os da área toda.
+    """Em assentamento, o Sicar costuma informar os módulos do lote médio de uma família, não os da área toda; em território tradicional, 4.
     Achado real: um assentamento de 43.560 ha em Boa Vista (RR) aparece com 0,96 módulo. A média por família é a "fração ideal média"
     do art. 54 da Instrução Normativa MMA 2/2014. Só vale quando o número é menor do que a área pediria."""
     return r[TIPO] in ("AST", "PCT") and bool(r[MOD]) and r[AREA] / r[MOD] > mf
