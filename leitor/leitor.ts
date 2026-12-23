@@ -50,7 +50,8 @@ class Recusa extends Error {
   constructor(codigo: number, m: string) { super(m); this.codigo = codigo; }
 }
 
-export async function identidade(autorizacao: string | null, amb: Ambiente) {
+/** Confere a assinatura do GitHub. Sem `nome`, vale só para o repositório principal; com ele, para outro repositório da mesma organização. */
+export async function identidade(autorizacao: string | null, amb: Pick<Ambiente, "chaves" | "agora">, nome?: string) {
   const p = (/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(autorizacao ?? "")?.[1] ?? "").split(".");
   if (p.length !== 3) throw new Recusa(401, "pedido sem assinatura");
   const parte = (i: number) => Buffer.from(p[i], "base64url");
@@ -63,7 +64,7 @@ export async function identidade(autorizacao: string | null, amb: Ambiente) {
   if (!await crypto.subtle.verify(alg, chave, new Uint8Array(parte(2)), new TextEncoder().encode(p[0] + "." + p[1]))) throw new Recusa(401, "assinatura inválida");
   const s = amb.agora() / 1000;
   if (c.iss !== EMISSOR || c.aud !== AUDIENCIA || !(c.exp > s) || !(c.iat < s + 60)) throw new Recusa(401, "assinatura vencida ou de outro uso");
-  if (c.repository_owner_id !== DONO || c.repository_id !== REPOSITORIO || c.ref !== "refs/heads/main") throw new Recusa(403, "só a rotina do NossoCAR pode pedir");
+  if (c.repository_owner_id !== DONO || (nome ? c.repository !== nome : c.repository_id !== REPOSITORIO) || c.ref !== "refs/heads/main") throw new Recusa(403, "só a rotina do NossoCAR pode pedir");
   return `${c.repository}/actions/runs/${c.run_id}`;
 }
 

@@ -1,0 +1,27 @@
+// node verde/prova.mjs
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { gunzipSync } from "node:zlib";
+import { criar, codificar, resumir, pergunta, CAMADAS, LOTE } from "./verde.mjs";
+const N = createRequire(import.meta.url)("../web/nucleo.js"), A = "SC-4209102-0123456789ABCDEF0123456789ABCDEF", B = "SC-4209102-FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF";
+const quadrado = (x, y, l = .01) => [[[x, y], [x + l, y], [x + l, y + l], [x, y + l], [x, y]]], fei = (camada, cod, ha, g, dia = "2025-09-09Z") => ({ type: "Feature", id: camada + ".x-1", geometry: g, properties: { cod_imovel: cod, nu_area_imovel: ha, dt_atualizacao: dia } });
+const furo = [[...quadrado(-48.84, -26.3)[0]], quadrado(-48.837, -26.297, .002)[0]]; assert.deepEqual(N.decodificar(codificar([furo, quadrado(-48.9, -26.4)]), 5), [furo, quadrado(-48.9, -26.4)].map(p => p.map(a => a.map(q => q.map(v => Math.round(v * 1e5) / 1e5)))));
+assert.equal(codificar([[[[1, 1], [1, 1], [1, 1]]]]), "", "um risco não é área");
+const resposta = { type: "FeatureCollection", features: [fei("app_nascente_olho_dagua", A, 1.5, { type: "Polygon", coordinates: quadrado(-48.8, -26.3) }), fei("arl_averbada", A, 10, { type: "MultiPolygon", coordinates: [quadrado(-48.8, -26.3)] }), fei("arl_averbada", A, 2, { type: "MultiPolygon", coordinates: [quadrado(-48.7, -26.3)] }, "2026-01-02Z"), fei("arl_proposta", "XX", 9, null), fei("outra", A, 9, { type: "Polygon", coordinates: quadrado(1, 1) })] };
+const x = resumir(resposta, [A, B]); assert.deepEqual(x[A].c.map(c => c.slice(0, 2)), [["arl_averbada", 120000], ["app_nascente_olho_dagua", 15000]]); assert.equal(x[A].em, "2026-01-02"); assert.deepEqual(x[B], { em: null, c: [] });
+assert.equal(pergunta([A]).get("typeNames").match(/\(/g).length, CAMADAS.length); assert.equal(pergunta([A]).get("cql_filter").split(";").length, CAMADAS.length);
+
+const monta = (o = {}) => {
+  const v = { perguntas: 0, diario: [], cofre: new Map(), conta: 0, esperou: [] };
+  return { v, atende: criar({ agora: () => v.agora ?? 1.8e12, espera: async ms => { v.esperou.push(ms) }, quem: async r => r.headers.get("x-quem") || "a", situacao: async () => ({ recusa: o.recusa || null }), vez: async () => o.fila || 0, guardado: async c => v.cofre.get(c) || null,
+    guarda: async (c, carga, dados) => { v.cofre.set(c, { carga, dados }) }, registra: async l => { v.diario.push(l) }, gasto: async () => o.gasto || { visitas: 0, projeto: 0 }, conta: n => { v.conta += n }, identidade: async a => { if (a !== "Bearer certo") throw Object.assign(new Error("pedido sem assinatura"), { codigo: 401 }); return "nossocar/dados-ambientais/actions/runs/1" },
+    busca: async (u, corpo) => { if (!corpo) return { http: 200, tipo: "", texto: `"${v.carga || "2026-12-17 01:05:00"}"` }; v.perguntas++; return { http: 200, tipo: "application/json", texto: JSON.stringify(resposta), ...o.resposta } } }) };
+};
+const pede = (t, cod, h = {}) => t(new Request("https://x/functions/v1/verde/" + cod, { headers: h })), lote = (t, codigos, auth = "Bearer certo") => t(new Request("https://x/functions/v1/verde/lote", { method: "POST", body: JSON.stringify({ codigos }), headers: { authorization: auth } }));
+{ const { v, atende } = monta(), [r, r2] = await Promise.all([pede(atende, A.toLowerCase()), pede(atende, A)]), j = await r.json(); assert.equal(r.status, 200); assert.equal(j.c.length, 2); assert.equal(j.carga, "2026-12-17"); await r2.json(); assert.equal(v.perguntas, 1, "dois pedidos juntos, uma pergunta");
+  await pede(atende, A); assert.equal(v.perguntas, 1, "a segunda visita sai da cópia"); assert.ok(!JSON.stringify(v.diario).includes(A), "o diário não diz qual imóvel foi aberto"); v.agora = 1.8e12 + 7 * 3600e3; v.carga = "2026-12-30 01:00:00"; await pede(atende, A); assert.equal(v.perguntas, 2, "o Sicar recarregou: pergunta de novo") }
+{ const { v, atende } = monta({ resposta: { http: 403, tipo: "text/html", texto: "Acesso negado" } }); v.cofre.set(A, { carga: "2026-01-01", dados: { em: null, c: [] } }); const j = await (await pede(atende, A)).json(); assert.equal(j.antigo, true, "sem o Sicar, vale a cópia antiga, com a data dela"); assert.equal(v.diario[0].http, 403); assert.equal((await pede(atende, B)).status, 502) }
+for (const [o, c] of [[{ recusa: "2026-12-23" }, 503], [{ fila: 60000 }, 503], [{ gasto: { visitas: 8e8, projeto: 8e8 } }, 503], [{ gasto: { visitas: 0, projeto: 4e9 } }, 503]]) assert.equal((await pede(monta(o).atende, A)).status, c);
+for (const c of ["abc", A + "0", "..%2f", ""]) assert.equal((await pede(monta().atende, c)).status, 400); { const t = monta().atende; let r; for (let i = 0; i < 31; i++) r = await pede(t, A); assert.equal(r.status, 429); assert.equal((await pede(t, A, { "x-quem": "b" })).status, 200) }
+{ const { v, atende } = monta(), r = await lote(atende, [A, B]), j = JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer()))); assert.deepEqual(Object.keys(j.imoveis), [A, B]); assert.equal(v.cofre.size, 0, "o lote vai para o acervo, não para o banco"); assert.equal((await lote(atende, [A], "Bearer x")).status, 401); assert.equal((await lote(atende, Array(LOTE + 1).fill(0).map((_, i) => A.slice(0, -3) + String(i).padStart(3, "0")))).status, 400); assert.equal((await lote(atende, ["x"])).status, 400); assert.equal((await lote(monta({ gasto: { visitas: 0, projeto: 3.2e9 } }).atende, [A])).status, 503) }
+console.log("verde: tudo certo");
