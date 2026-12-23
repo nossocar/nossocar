@@ -29,7 +29,7 @@ const RECOMPOR = new Set("rio_ate_10 rio_10_a_50 rio_50_a_200 rio_200_a_600 rio_
 const CRUZA = ["area_indigena", "unidade_conservacao", "quilombo", "area_embargada", "terras_da_uniao"].map((x) => "sobreposicao_" + x);
 const MAPAS: Record<string, [string, string, string]> = { terra_indigena: [CONSULTA + "/geoserver/consulta_publica/wfs", "consulta_publica:terra_indigena", "codigo"],
   unidade_conservacao: [CONSULTA + "/geoserver/consulta_publica/wfs", "consulta_publica:unidade_conservacao", "nome,municipio"],
-  quilombo: [IBGE, "CGMAT:qg_2022_620_territorioquilombola__v02", ""] };
+  quilombo: [IBGE, "CGMAT:qg_2022_620_territorioquilombola__v02", "cd_tq,nm_tq"] };
 
 const DONO = "372408731", REPOSITORIO = "1507705875";     // números do GitHub: não mudam se alguém tomar um nome parecido
 const EMISSOR = "https://token.actions.githubusercontent.com", AUDIENCIA = "nossocar-leitor";
@@ -133,7 +133,7 @@ function montaConsulta(q: Record<string, unknown>): { url: string; resume?: (j: 
   if (q.pedido === "areas") {
     const m = Object.hasOwn(MAPAS, camada) ? MAPAS[camada] : null, inicio = Number(q.inicio ?? 0), n = Number(q.n ?? 10);
     if (!m || !Number.isInteger(inicio) || inicio < 0 || !(n >= 1 && n <= 1000)) throw new Recusa(400, "mapa fora do padrão");
-    return { url: wfs(m[0], { typeNames: m[1], srsName: "EPSG:4674", startIndex: String(inicio), count: String(n), ...(m[2] ? { sortBy: m[2] } : {}) }) };
+    return { url: wfs(m[0], { typeNames: m[1], srsName: "EPSG:4674", startIndex: String(inicio), count: String(n), sortBy: m[2] }) };
   }
   return null;
 }

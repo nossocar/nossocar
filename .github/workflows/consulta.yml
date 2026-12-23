@@ -12,7 +12,7 @@ permissions:
   id-token: write                 # a assinatura que o leitor confere
   issues: write
 concurrency:
-  group: consulta
+  group: leitura                  # nunca ao mesmo tempo que a leitura do dia: o Sicar recebe um pedido nosso por vez
   cancel-in-progress: false
 jobs:
   ler:
