@@ -231,3 +231,13 @@ test("analisados: só conta a mudança publicada dentro da janela", () => {
   const l = (publicacao, data, resultado = "publicada") => JSON.stringify({ publicacao, data, resultado }), d = [l(1, "2026-10-01"), l(2, "2026-12-01"), l(3, "2026-12-20"), l(3, "2026-12-21", "sem_mudanca")].join("\n"), r = N.recentes(d, "2026-12-23");
   assert.ok(r.pubs.has(3) && !r.pubs.has(1) && !r.pubs.has(2)); assert.equal(r.desde, "2026-12-01");
 });
+test("reserva legal e APP: as mesmas camadas na página e no servidor, e os pedaços do mapa cobrem a tela", async () => {
+  const V = require("../web/verde.js"), S = await import("../verde/verde.mjs"), Chao = require("../web/chao.js");
+  assert.deepEqual(V.CAMADAS, S.CAMADAS); assert.deepEqual(Object.keys(V.APP), Object.keys(S.APP));
+  const v = { x: Chao.X(-48.84), y: Chao.Y(-26.3), mpp: 12, cx: 375, cy: 410 }, p = V.pedacos(v, 750, 820), lado = Chao.MUNDO / 2 ** p[0][0];
+  for (const [x, y] of [[0, 0], [749, 0], [0, 819], [749, 819]]) { const X = v.x + (x - v.cx) * v.mpp, Y = v.y - (y - v.cy) * v.mpp; assert.ok(p.some(([, i, j]) => X >= i * lado - Chao.MUNDO / 2 && X < (i + 1) * lado - Chao.MUNDO / 2 && Y <= Chao.MUNDO / 2 - j * lado && Y > Chao.MUNDO / 2 - (j + 1) * lado)) }
+  assert.ok(p.length <= 9); assert.deepEqual(V.pedacos({ ...v, mpp: 40 }, 750, 820), [], "de longe, nada é pedido");
+  const q = S.codificar([[[[-48.84, -26.3], [-48.83, -26.3], [-48.83, -26.31], [-48.84, -26.3]]]]), g = V.grupos({ camadas: [["arl_proposta", 5000, q], ["app_vereda", 100, q], ["app_banhado", 100, q]] }, N.decodificar, () => 150);
+  assert.deepEqual([g.reserva.m2, g.reserva.cerca, g.app.m2, g.app.cerca, V.lista(g.app.tipos)], [5000, false, 150, true, "vereda e banhado"]); assert.equal(V.grupos({ camadas: [] }, N.decodificar).reserva, null);
+  const u = new URL(V.figura("app", [0, 0, 1, 1], 512, 512, "SC-4209102-0123456789ABCDEF0123456789ABCDEF")); assert.equal(u.searchParams.get("cql_filter").split(";").length, u.searchParams.get("layers").split(",").length);
+});

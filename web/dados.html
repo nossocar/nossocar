@@ -60,6 +60,7 @@ td:first-child{white-space:nowrap}
     <tr><td><code>/ponto?lat=&amp;lon=</code></td><td>Os imóveis que cobrem o ponto, em graus decimais</td></tr>
     <tr><td><code>/municipio/{IBGE}</code></td><td>Os imóveis do município, com os filtros da próxima tabela</td></tr>
   </table></div>
+  <p style="margin-top:14px">A reserva legal e as APP de um imóvel ficam em outro endereço, porque vêm da Consulta Pública do Sicar na hora em que alguém pede: <code>https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/verde/{código}</code>. A resposta fica guardada, e o <a href="https://github.com/nossocar/dados-ambientais">acervo</a> cresce toda noite.</p>
   <h3>Filtros de município</h3>
   <div class="rola"><table>
     <tr><th>Filtro</th><th>Valores</th></tr>
@@ -74,7 +75,7 @@ td:first-child{white-space:nowrap}
   </table></div>
   <h3>Em um programa</h3>
   <pre id="codigo"></pre>
-  <p style="margin-top:12px">São até 60 pedidos por minuto. A API não guarda quem consulta nem o que foi consultado, só o total de pedidos e de bytes do dia.</p>
+  <p style="margin-top:12px">São até 60 pedidos por minuto. A API não guarda quem consulta nem o que foi consultado, só o total de pedidos e de bytes do dia. No endereço da reserva legal, o imóvel pedido fica guardado, sem dizer quem pediu.</p>
 
   <h2>Baixar sem programar</h2>
   <p>Abra um imóvel, um município ou a sua lista no <a href="./">mapa</a> e toque em “Baixar”. O arquivo sai só com o que está à mostra, em GeoPackage, Shapefile, KML, GeoJSON ou planilha, e é montado no seu aparelho.</p>

@@ -97,6 +97,7 @@ function voar(para, { ms, noChao = false, pronto, fim } = {}) {
 let voos = 0, falado = 0; function falar(t, fica) { const l = $("#lugar"); if (l.textContent === t && !fica) return; l.classList.remove("vem", "fica"); void l.offsetWidth; l.textContent = t; falado = performance.now(); if (t) l.classList.add(fica ? "fica" : "vem") }
 
 /* ---------- o que se risca por cima da foto ---------- */
+const verdes = Verde.mosaico(() => sujo = true);
 const COR = { brasa: "232,84,52", sol: "244,184,72", ok: "116,214,160" };
 /* anéis em metros, a partir do centro: as contas ficam pequenas e o desenho não treme */
 const relativo = (pols, x0, y0) => pols.map(p => p.map(a => a.map(([x, y]) => [Chao.X(x) - x0, Chao.Y(y) - y0])));
@@ -105,7 +106,8 @@ function riscar() {
   t2.setTransform(1, 0, 0, 1, 0, 0); t2.clearRect(0, 0, traco.width, traco.height); if (!cena || anima || !tracado) return;
   const a = visao(), k = dpr / a.mpp, s = suave(0, .5, tracado), m = suave(.35, 1, tracado), base = () => t2.setTransform(k, 0, 0, -k, (a.cx + (cena.x0 - a.x) / a.mpp) * dpr, (a.cy - (cena.y0 - a.y) / a.mpp) * dpr), linha = w => t2.lineWidth = w * a.mpp; t2.lineJoin = "round";
   if (cena.tipo === "municipio") {
-    base(); for (const g of ["ok", "sol", "brasa"]) { if (!cena.ligados[g]) continue; const p = cena.vias[g]; t2.fillStyle = `rgba(${COR[g]},${(g === "ok" ? .13 : .3) * s})`; t2.fill(p); if (!mexendo || cena.n < 3000) { linha(g === "ok" ? .7 : 1.1); t2.strokeStyle = `rgba(${COR[g]},${(g === "ok" ? .6 : .95) * s})`; t2.stroke(p) } }
+    if (cena.verdes) { t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.globalAlpha = .55; const l = livre(); cena.diz?.(...verdes.pintar(t2, a, l[2], largo ? H : l[3])); t2.globalAlpha = 1 }
+    base(); for (const g of ["ok", "sol", "brasa"]) { if (!cena.ligados[g]) continue; const p = cena.vias[g]; t2.fillStyle = `rgba(${COR[g]},${cena.verdes ? 0 : (g === "ok" ? .13 : .3) * s})`; if (!cena.verdes) t2.fill(p); if (!mexendo || cena.n < 3000) { linha(g === "ok" ? .7 : 1.1); t2.strokeStyle = `rgba(${COR[g]},${(g === "ok" ? .6 : .95) * s})`; t2.stroke(p) } }
     if (cena.sel != null) { const p = via(new Path2D(), cena.itens[cena.sel].pols); linha(5.5); t2.strokeStyle = "rgba(5,18,23,.7)"; t2.stroke(p); linha(2.6); t2.strokeStyle = "#fff"; t2.stroke(p) }
     return;
   }
@@ -114,8 +116,9 @@ function riscar() {
   base(); t2.save(); t2.beginPath(); const F = 9e6; t2.rect(-F, -F, 2 * F, 2 * F); via(t2, cena.contorno); t2.fillStyle = `rgba(5,18,23,${.4 * s})`; t2.fill("evenodd"); t2.restore();
   if (corte < 1) {
     t2.save(); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.beginPath(); t2.rect(xc, 0, W, H); t2.clip(); base(); t2.beginPath(); via(t2, cena.contorno); t2.clip("evenodd"); const so = !cena.camadas.embargo;
-    for (const [tipo, cheio, borda] of [["floresta", "rgba(110,214,178,", "rgba(150,236,204,"], ["desmate", "rgba(255,190,84,", "rgba(255,206,120,"], ["embargo", "rgba(226,58,32,", "rgba(255,104,70,"]]) {
-      const p = cena.camadas[tipo]; if (!p) continue; t2.fillStyle = `${cheio}${(tipo === "embargo" ? .1 : so ? .26 : .12) * m})`; t2.fill(p, "nonzero"); if (tipo !== "embargo") { linha(1.2); t2.strokeStyle = `${borda}${.9 * m})`; t2.stroke(p); continue }
+    const f = cena.figura; if (f) { t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.globalAlpha = .5 * m; for (const g of ["reserva", "app"]) if (cena.ver[g]) t2.drawImage(f.t[g], a.cx + (cena.x0 + f.x - a.x) / a.mpp, a.cy - (cena.y0 + f.y - a.y) / a.mpp, f.l / a.mpp, f.h / a.mpp); t2.globalAlpha = 1; base() }
+    for (const [tipo, cheio, borda] of [["reserva", "rgba(166,240,74,", "rgba(196,255,120,"], ["app", "rgba(56,189,248,", "rgba(140,220,255,"], ["floresta", "rgba(110,214,178,", "rgba(150,236,204,"], ["desmate", "rgba(255,190,84,", "rgba(255,206,120,"], ["embargo", "rgba(226,58,32,", "rgba(255,104,70,"]]) {
+      const p = cena.camadas[tipo]; if (!p || cena.ver?.[tipo] === false) continue; t2.fillStyle = `${cheio}${(tipo === "embargo" ? .1 : tipo === "app" ? .34 : tipo === "reserva" ? .24 : so ? .26 : .12) * m})`; t2.fill(p, "nonzero"); if (tipo !== "embargo") { linha(1.2); t2.strokeStyle = `${borda}${.9 * m})`; t2.stroke(p); continue }
       t2.save(); t2.clip(p, "nonzero"); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.strokeStyle = `${borda}${.8 * m})`; t2.lineWidth = 1.8; t2.beginPath(); for (let x = -H; x < W + H; x += 18) { t2.moveTo(x, 0); t2.lineTo(x + H, H) } t2.stroke(); t2.restore();
     }
     t2.restore();
@@ -215,8 +218,30 @@ async function irImovel({ cod }, eu) {
   const cx = Satelite.limites(pols), X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, contorno = relativo(pols, X0, Y0), perto = () => enquadra(cx, .66, 1.1);
   const c = { tipo: "imovel", x0: X0, y0: Y0, contorno, camadas: {}, comprimento: contorno.flat().reduce((t, a) => t + a.reduce((q, p, i) => q + (i ? Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0), 0), 0), alvo: perto };
   if (x) for (const [tem, tipo, base] of [[x.prodes.length, "desmate", "desmate/"], [x.embargo || x.beira[0], "embargo", "embargos/"], [x.floresta || x.beira[1], "floresta", "florestas/"]]) if (tem) Satelite.manchas(pols, N.decodificar, base).then(l => { if (l.length) { c.camadas[tipo] = via(new Path2D(), relativo(l.flatMap(q => q[1]), X0, Y0)); sujo = true } }).catch(() => {});
+  c.ver = { reserva: true, app: true }; c.verde = pilha.at(-2)?.tipo === "lista" && !listaNoPonto ? null : trazVerde(c, D); c.verde?.catch(() => {});       // de uma lista, o código só sai do aparelho se a pessoa pedir
   cena = c; corte = 0; guia(); tracado = 0; poeModo("viajando"); falar(NOME_UF[uf]); setTimeout(() => !eu() && modo === "viajando" && falar(M.m.nome), 1700); chao.preparar(2018, { x: X0, y: Y0, mpp: perto().mpp, cx: W / 2 + perto().ox, cy: H / 2 + perto().oy }, 1);
   voar(perto(), { noChao: true, fim: () => { if (!eu()) respondeImovel(D, s, eu) } });
+}
+/* Reserva legal e APP: primeiro o desenho completo; se ele não vier, a imagem do Sicar. Ver verde.js. */
+async function trazVerde(c, { cod, pols }) {
+  const poe = (k, l) => { if (l) { c.camadas[k] = via(new Path2D(), relativo(l.pols, c.x0, c.y0)); sujo = true } };
+  try { const v = await Verde.buscar(cod), g = Verde.grupos(v, N.decodificar, p => Verde.uniao(p, Chao.X, Chao.Y, Chao.LAT(c.y0))); poe("reserva", g.reserva); poe("app", g.app); return { ...g, carga: v.carga, cru: v } }
+  catch (e) {
+    const [a, b, d, f] = Satelite.limites(pols), x = Chao.X(a), y = Chao.Y(b), l = Chao.X(d) - x, h = Chao.Y(f) - y, k = 1024 / Math.max(l, h); c.figura = { t: await Verde.pintadas([x, y, x + l, y + h], Math.max(1, Math.round(l * k)), Math.max(1, Math.round(h * k)), cod), x: x - c.x0, y: y + h - c.y0, l, h }; sujo = true; return { figura: true };
+  }
+}
+function mostraVerde(D, c, eu) {
+  const el = $("#verde"), { cod, reg } = D; if (!el || !c?.ver) return; const pede = t => { el.innerHTML = `<h3>Reserva legal e APP</h3>${t}`; el.querySelector("button").onclick = () => { c.verde = trazVerde(c, D); mostraVerde(D, c, eu) } };
+  if (!c.verde) { pede(`<p>Você abriu este imóvel de uma lista. Para mostrar a mata declarada, o código dele vai para o nosso servidor, que pergunta ao Sicar.</p><div class="acoes"><button type="button">Mostrar</button></div>`); return }
+  el.innerHTML = `<h3>Reserva legal e APP</h3><p class="nota" role="status">Buscando no Sicar…</p>`;
+  c.verde.then(v => {
+    if (eu()) return; const linha = (k, nome, g, extra) => g || v.figura ? `<li><button type="button" data-v="${k}" aria-pressed="true"><i class="${k}" aria-hidden="true"></i><div><b>${nome}${g ? `: ${g.cerca ? "cerca de " : ""}${C.ha(g.m2)}` : ""}</b><span>${extra}</span></div></button></li>` : "", maiuscula = t => t[0].toUpperCase() + t.slice(1), r = v.reserva, novo = v.carga && reg[4] && reg[4] >= v.carga;
+    if (!v.figura && !r && !v.app) { el.innerHTML = `<h3>Reserva legal e APP</h3><p>${novo ? "Este cadastro é novo, e a consulta pública do Sicar ainda não mostra os desenhos dele." : "A consulta pública do Sicar não mostra reserva legal nem APP desenhada neste cadastro."}</p>`; return }
+    el.innerHTML = `<h3>Reserva legal e APP</h3><ul class="verdes">${linha("reserva", "Reserva legal", r, r ? `${reg[6] ? `${(r.m2 / reg[6] * 100).toLocaleString("pt-BR", { maximumFractionDigits: r.m2 / reg[6] < .1 ? 1 : 0 })}% do imóvel, ` : ""}${Verde.lista(r.tipos)}` : "A mata que a lei manda manter")}${linha("app", "APP", v.app, v.app ? maiuscula(Verde.lista(v.app.tipos)) : "Beira de rio, nascente, encosta e topo de morro")}</ul>
+    <p class="nota">Toque para mostrar ou esconder no mapa. É o que o dono declarou e o Sicar calculou, não uma prova de que a mata está lá. ${r ? "A lei pede de 20% a 80% de reserva, conforme a região e o bioma." : v.figura ? "" : "Não há reserva legal desenhada neste cadastro."}${v.figura ? " As medidas não vieram agora, só a imagem do Sicar." : v.carga ? ` Versão do Sicar de ${dia(v.carga)}.` : ""}</p>${v.cru ? `<details class="verde-baixar"><summary>Baixar estes desenhos</summary><div class="acoes">${Object.entries(Formatos.TIPOS).map(([k, [n]]) => `<button type="button" data-b="${k}">${n}</button>`).join("")}</div></details>` : ""}`;
+    for (const b of el.querySelectorAll("[data-b]")) b.onclick = async () => { b.disabled = true; try { salvar(await Formatos.montar(b.dataset.b, Verde.itens(cod, v.cru, N.decodificar), Verde.CAMPOS, `nossocar-reserva-e-app-${cod.toLowerCase()}`, "Reserva legal e APP declaradas no CAR. Consulta Pública do Sicar, lida pelo NossoCAR.")) } catch (e) { console.error(e); b.textContent = "Não deu agora" } finally { b.disabled = false } };
+    for (const b of el.querySelectorAll("[data-v]")) b.onclick = () => { const k = b.dataset.v; c.ver[k] = !c.ver[k]; b.setAttribute("aria-pressed", c.ver[k]); if (c.ver[k] && corte > .05) varre = { t: 0, ms: calmo ? 1 : 900, de: corte, ate: 0 }; sujo = true };
+  }).catch(() => { if (!eu()) pede(`<p>Os desenhos não chegaram agora. O resto da resposta continua valendo.</p><div class="acoes"><button type="button">Tentar de novo</button></div>`) });
 }
 function respondeImovel(D, s, eu) {
   const { reg, x, M, uf, cod } = D, al = (reg[10] || "").split(" ").filter(a => a && !(a === "R6" && N.porFamilia(reg[2], reg[6], reg[7], M.m.mf_ha))), NOME = { R1: "Município não confere", R2: "Código repetido na fonte", R3: "A área não bate com o desenho", R4: "Desenho com problema", R5: "Data de envio estranha", R6: "O tamanho informado parece errado", R7: "Metade ou mais cai dentro de outros imóveis" };
@@ -224,10 +249,11 @@ function respondeImovel(D, s, eu) {
   if (reg[8]) { poeModo("imovel"); op = 1 } else { poeModo("estado"); cena = null } sujo = true;
   abrirFolha(s.tom, `<p id="onde">${esc(M.m.nome)} (${uf.toUpperCase()}), ${R.hec(reg[6])}</p><h2 id="veredito" tabindex="-1">${esc(s.titulo)}</h2><p id="resumo">${esc(s.resumo)}</p>${!reg[8] ? `<p class="nota">Este cadastro não tem um desenho válido, então não dá para mostrar no mapa.</p>` : chao.semFoto ? `<p class="nota">A foto de satélite não chegou agora. O contorno e a resposta continuam valendo.</p>` : ""}
   <ul class="achados">${s.achados.map(([c, t, b]) => `<li><i class="${c}" aria-hidden="true"></i><div><b>${esc(t)}</b>${b ? `<span>${esc(b)}</span>` : ""}</div></li>`).join("")}</ul>
-  <h3>O que isso muda</h3><p>${esc(s.muda)}</p><h3>Quem precisa agir</h3><p>${esc(s.quem)}</p>${lido(M.E)}
+  <section id="verde"></section><h3>O que isso muda</h3><p>${esc(s.muda)}</p><h3>Quem precisa agir</h3><p>${esc(s.quem)}</p>${lido(M.E)}
   <details><summary>Ver detalhes</summary><dl>${linhas.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></details>
   <details><summary class="verdade" id="prova">Conferindo se o dado é verdadeiro…</summary><p>O cadastro público foi guardado com uma prova. O seu aparelho acabou de refazer a conta, deste imóvel até o diário público. Se alguém mudar um número, ela não fecha.</p></details>
   ${opcoesDeBaixar("O cadastro, o que achamos nas listas públicas e o desenho deste imóvel.")}<div class="acoes"><a href="painel.html?uf=${uf}&q=${cod}">Ficha completa e comprovante com QR</a><button type="button" data-mun>Ver o município inteiro</button></div>`);
+  if (reg[8]) mostraVerde(D, cena, eu);
   ligarBaixar(`nossocar-${cod.toLowerCase()}`, async () => [paraArquivo(M, reg, x)]); $("#corpo [data-mun]").onclick = () => ir({ tipo: "municipio", uf, ibge: M.m.ibge }); $("#corpo [data-copia]").onclick = e => copiar(cod, e.currentTarget);
   verdadeiro(D).catch(() => false).then(ok => { const p = $("#prova"); if (!p || eu()) return; p.textContent = ok ? "Este dado é verdadeiro ✓" : "Este dado não confere com o diário"; p.classList.toggle("falso", !ok); if (!ok) p.nextElementSibling.textContent = "A conta refeita no seu aparelho não bateu com a base publicada. Não use esta resposta sem consultar o Sicar." });
   if (calmo) tracado = 1; else if (s.tom === "atencao" && cena && !chao.semFoto) { const c = cena; setTimeout(() => { if (!eu() && cena === c && !segura && corte === 0) varre = { t: 0, ms: 1500, de: 0, ate: .5 } }, 2700) }
@@ -240,12 +266,13 @@ const faixa = (c, t = "") => `<div class="faixa" role="img" aria-label="${t}">${
 const contas = (c, botao) => `<ul class="conta">${["brasa", "sol", "ok", "nao"].filter(k => c[k]).map(k => `<li><button type="button" ${botao ? `data-g="${k}" aria-pressed="true"` : "disabled style='cursor:default'"}><i class="${k}" aria-hidden="true"></i><b>${num(c[k])}</b><span>${(c[k] === 1 ? UM : ROTULO)[k]}</span></button></li>`).join("")}</ul>`;
 /* O que está na tela vira arquivo de mapa ou planilha aqui mesmo, no aparelho (ver formatos.js). */
 const opcoesDeBaixar = nota => `<details class="baixar"><summary>Baixar</summary><div class="acoes">${Object.entries(Formatos.TIPOS).map(([k, [n]]) => `<button type="button" data-f="${k}">${n}</button>`).join("")}</div><p class="nota" role="status">${nota}</p></details>`;
+const salvar = ([n, bytes, tipo]) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type: tipo })); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); return bytes.length };
 const paraArquivo = (M, reg, r, ana) => ({ pols: reg[8] ? N.decodificar(reg[8]) : null, p: R.linha(reg, r, { municipio: M.m.nome, uf: M.E.uf, dia: M.E.man.data, analisado: ana }) });
 const registros = M => { const m = new Map(); for (const k in M.d) if (k.startsWith("imoveis/")) for (const r of M.d[k]) m.set(r[0], r); return m };
 function ligarBaixar(nome, pegar) {
   const nota = $("#corpo .baixar .nota"), antes = nota.textContent; for (const b of document.querySelectorAll("#corpo [data-f]")) b.onclick = async () => {
     const bs = [...document.querySelectorAll("#corpo [data-f]")]; bs.forEach(x => x.disabled = true); nota.textContent = "Montando o arquivo…"; await espera(30);
-    try { const itens = await pegar(t => nota.textContent = t); if (!itens.length) { nota.textContent = "Não há imóvel à mostra para baixar."; return } const [n, bytes, tipo] = await Formatos.montar(b.dataset.f, itens, R.CAMPOS, nome, "NossoCAR. Dados públicos do Sicar, do Ibama e do Inpe. Não é decisão de crédito."), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type: tipo })); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); nota.textContent = `Pronto: ${plural(itens.length, "imóvel", "imóveis")}, ${num(Math.max(1, bytes.length / 1024))} KB.` } catch (e) { console.error(e); nota.textContent = "Não deu para montar o arquivo. Confira a internet e tente de novo." } finally { bs.forEach(x => x.disabled = false); if (!nota.textContent) nota.textContent = antes }
+    try { const itens = await pegar(t => nota.textContent = t); if (!itens.length) { nota.textContent = "Não há imóvel à mostra para baixar."; return } const n = salvar(await Formatos.montar(b.dataset.f, itens, R.CAMPOS, nome, "NossoCAR. Dados públicos do Sicar, do Ibama e do Inpe. Não é decisão de crédito.")); nota.textContent = `Pronto: ${plural(itens.length, "imóvel", "imóveis")}, ${num(Math.max(1, n / 1024))} KB.` } catch (e) { console.error(e); nota.textContent = "Não deu para montar o arquivo. Confira a internet e tente de novo." } finally { bs.forEach(x => x.disabled = false); if (!nota.textContent) nota.textContent = antes }
   };
 }
 /* linhas que crescem de 12 em 12, para não montar milhares de uma vez */
@@ -265,11 +292,15 @@ async function irMunicipio({ uf, ibge }, eu) {
     if (eu()) return; poeModo("municipio"); op = 1; const ordem = { brasa: 0, sol: 1, ok: 2 }, peso = t => (t.r?.embargo?.m2 || 0) * 3 + (t.r?.floresta || 0) + (t.r ? R.derrubada(t.r).m2 : 0), lista = itens.map(t => ({ ...t, p: peso(t) })).sort((a, b) => ordem[a.g] - ordem[b.g] || b.p - a.p || b.m2 - a.m2);
     abrirFolha("neutro", `<p id="onde">${NOME_UF[uf]}</p><h2 id="veredito" tabindex="-1">${esc(m.nome)}</h2><p id="resumo">${plural(itens.length, "imóvel rural", "imóveis rurais")}. ${c ? "No mapa, cada um aparece na cor do que achamos nas listas públicas." : "Os cruzamentos deste estado ainda não estão prontos."}</p>
     ${c ? faixa(n, `${n.brasa} para conferir, ${n.sol} com documento a apresentar, ${n.ok} sem impedimento`) + contas(n, true) + `<p class="nota">Toque em uma cor para mostrar ou esconder. Toque em um imóvel no mapa para abrir.</p><h3>Mostrar só</h3><div class="acoes so"><button type="button" data-so="recompor" aria-pressed="false"${conta.recompor ? "" : " disabled"}>Beira de rio ou nascente a recuperar <b>${num(conta.recompor)}</b></button><button type="button" data-so="ana" aria-pressed="false"${conta.ana ? "" : " disabled"}>Analisados desde ${dia(desde).slice(0, 5)} <b>${num(conta.ana)}</b></button></div>` : ""}
+    <h3>Mostrar no mapa</h3><div class="acoes so"><button type="button" data-verdes aria-pressed="false">Reserva legal e APP de todos</button></div><p class="nota" id="n-verdes" role="status">A imagem vem direto do Sicar, só do pedaço que está na tela.</p>
     <h3 style="border:0">Para olhar primeiro</h3><ul class="linhas" id="l-itens"></ul>${lido(M.E)}${opcoesDeBaixar("Só os imóveis que estão à mostra, com o desenho completo.")}
     <div class="acoes"><a href="painel.html?uf=${uf}&q=${encodeURIComponent(m.nome)}">Filtrar por tamanho, situação e alerta</a><button type="button" data-uf>Ver ${NOME_UF[uf]}</button></div>`);
     const refaz = () => listar($("#l-itens"), lista.filter(t => cena.ligados?.[t.g] && !itens[t.i].fora), t => { const [cor, x] = R.curta(t.r); return `<li><button type="button"><i class="${cor}" aria-hidden="true"></i><div><b>${esc(x)}</b><span>final ${t.cod.slice(-6)}</span></div><em>${C.ha(t.m2)}</em></button></li>` }, t => ir({ tipo: "imovel", cod: t.cod })); refaz();
     for (const b of document.querySelectorAll("#corpo [data-g]")) b.onclick = () => { const g = b.dataset.g; cena.ligados[g] = !cena.ligados[g]; b.setAttribute("aria-pressed", cena.ligados[g]); marca(null); refaz(); sujo = true };
     for (const b of document.querySelectorAll("#corpo [data-so]")) b.onclick = () => { const k = b.dataset.so; so[k] = !so[k]; b.setAttribute("aria-pressed", so[k]); filtra(); refaz() };
+    const nv = $("#n-verdes"), antes = nv.textContent, LEG = `<i class="reserva mini" aria-hidden="true"></i> Reserva legal <i class="app mini" aria-hidden="true"></i> APP: beira de rio, nascente, encosta e topo de morro.`;
+    cena.diz = (faltam, falhou) => { const t = v.mpp > Verde.PERTO ? `${LEG} Aproxime o mapa para ver.` : falhou && falhou === faltam ? "O Sicar não mandou a imagem agora. Tente de novo em um minuto." : faltam ? `${LEG} Carregando…` : LEG; if (nv.dataset.t !== t) { nv.dataset.t = t; nv.innerHTML = t } };
+    $("#corpo [data-verdes]").onclick = e => { cena.verdes = !cena.verdes; e.currentTarget.setAttribute("aria-pressed", cena.verdes); sujo = true; if (!cena.verdes) { nv.dataset.t = ""; nv.textContent = antes; return } if (v.mpp > Verde.PERTO && !anima) { const de = v.mpp, ate = Verde.PERTO * .6; animar(900, t => { v.mpp = de * (ate / de) ** vaivem(t); mexe() }) } };
     ligarBaixar(`nossocar-${uf}-${Pergunta.limpa(m.nome).replace(/[^a-z0-9]+/g, "-")}${so.recompor ? "-recompor" : ""}`, async () => { const regs = registros(M); return itens.filter(t => cena.ligados?.[t.g] && !t.fora).map(t => paraArquivo(M, regs.get(t.cod), t.r, t.ana)) }); $("#corpo [data-uf]").onclick = () => ir({ tipo: "estado", uf });
   } });
 }

@@ -1,7 +1,7 @@
 -- O relógio, no banco de São Paulo. O pg_cron toca na hora, grava um bilhete e chama a função relogio. O bilhete vale uma vez, por cinco minutos,
 -- e só diz qual tarefa da lista é. Quem está fora não consegue criar bilhete nem ler esta tabela.
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 
 create table if not exists public.relogio (
   bilhete uuid primary key default gen_random_uuid(),

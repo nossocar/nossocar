@@ -81,11 +81,11 @@ const Satelite = (() => {
     const olho = new ResizeObserver(() => { if (!el.isConnected || !el.clientWidth) return; const antes = [w, h]; medir(); if (antes[0] !== w || antes[1] !== h) { v = enquadrar(cx, w, h, folga()); pedir() } }); olho.observe(el);
     return {
       foto,
-      /* tipo: desmate, embargo ou floresta. Cada camada tem a própria legenda, que também a reduz a contorno para deixar ver a foto. */
+      /* tipo: reserva, app, floresta, desmate ou embargo. Cada camada tem a própria legenda, que também a reduz a contorno para deixar ver a foto. */
       camada(tipo, lista, texto) {
         if (!lista.length || Q(`.s-${tipo}`)) return; const g = document.createElementNS("http://www.w3.org/2000/svg", "g"), grupos = tipo === "desmate" ? [...new Set(lista.map(x => x[0]))].sort() : [null]; g.setAttribute("class", `s-camada s-${tipo}`);
         g.innerHTML = grupos.map(a => `<path fill-rule="${tipo === "desmate" ? "evenodd" : "nonzero"}" d="${lista.filter(x => a == null || x[0] === a).map(([, p]) => via(p)).join("")}"/>`).join("");
-        const ordem = ["floresta", "desmate", "embargo"], caixa = Q(".s-manchas"), depois = [...caixa.children].find(c => ordem.findIndex(o => c.classList.contains("s-" + o)) > ordem.indexOf(tipo)); caixa.insertBefore(g, depois || null);
+        const ordem = ["reserva", "app", "floresta", "desmate", "embargo"], caixa = Q(".s-manchas"), depois = [...caixa.children].find(c => ordem.findIndex(o => c.classList.contains("s-" + o)) > ordem.indexOf(tipo)); caixa.insertBefore(g, depois || null);
         const b = document.createElement("button"); b.className = `s-legenda s-l-${tipo}`; b.setAttribute("aria-pressed", true); b.title = "Mostrar ou esconder"; b.innerHTML = `<i></i><span>${texto}</span>`; b.onclick = () => { b.setAttribute("aria-pressed", !g.classList.toggle("so-traco")) }; Q(".s-legendas").append(b);
       }, fechar() { olho.disconnect() },
     };
