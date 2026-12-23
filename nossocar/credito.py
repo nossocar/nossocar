@@ -212,7 +212,8 @@ def entra(aneis, m2, area_imovel, area_dele, largos, cy):
 
 
 def restringe(r):
-    """[m² embargado, [[termo, data, tipo, m²], ...], m² em floresta pública sem destinação, quantos termos], ou None; e se algum embargo toca."""
+    """[m² embargado, [[termo, data, tipo, m²], ...], m² em floresta pública sem destinação, quantos termos, m² de embargo e m² de floresta
+    que só encostam na divisa], ou None; e se algum embargo toca."""
     p = geo.decodificar(r[GEOM]) if r[GEOM] else None
     if not p or not (_emb or _flo):
         return None, False
@@ -222,14 +223,17 @@ def restringe(r):
     aneis = [a for q in p for a in q]
     cy = (cx[1] + cx[3]) / 2
     por, emb = coberto(aneis, cx, _emb)
-    toca = bool(por)
+    toca, todos = bool(por), por
     por = {k: v for k, (v, largos) in por.items() if entra(aneis, v, r[AREA], _termo[k][3], largos, cy)}
     glebas, flo = coberto(aneis, cx, _flo)
-    flo = round(flo) if entra(aneis, flo, r[AREA], 0, sorted((t for g in glebas.values() for t in g[1]), reverse=True)[:12], cy) else 0
-    if not por and not flo:
+    dentro = entra(aneis, flo, r[AREA], 0, sorted((t for g in glebas.values() for t in g[1]), reverse=True)[:12], cy)
+    beira = [0 if por else round(max((v for v, _ in todos.values()), default=0)), 0 if dentro else round(flo)]
+    beira = [v if v >= MINIMO else 0 for v in beira]
+    flo = round(flo) if dentro else 0
+    if not por and not flo and not any(beira):
         return None, toca
     termos = sorted(([*_termo[k][:3], round(v)] for k, v in por.items()), key=lambda t: (t[2] != "d", -t[3], t[0]))
-    return [round(emb) if por else 0, termos[:12], flo, len(termos)], toca
+    return [round(emb) if por else 0, termos[:12], flo, len(termos)] + (beira if any(beira) else []), toca
 
 
 def _linhas(aneis, y0, passo, n):
@@ -361,14 +365,17 @@ def municipio(tarefa):
         n += 2
     x, sit, cls = {}, [], []
     t = {"temas": [0] * len(TEMAS), "acima": [0] * 4, "acima_m2": [0] * 4, "situacao": 0, "conferencia": [0] * 4, "fora": [], "ha": [], "ex": {},
-         "restricoes": [0] * 6}      # imóveis: embargo do Ibama, dos quais por desmatamento, floresta; embargo nas duas fontes, só Ibama, só Sicar
+         # imóveis: embargo do Ibama, dos quais por desmatamento, floresta; embargo nas duas fontes, só Ibama, só Sicar;
+         # com todos os embargos de 2017 em diante, e quantos destes o Sicar também marca
+         "restricoes": [0] * 8}
     for c, r in regs:
         q, tema, vale = classe(r[TIPO], r[MOD]), _temas.get(c), r[SIT] != "CA"
         s = imovel(r) if vale else {}
         rest, toca = restringe(r) if vale else (None, False)
         if (_emb or _flo) and vale:
             ib, sic = bool(rest and rest[3]), bool(tema and tema[3] >= MINIMO)
-            for i, v in enumerate((ib, ib and any(x[2] == "d" for x in rest[1]), bool(rest and rest[2]), toca and sic, ib and not sic, sic and not toca)):
+            novo = ib and all((x[1] or "")[:4] >= "2017" for x in rest[1])
+            for i, v in enumerate((ib, ib and any(x[2] == "d" for x in rest[1]), bool(rest and rest[2]), toca and sic, ib and not sic, sic and not toca, novo, novo and sic)):
                 t["restricoes"][i] += v
         lim, lista = acima(s), _lista.get(c, {})
         nosso, oficial = sum(sum(a.values()) for a in s.values()), sum(sum(a.values()) for a in lista.values())

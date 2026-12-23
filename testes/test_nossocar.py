@@ -253,11 +253,14 @@ def test_embargo_e_floresta_dentro_do_imovel(tmp_path):
     c = [[_quadro(x, y, .04)]]
     m2 = geo.area(c)
     reg = ["AM-1300029-" + "A" * 32, "AT", "IRU", None, None, None, m2, 1, geo.codificar(c), m2, "", 0]
-    (emb, termos, flo, n), toca = credito.restringe(reg)
+    (emb, termos, flo, n), toca = credito.restringe(reg)[0][:4], credito.restringe(reg)[1]
     assert [t[0] for t in termos] == ["A", "C", "B"] and n == 3 and toca
     assert abs(termos[0][3] / m2 - .25) < .01 and abs(termos[2][3] / m2 - .25) < .01 and abs(emb / m2 - .375) < .02 and abs(flo / m2 - .25) < .01
     longe = reg[:8] + [geo.codificar([[_quadro(x + 5, y, .04)]])] + reg[9:]
     assert credito.restringe(longe) == (None, False)
+    beira = reg[:8] + [geo.codificar([[_quadro(x - .0500001 - .04 + .00005, y, .04)]])] + reg[9:]      # a faixa de 5 m do vizinho D
+    r, toca = credito.restringe(beira)
+    assert r[:4] == [0, [], 0, 0] and r[4] > 10000 and r[5] == 0 and toca
     assert [credito.relevante(a) for a in (5e4, 5e5, 1e9)] == [1000, 5000, 10000]
     credito.abrir_restricoes(None)
     (tmp_path / "restricoes.json").write_text("{}")

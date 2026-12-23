@@ -154,5 +154,6 @@ test("crédito rural: lista do Ibama e floresta pública, com o que muda quando 
   assert.deepEqual(p("BBBBBBBBBB").map(x => [x.item, x.quando]), [[14, "agora"], [14, "saber"]]); assert.doesNotMatch(p("BBBBBBBBBB")[0].texto, /15 módulos/); assert.match(p("BBBBBBBBBB")[1].texto, /outro ponto desta lista/);
   assert.match(p("CCCCCCCCCC")[0].titulo, /só no Sicar/); assert.match(p("CCCCCCCCCC")[1].texto, /não cai em nenhuma.*encontro de limites/);
   assert.equal(C.grupo(C.achar(a, cod("DDDDDDDDDD"))), "saber"); assert.equal(C.conferidos(C.achar(a, cod("AAAAAAAAAA"))).length, 9);
+  a.x.DDDDDDDDDD = [0, 0, 0, 0, [0, [], 0, 0, 2400, 1500]]; assert.deepEqual(p("DDDDDDDDDD").map(x => [x.item, x.quando]), [[10, "saber"], [14, "saber"]]); assert.equal(C.conferidos(C.achar(a, cod("DDDDDDDDDD")))[4][1], "Só encosta na divisa");
   delete a.ibama; assert.match(p("CCCCCCCCCC")[0].titulo, /^Área embargada: /);      /* base ainda sem a lista do Ibama: vale o texto antigo */
 });

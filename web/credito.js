@@ -20,7 +20,7 @@ const Credito = (() => {
     const alvo = cod.slice(11, 11 + arq.k); let a = 0, b = arq.cod.length / arq.k - 1;
     while (a <= b) {
       const m = a + b >> 1, v = arq.cod.substr(m * arq.k, arq.k);
-      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
+      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
       v < alvo ? a = m + 1 : b = m - 1;
     }
     return null;
@@ -35,9 +35,11 @@ const Credito = (() => {
       const { m2, n, termos } = r.embargo, so = termos.every(t => t.tipo === "o");
       p.push({ item: 10, quando: so ? "saber" : "agora", m2, titulo: `Embargo na lista do Ibama: ${ha(m2)}`, texto: `${so ? "A regra trata do embargo por desmatamento, e o Ibama registra outro motivo aqui." : "A regra veda o crédito quando o embargo é por desmatamento ilegal. Há exceções para recuperar a área."} ${termos.slice(0, 3).map(t => `Termo ${t.termo}${t.dia ? `, de ${dia(t.dia)}` : ""}, ${MOTIVO[t.tipo]}: ${ha(t.m2)}.`).join(" ")}${n > 3 ? ` E mais ${n - 3}.` : ""}` });
     }
+    if (r.beira?.[0]) p.push({ item: 10, quando: "saber", m2: r.beira[0], titulo: `Um embargo do Ibama encosta na divisa: ${ha(r.beira[0])}`, texto: "É uma faixa estreita ou pequena, que pode ser só diferença entre dois mapas. O banco pode perguntar." });
+    if (r.beira?.[1]) p.push({ item: 14, quando: "saber", m2: r.beira[1], titulo: `Uma floresta pública encosta na divisa: ${ha(r.beira[1])}`, texto: "É uma faixa estreita ou pequena, que pode ser só diferença entre dois mapas. O banco pode perguntar." });
     if (r.floresta) p.push({ item: 14, quando: "agora", m2: r.floresta, titulo: `Floresta pública sem destinação: ${ha(r.floresta)}`, texto: `A regra veda o crédito. Há exceção para imóvel com título de propriedade${r.porte ? " e para imóvel de até 15 módulos, se a área financiada ficar fora da floresta" : ""}, sempre com a vegetação mantida.` });
-    r.temas.forEach((v, i) => { if (!(v > 0) || i !== 3 || !r.ibama) return; if (!r.embargo) p.push({ item: 10, quando: "agora", m2: v, titulo: `Área embargada, só no Sicar: ${ha(v)}`, texto: "Não achamos este embargo entre os vigentes com desenho na lista do Ibama. Ele pode ser de outro órgão, já ter caído ou estar lá sem o desenho. Vale confirmar no Ibama." + pouco(v) }) });
-    r.temas.forEach((v, i) => v > 0 && !(i === 3 && r.ibama) && p.push({ item: TEMAS[i][1], quando: i === 4 ? "saber" : "agora", titulo: `${TEMAS[i][0]}: ${ha(v)}`, texto: (i === 4 && r.ibama ? `Sozinha, não impede o crédito. A regra só veda floresta pública sem destinação${r.floresta ? ", que aparece em outro ponto desta lista." : ", e este imóvel não cai em nenhuma."}` : TEMAS[i][2]) + pouco(v), m2: v }));
+    r.temas.forEach((v, i) => { if (!(v > 0) || i !== 3 || !r.ibama) return; if (!r.embargo && !r.beira?.[0]) p.push({ item: 10, quando: "agora", m2: v, titulo: `Área embargada, só no Sicar: ${ha(v)}`, texto: "Não achamos este embargo entre os vigentes com desenho na lista do Ibama. Ele pode ser de outro órgão, já ter caído ou estar lá sem o desenho. Vale confirmar no Ibama." + pouco(v) }) });
+    r.temas.forEach((v, i) => v > 0 && !(i === 3 && r.ibama) && p.push({ item: TEMAS[i][1], quando: i === 4 ? "saber" : "agora", titulo: `${TEMAS[i][0]}: ${ha(v)}`, texto: (i === 4 && r.ibama ? `Sozinha, não impede o crédito. A regra só veda floresta pública sem destinação${r.floresta ? ", que aparece em outro ponto desta lista." : r.beira?.[1] ? ", e a mais próxima só encosta na divisa." : ", e este imóvel não cai em nenhuma."}` : TEMAS[i][2]) + pouco(v), m2: v }));
     if (r.acima || r.oficial) {
       const somas = r.prodes.map(([b, ...a]) => [b, a.reduce((s, x) => s + x[1], 0)]).filter(([b, v]) => v > LIMITE[BIOMAS[b]]), v = Math.max(r.oficial, r.prodes.reduce((s, [, ...a]) => s + a.reduce((t, x) => t + x[1], 0), 0)), anos = r.prodes.flatMap(([, ...a]) => a.map(x => x[0]));
       p.push({ item: 17, quando: PRAZOS[r.porte][1], m2: v, titulo: `Vegetação derrubada depois de julho de 2019: ${ha(v)}`,
@@ -52,9 +54,9 @@ const Credito = (() => {
   function conferidos(r) {
     const s = v => v > 0 ? ha(v) : "Não", l = [["Cadastro valendo", r.sit === "CA" ? "Não, cancelado" : r.sit === "SU" ? "Não, suspenso" : "Sim", r.sit !== "CA" && r.sit !== "SU"]];
     TEMAS.forEach(([n], i) => {
-      if (i === 3 && r.ibama) l.push(["Embargo na lista do Ibama", r.embargo ? `${r.embargo.n} ${r.embargo.n > 1 ? "termos" : "termo"}, ${ha(r.embargo.m2)}` : r.sit === "CA" ? "Não medimos" : "Não", r.embargo ? false : r.sit === "CA" ? null : true]);
+      if (i === 3 && r.ibama) l.push(["Embargo na lista do Ibama", r.embargo ? `${r.embargo.n} ${r.embargo.n > 1 ? "termos" : "termo"}, ${ha(r.embargo.m2)}` : r.sit === "CA" ? "Não medimos" : r.beira?.[0] ? "Só encosta na divisa" : "Não", r.embargo ? false : r.sit === "CA" || r.beira?.[0] ? null : true]);
       l.push([n + (i === 3 ? ", no Sicar" : ""), s(r.temas[i]), !(r.temas[i] > 0) || i === 4 && null]);
-      if (i === 3 && r.ibama) l.push(["Floresta pública sem destinação", r.sit === "CA" ? "Não medimos" : s(r.floresta), r.sit === "CA" ? null : !r.floresta]);
+      if (i === 3 && r.ibama) l.push(["Floresta pública sem destinação", r.sit === "CA" ? "Não medimos" : r.beira?.[1] ? "Só encosta na divisa" : s(r.floresta), r.sit === "CA" || r.beira?.[1] ? null : !r.floresta]);
     });
     const v = Math.max(r.oficial || 0, r.prodes.reduce((t, [, ...a]) => t + a.reduce((u, x) => u + x[1], 0), 0));
     l.push(["Derrubada depois de julho de 2019", r.sit === "CA" ? "Não medimos" : v ? ha(v) + (r.acima || r.oficial ? "" : ", abaixo do limite") : "Não", r.sit === "CA" ? null : !(r.acima || r.oficial)]);

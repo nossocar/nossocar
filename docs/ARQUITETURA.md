@@ -91,7 +91,7 @@ leitura nova do Sicar.
 
 Dois mapas feitos por órgãos diferentes não coincidem na linha da divisa. Uma sobreposição só conta se passar de 1% do imóvel (nunca menos de
 0,1 ha nem mais de 1 ha) e entrar mais de 60 m, a mesma faixa da nota técnica do INPE. Conta sempre se metade do embargo, ou metade do imóvel,
-estiver na sobreposição. Quando dois termos cobrem o mesmo lugar, a área é somada uma vez só.
+estiver na sobreposição. O que passa de 0,1 ha e só encosta fica registrado à parte e aparece como aviso. Quando dois termos cobrem o mesmo lugar, a área é somada uma vez só.
 
 ## Módulos fiscais em assentamentos
 
