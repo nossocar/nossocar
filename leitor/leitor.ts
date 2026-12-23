@@ -219,6 +219,7 @@ export async function atende(req: Request, amb: Ambiente): Promise<Response> {
     if (linha) linha.erro = m;
     return json({ erro: m }, 502);
   } finally {
-    if (linha) await amb.registra({ ...linha, ms: amb.agora() - t }).catch(() => {});
+    // Sem registro não há leitura: é pelo registro que o leitor sabe esperar, parar depois de uma recusa e respeitar o teto do mês.
+    if (linha) try { await amb.registra({ ...linha, ms: amb.agora() - t }); } catch (e) { return json({ erro: "o registro falhou: " + String((e as Error)?.message ?? e).slice(0, 200) }, 503); }
   }
 }

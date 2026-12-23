@@ -81,6 +81,7 @@ estado = { enviados_mes: 2e9, recusa: null, ha_ms: null }; assert.equal((await c
 estado = { enviados_mes: 0, recusa: "2026-12-23T10:00:00Z", ha_ms: null }; assert.equal((await chama(T)).status, 503);
 const b0 = buscas.length; assert.equal((await chama({ pedido: "carga" })).status, 503); assert.equal(buscas.length, b0);
 assert.equal(pedidos.length, antes, "depois de uma recusa, nada sai"); estado = { enviados_mes: 0, recusa: null, ha_ms: null };
+const guarda = amb.registra; amb.registra = async () => { throw new Error("banco fora"); }; assert.equal((await chama(T)).status, 503, "sem registro não há leitura"); amb.registra = guarda;
 resposta = http(Buffer.from("proibido"), "Content-Type: text/html\r\n", "403 Forbidden"); r = await chama(T); assert.equal(r.status, 502); assert.equal((await r.json()).http, 403); assert.equal(linhas.at(-1).http, 403);
 resposta = http(Buffer.from("<ows:ExceptionReport/>"), "Content-Type: application/xml\r\n"); assert.equal((await chama(T)).status, 502);
 resposta = http(Buffer.from('{"features":[')," Content-Type: application/json\r\n".trimStart()); assert.equal((await chama(T)).status, 502);
