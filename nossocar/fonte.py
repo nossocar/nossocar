@@ -197,11 +197,12 @@ class FonteArquivo:
         finally:
             c.close()
 
-    def _shp(self, p):
-        """Shapefile compactado (.zip), o formato em que o Sicar publicava até 2026."""
+    def _shp(self, p, quer=None):
+        """Shapefile compactado (.zip), o formato em que o Sicar publicava até 2026. O índice .shx diz onde começa cada desenho:
+        arquivos editados podem ter sobras no meio. quer(campos) = False pula o registro sem abrir o desenho."""
         with zipfile.ZipFile(p) as z:
             nomes = {n[-4:].lower(): n for n in z.namelist()}
-            dbf, shp = z.read(nomes[".dbf"]), z.read(nomes[".shp"])
+            dbf, shp, shx = z.read(nomes[".dbf"]), z.read(nomes[".shp"]), z.read(nomes[".shx"]) if ".shx" in nomes else None
         n, cab, larg = struct.unpack("<IHH", dbf[4:12])
         campos, o = [], 32
         while dbf[o] != 13:
@@ -217,7 +218,12 @@ class FonteArquivo:
                 except UnicodeDecodeError:
                     v = b.decode("latin-1").strip()
                 d[nome] = f"{v[:4]}-{v[4:6]}-{v[6:]}" if tipo == "D" and len(v) == 8 else v or None
+            if shx:
+                pos = struct.unpack(">I", shx[100 + 8 * i:104 + 8 * i])[0] * 2
             tam = struct.unpack(">I", shp[pos + 4:pos + 8])[0] * 2
+            if quer and not quer(d):
+                pos += 8 + tam
+                continue
             b, pos = shp[pos + 8:pos + 8 + tam], pos + 8 + tam
             geom = None
             if struct.unpack("<I", b[:4])[0] == 5:

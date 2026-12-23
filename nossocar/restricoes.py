@@ -111,8 +111,8 @@ def florestas(origem, destino):
     n = pedacos = 0
     m2 = 0
     with gzip.open(destino, "wt", encoding="utf-8", compresslevel=9) as s:
-        for d, g in FonteArquivo(origem)._shp(origem):
-            if (d.get("tipo") or "").upper() != "TIPO B" or not g:
+        for _, g in FonteArquivo(origem)._shp(origem, lambda d: (d.get("tipo") or "").upper() == "TIPO B"):
+            if not g:
                 continue
             m2 += geo.area(g["coordinates"])
             for q in g["coordinates"]:
