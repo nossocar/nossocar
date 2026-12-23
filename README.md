@@ -10,6 +10,22 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 > Por isso a leitura é feita por um coletor.
 > `python -m simulador.demo` gera uma demonstração separada, com imóveis inventados.
 
+## Duas portas
+
+**A entrada** (`web/index.html`) faz uma pergunta: *este imóvel rural tem problema?* Quem chega cola um código, escreve um município ou um estado,
+ou cola uma lista inteira. O mapa mostra o Brasil à noite, com uma luz em cada lugar onde há embargo do Ibama que o Sicar ainda não marca
+(29.487 imóveis em 23/12/2026), e desce até o lugar. A resposta vem em palavras comuns: o que foi achado, o que isso muda e quem precisa agir.
+
+| O que se escreve | O que aparece |
+|---|---|
+| Um código do CAR | O imóvel sobre a foto de satélite, antes e depois, com o embargo e a derrubada desenhados |
+| Um município | Todos os imóveis dele de uma vez, cada um na cor do que foi achado, com filtro e lista em CSV |
+| Um estado | A situação de cada município, lado a lado |
+| Uma lista de códigos | A situação de todos ao mesmo tempo. A lista não sai do aparelho |
+
+**O painel** (`web/painel.html`) tem todas as funções: mapa 3D com filtros, crédito rural, carteira, amostra, mudanças e auditoria.
+Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. A versão anterior do site está na branch `versao-anterior`.
+
 ## O que ele faz
 
 1. **Película do imóvel.** Guarda cada versão do contorno e mostra a terra que saiu ou entrou, com a área e as datas.
@@ -32,7 +48,7 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 3. **Comprovante com QR.** O produtor leva uma folha; quem recebe aponta o celular e descobre se ela bate com a base.
 4. **Carteira confidencial.** Um banco ou órgão acompanha a lista de imóveis que lhe interessa sem enviar a lista a ninguém.
 5. **Amostra que ninguém escolhe.** O sorteio nasce da impressão digital da publicação. Qualquer pessoa refaz e chega à mesma lista.
-6. **Mapa em três dimensões.** Cada imóvel é um bloco, e a altura mostra há quantos anos ele espera por análise. Sem biblioteca externa.
+6. **Mapa em três dimensões.** Cada imóvel é um bloco, e a altura mostra há quantos anos ele espera por análise. O mapa do painel não usa biblioteca externa; o globo da entrada usa a three.js.
 7. **Responde sem baixar a base.** Pergunta em linguagem comum, mapa, lista e ficha, lendo só os arquivos necessários.
 8. **Mostra o que mudou e onde a fila parou.** Cada publicação é comparada com a anterior, imóvel por imóvel.
 9. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
@@ -43,7 +59,7 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 
 ```bash
 python -m simulador.demo                 # oito semanas simuladas, com uma falha e uma leitura truncada
-cp web/* publico/ && python -m http.server -d publico 8000    # abra http://localhost:8000
+cp -r web/* publico/ && python -m http.server -d publico 8000    # abra http://localhost:8000
 ```
 
 No painel, **Ver demonstração** percorre o sistema sozinho em cerca de um minuto e meio, com pausa. Serve para apresentar ou gravar.

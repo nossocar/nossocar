@@ -529,11 +529,14 @@ def test_site_da_regiao(tmp_path):
     p.write_bytes(gzip.compress(gzip.decompress(p.read_bytes()).replace(b'"AT"', b'"PE"', 1)))
     assert any("diferente do publicado" in e for e in verificar(str(pasta))[0])
     portal("web", str(tmp_path / "site"))
-    pagina, casca = (tmp_path / "site/index.html").read_text(), (tmp_path / "site/sw.js").read_text()
-    versoes = re.findall(r'<script src="([a-z0-9]+\.js)\?v=([0-9a-f]{10})">', pagina)
-    assert len(versoes) == 7 and all(hashlib.sha256((tmp_path / "site" / n).read_bytes()).hexdigest().startswith(v) for n, v in versoes)
+    casca = (tmp_path / "site/sw.js").read_text()
+    for nome, quantos in (("index.html", 9), ("painel.html", 7)):
+        pagina = (tmp_path / "site" / nome).read_text()
+        versoes = re.findall(r'<script src="([a-z0-9]+\.js)\?v=([0-9a-f]{10})"(?: defer)?>', pagina)
+        assert len(versoes) == quantos == len(re.findall(r"<script src=", pagina)) and "nossocar-brasil" in pagina
+        assert all(hashlib.sha256((tmp_path / "site" / n).read_bytes()).hexdigest().startswith(v) for n, v in versoes)
+    assert json.loads((tmp_path / "site/luzes.json").read_text())["total"] > 20000
     assert re.search(r'const CASCA = "casca-[0-9a-f]{10}"', casca)
-    assert "nossocar-brasil" in (tmp_path / "site/index.html").read_text()
 
 
 def test_coletor(amb):

@@ -1,0 +1,8 @@
+O que o NossoCAR usa de outras pessoas:
+
+three.js (globo da entrada), https://github.com/mrdoob/three.js, licença MIT, (c) 2010-2026 three.js authors
+Instrument Sans (letras), https://github.com/Instrument/instrument-sans, SIL Open Font License 1.1
+Natural Earth (divisas do globo), https://www.naturalearthdata.com, domínio público
+NASA Blue Marble (globo), imagem da NASA, via https://github.com/vasturiano/three-globe
+EOxCloudless (fotos de satélite), https://cloudless.eox.at, by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2017 & 2018 / 2025), CC BY-NC-SA 4.0
+Sicar, Ibama, Serviço Florestal Brasileiro e INPE: dados públicos

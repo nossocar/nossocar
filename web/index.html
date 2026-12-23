@@ -2,198 +2,278 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NossoCAR</title>
-<meta name="description" content="Consulta aberta ao Cadastro Ambiental Rural: 8,6 milhões de imóveis em todo o país, com desenho, histórico, prova de autenticidade e o que o banco confere no crédito rural.">
-<link rel="manifest" href="app.webmanifest">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<script>
+/* Endereços antigos, comprovantes com QR e bases sem os sites das regiões continuam no painel. */
+if (/[?&](uf|q|demo)=/.test(location.search) || /^#(c=|(mapa|credito|carteira|amostra|mudancas|auditoria|guia)$)/.test(location.hash) || !document.querySelector("meta[name=nossocar-brasil]")) location.replace("painel.html" + location.search + location.hash);
+</script>
+<meta name="description" content="Descubra em segundos se um imóvel rural tem embargo, desmatamento recente ou outro problema no Cadastro Ambiental Rural. 8,6 milhões de imóveis, em todo o país.">
+<meta name="theme-color" content="#050f14">
+<link rel="manifest" href="app.webmanifest"><link rel="icon" href="icone.svg">
+<link rel="preload" href="fontes/titulo.woff" as="font" type="font/woff" crossorigin>
 <style>
-:root{color-scheme:dark;--terra:#250910;--fundo:#1b060b;--painel:#34121b;--alto:#4b1d29;--linha:#64303c;--texto:#fff4ef;--fraco:#e0b9b4;--ceu:#86e0ff;--AT:#97d66b;--PE:#ffd15c;--SU:#ff8057;--CA:#a98a8e;--marca:#ff9a80;--ok:#a5e57a}
-*{box-sizing:border-box;min-width:0;scrollbar-width:thin;scrollbar-color:var(--linha) transparent}
-html,body{height:100%}
-body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.5 Archivo,"Segoe UI",system-ui,sans-serif;overflow:hidden}
-h1,h2,h3,p{margin:0}h1,h2{font-stretch:118%;font-weight:740;line-height:1.06;letter-spacing:-.01em;text-wrap:balance}h2{font-size:clamp(26px,3.6vw,44px)}h3{font-size:19px;line-height:1.25;font-weight:680}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;min-height:44px;padding:8px 16px;border:1px solid var(--linha);border-radius:10px;background:var(--alto)}button:hover{border-color:var(--ceu)}
-button.forte{background:var(--ceu);border-color:var(--ceu);color:#0b2530;font-weight:700}
-input,select,textarea{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--linha);border-radius:10px;background:var(--fundo)}select option{background:var(--painel)}
-:focus-visible{outline:3px solid var(--ceu);outline-offset:2px}[hidden]{display:none!important}
-.sub{color:var(--fraco);font-size:14px}.num{font-variant-numeric:tabular-nums}.fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-code{font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}pre{white-space:pre-wrap;margin:0;padding:14px;border-radius:10px;background:var(--fundo)}a{color:var(--ceu)}
-#app{height:100%;display:grid;grid-template:"nav main" minmax(0,1fr)/96px minmax(0,1fr)}
-main{grid-area:main;position:relative;overflow:hidden}
-@media(max-width:820px){#app{grid-template:"main" minmax(0,1fr) "nav" auto/minmax(0,1fr)}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.guiando #f-corpo{padding-bottom:260px}.guiando #f-corpo .fila{scroll-margin-top:84px}#v-ok{scroll-margin-top:84px}
-#botoes[hidden]{display:none}.sem3d{background:var(--fundo)}.sem3d::before{content:"Este aparelho não mostra o mapa 3D. A busca, a carteira, a amostra e a auditoria funcionam do mesmo jeito.";position:absolute;color:var(--fraco);max-width:32ch;right:9%;top:38%}
-@media(max-width:820px){.sem3d::before{left:16px;right:16px;top:84px;max-width:none}}
-.chegando::before{content:"Desenhando o mapa…";position:absolute;color:var(--fraco);right:30%;top:42%}@media(max-width:820px){.chegando::before{right:auto;left:16px;top:84px}}
-#papel{border:0;padding:0;width:min(720px,100vw);max-width:none;max-height:100dvh;background:#fff;color:#1b060b;border-radius:14px}#papel::backdrop{background:#000a}#p-topo{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:8px;padding:12px 24px;background:var(--painel);color:var(--texto)}#p-corpo{padding:26px 28px 30px;display:grid;gap:18px}#p-corpo h2{font-size:28px}.p-marca{font-weight:780;font-stretch:118%;color:#8a2f1d}.p-duas{display:grid;grid-template-columns:220px 1fr;gap:26px;align-items:start}.p-duas svg{width:100%;max-height:260px}.p-duas path{fill:#cfe8bd;stroke:#2f5a17;stroke-width:1.6}#p-corpo dl{margin:0;display:grid;grid-template-columns:8.2em 1fr;gap:7px 12px}#p-corpo dt{color:#6b4a4f}#p-corpo dd{margin:0;font-weight:620}.p-qr{display:grid;grid-template-columns:172px 1fr;gap:22px;align-items:center;border-top:1px solid #d9c4c1;padding-top:18px}.p-qr p{margin-top:6px}.p-mini{font-size:13px;color:#5d4146;overflow-wrap:anywhere}
-.conf{border-width:2px;margin:16px 0 0}.conf.bom{border-color:var(--ok)}.conf.bom b{color:var(--ok)}.conf.meio{border-color:var(--PE)}.conf.meio b{color:var(--PE)}.conf.ruim{border-color:var(--SU)}.conf.ruim b{color:var(--SU)}
-@media(max-width:560px){#p-corpo{padding:20px 18px}.p-duas,.p-qr{grid-template-columns:1fr}.p-duas svg{max-width:240px}.p-qr svg{max-width:220px}#p-topo{padding:10px 18px}}
-@media print{body{overflow:visible;background:#fff}#app,#guiado,#ficha,#p-topo{display:none!important}#papel{position:static;width:100%;max-height:none;border-radius:0}}
-#f-cine{width:100%;height:330px;display:block;background:var(--fundo);border-radius:12px;margin-top:16px}#f-conta{margin:12px 0;font-size:18px}#f-conta b{color:var(--SU)}#f-filme .sub{margin-top:10px}#f-datas button[aria-pressed=true]{border-color:var(--ceu)}
+@font-face{font-family:"Titulo";src:url(fontes/titulo.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"Texto";src:url(fontes/texto.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Texto";src:url(fontes/forte.woff) format("woff");font-weight:600;font-display:swap}
+:root{--noite:#050f14;--casco:#0c2229;--luar:#e6f1ec;--nevoa:#a4bfba;--lampada:#ffd596;--papel:#eff4f0;--tinta:#0e2620;--tinta2:#49615a;--fio:#cfdcd5;--brasa:#bb3118;--sol:#e59a1c;--mata:#17724a;--margem:clamp(24px,4.4vw,72px);color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--noite)}
+body{font:400 17px/1.45 "Texto",system-ui,sans-serif;color:var(--luar);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--lampada);outline-offset:3px}
+h1,h2,#lugar{font-family:"Titulo","Arial Narrow",sans-serif;font-weight:700;line-height:.98;letter-spacing:-.012em;text-wrap:balance}
+canvas,#chao{position:fixed;inset:0;width:100%;height:100%;display:block}
+#mundo{opacity:0;transition:opacity 1.4s;touch-action:none;cursor:grab}
+#mundo:active{cursor:grabbing}
+#mundo.aceso{opacity:1}
+/* as fotos são escuras: só o brilho da foto inteira muda, igual para todos os lugares */
+#hoje{filter:brightness(1.62) contrast(.92) saturate(.92)}
+#antes{filter:brightness(1.18) contrast(1.04) saturate(.86);clip-path:inset(0 100% 0 0)}
+#chao{opacity:0;pointer-events:none}
+.no-chao #chao{pointer-events:auto}
+#traco{touch-action:none}
+.imovel #traco{cursor:ew-resize}.municipio #traco{cursor:grab}.municipio #traco.toca{cursor:pointer}
+
+/* entrada */
+#entrada{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:32px var(--margem) 34px;transition:opacity .45s,visibility .45s}
+#entrada::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,15,20,.86) 8%,rgba(5,15,20,.55) 34%,transparent 56%);z-index:-1}
+#entrada>*{pointer-events:auto}
+body:not(.casa) #entrada{opacity:0;visibility:hidden}
+.marca{font:600 20px/44px "Texto",sans-serif;letter-spacing:-.01em;width:max-content}
+#pergunta{width:min(520px,100%)}
+h1{font-size:clamp(46px,6.1vw,92px)}
+#busca{margin-top:30px;position:relative}
+#busca label{display:block;color:var(--nevoa);margin-bottom:8px;font-size:16px}
+.campo{display:flex;background:var(--papel);border-radius:10px;padding:5px;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 18px 60px rgba(255,190,110,.13)}
+.campo:focus-within{box-shadow:0 0 0 3px var(--lampada)}
+#cod{flex:1;min-width:0;border:0;background:none;color:var(--tinta);padding:13px 12px;outline:0}
+#cod::placeholder{color:#5f776f}
+.campo button{border:0;border-radius:7px;background:var(--tinta);color:#fff;font-weight:600;padding:0 22px;min-height:50px;transition:background .2s}
+.campo button:hover{background:#1c4338}
+#opcoes{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:4;list-style:none;padding:6px;background:var(--papel);color:var(--tinta);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.5);max-height:320px;overflow-y:auto}
+#opcoes li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;min-height:44px;border-radius:7px;cursor:pointer}
+#opcoes li span{color:var(--tinta2)}
+#opcoes li[aria-selected=true],#opcoes li:hover{background:#dbe7e0}
+#recado{min-height:24px;margin-top:8px;color:var(--lampada);font-size:16px}
+#exemplos{margin-top:6px}
+#exemplos p{color:var(--nevoa);font-size:16px;margin-bottom:10px}
+#exemplos div{display:flex;flex-wrap:wrap;gap:8px}
+.contorno{border:1px solid rgba(230,241,236,.34);background:rgba(5,15,20,.45);border-radius:7px;padding:9px 14px;min-height:44px;transition:border-color .2s,background .2s}
+.contorno:hover{border-color:var(--luar);background:rgba(230,241,236,.1)}
+#contagem{width:min(470px,100%);color:var(--nevoa);opacity:0;transition:opacity .8s}
+.contando #contagem{opacity:1}
+#contagem b{color:var(--lampada);font-weight:600;font-variant-numeric:tabular-nums}
+#dica{position:fixed;left:0;top:0;border:0;background:var(--papel);color:var(--tinta);padding:9px 13px;min-height:44px;border-radius:8px;font-size:15px;white-space:nowrap;text-align:left;line-height:1.35}
+#dica b{font-weight:600}#dica u{text-underline-offset:3px}
+.cursor-fino #dica{pointer-events:none}.cursor-fino #dica u{display:none}
+
+/* ferramentas */
+#abre-menu{position:fixed;right:var(--margem);top:32px;transition:opacity .45s,visibility .45s}
+body:not(.casa) #abre-menu{opacity:0;visibility:hidden}
+#menu{border:0;padding:0;margin:0 0 0 auto;width:min(520px,100vw);height:100dvh;max-height:none;max-width:none;background:var(--papel);color:var(--tinta);color-scheme:light}
+#menu::backdrop{background:rgba(5,15,20,.6)}
+#menu>div{padding:26px 32px 36px}
+#menu h2{font-size:44px;margin:6px 0 14px}
+#menu h3{font-size:17px;font-weight:600;margin:26px 0 4px}
+#menu label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--fio);border-bottom:1px solid var(--fio)}
+#menu select{min-height:44px;border:1px solid #9bb0a8;border-radius:7px;background:#fff;padding:0 10px;max-width:60%}
+#menu a{display:block;padding:12px 0;color:inherit;text-decoration:none;border-bottom:1px solid var(--fio)}
+#menu a b{font-weight:600;display:block;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color .2s}
+#menu a:hover b{text-decoration-color:currentColor}
+#menu a span{color:var(--tinta2);font-size:16px}
+.fecha{border:0;background:none;color:var(--tinta2);padding:8px 0;min-height:44px}
+
+/* viagem */
+#lugar{position:fixed;left:var(--margem);bottom:44px;font-size:clamp(48px,8vw,124px);opacity:0;pointer-events:none;text-shadow:0 2px 30px rgba(5,15,20,.6)}
+#lugar.vem{animation:vem 1.5s cubic-bezier(.2,.7,.2,1) forwards}
+#lugar.fica{opacity:1;animation:none}
+@keyframes vem{0%{opacity:0;transform:translateY(18px)}28%,78%{opacity:1;transform:none}100%{opacity:0}}
+
+/* antes e depois */
+#cortina{opacity:0;visibility:hidden;transition:opacity .4s}
+.imovel.folha-aberta #cortina{opacity:1;visibility:visible}
+#barra{position:fixed;left:-22px;top:0;width:44px;cursor:ew-resize;touch-action:none;opacity:0;transition:opacity .3s}
+.comparando #barra{opacity:1}
+#barra::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:#fff}
+#barra::after{content:"";position:absolute;left:2px;top:calc(50% - 20px);width:40px;height:40px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%230e2620' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14l-6 6 6 6M25 14l6 6-6 6'/%3E%3C/svg%3E");box-shadow:0 2px 14px rgba(0,0,0,.4)}
+.ano{position:fixed;font-weight:600;font-size:19px;text-shadow:0 1px 8px rgba(0,0,0,.8);pointer-events:none}
+#ano1{left:28px}
+#ano2{transform:translateX(calc(-100% - 28px))}
+#comparar{position:fixed;left:28px;bottom:28px;border:0;border-radius:8px;background:rgba(5,15,20,.78);padding:12px 18px;min-height:46px;font-weight:600}
+#comparar:hover{background:#0c2229}
+.comparando #comparar .a,#comparar .b{display:none}
+.comparando #comparar .b{display:inline}
+#zoom{position:fixed;left:28px;bottom:32px;display:none;gap:6px}
+.municipio.folha-aberta #zoom{display:flex}
+#zoom button{width:46px;height:46px;border:0;border-radius:8px;background:rgba(5,15,20,.78);font-size:22px;line-height:1}
+#credito{position:fixed;right:12px;bottom:8px;font-size:12px;color:var(--nevoa);opacity:.85}
+#credito a{color:inherit}
+.no-chao #credito{left:28px;right:auto;text-shadow:0 1px 4px #000;color:#dfe9e4}
+
+/* folha: a resposta, um município, um estado ou uma lista */
+#folha{position:fixed;right:24px;top:24px;bottom:24px;width:min(496px,calc(42vw - 24px));background:var(--papel);color:var(--tinta);border-radius:14px;padding:18px 32px 30px;overflow-y:auto;overscroll-behavior:contain;visibility:hidden;transform:translateX(calc(100% + 40px));transition:transform .75s cubic-bezier(.2,.8,.2,1),visibility .75s;color-scheme:light;scrollbar-width:thin}
+.folha-aberta #folha{visibility:visible;transform:none}
+#voltar{border:0;background:none;color:var(--tinta2);padding:8px 0;min-height:44px;display:flex;align-items:center;gap:8px}
+#voltar:hover{color:var(--tinta)}
+#onde{margin-top:10px;color:var(--tinta2)}
+#veredito{font-size:clamp(42px,4.3vw,64px);margin:8px 0 16px;outline:0;white-space:pre-line}
+[data-tom=atencao] #veredito{color:var(--brasa)}
+[data-tom=certo] #veredito{color:var(--mata)}
+#resumo{font-size:19px;line-height:1.42}
+.achados,.linhas{list-style:none;padding:0;margin:22px 0 0}
+.achados li{display:flex;gap:14px;padding:13px 0;border-top:1px solid var(--fio)}
+.achados i,.conta i,.linhas i{flex:none;width:22px;height:22px;border-radius:5px;margin-top:1px;display:block}
+.achados b{font-weight:600;display:block}
+.achados span{color:var(--tinta2);display:block;font-size:16px}
+i.brasa{background:repeating-linear-gradient(135deg,#e0482a 0 3px,#f3b5a5 3px 7px)}
+i.sol{background:#f3bd5b;border:2px solid var(--sol)}
+i.mata{background:#9fdcc4;border:2px solid #2f9a77}
+i.ponto{background:radial-gradient(circle,var(--tinta2) 0 5px,transparent 5.5px)}
+i.nao{background:none;border:2px dashed #9bb0a8}
+i.ok{background:var(--mata) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 11.5l3.4 3.4L16 8'/%3E%3C/svg%3E")}
+#corpo h3{font-size:17px;font-weight:600;margin:20px 0 3px;border-top:1px solid var(--fio);padding-top:18px}
+#corpo .achados+h3{margin-top:0}
+#corpo h3+p+h3{border:0;padding-top:0;margin-top:16px}
+#corpo details{border-top:1px solid var(--fio);margin-top:20px}
+#corpo details+details{margin-top:0}
+#corpo summary{list-style:none;cursor:pointer;padding:15px 0;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#corpo summary::-webkit-details-marker{display:none}
+#corpo summary::after{content:"";width:9px;height:9px;border:solid var(--tinta2);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-3px);transition:transform .2s;margin-right:4px}
+#corpo details[open] summary::after{transform:rotate(225deg)}
+#corpo details>*:last-child{padding-bottom:18px}
+#corpo dl div{padding:7px 0}
+#corpo dt{color:var(--tinta2);font-size:15px}
+#corpo dd{margin:0;overflow-wrap:anywhere}
+#corpo a{color:var(--tinta);text-underline-offset:3px}
+.verdade{color:var(--mata)}.verdade.falso{color:var(--brasa)}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.acoes button,.acoes a{display:inline-flex;align-items:center;border:1px solid #9bb0a8;background:none;border-radius:7px;padding:8px 14px;min-height:44px;text-decoration:none}
+.acoes button:hover,.acoes a:hover{border-color:var(--tinta)}
+
+/* o estado de muitos lugares ao mesmo tempo */
+.faixa{display:flex;gap:2px;height:14px;margin:20px 0 6px;border-radius:4px;overflow:hidden}
+.faixa u{display:block;min-width:2px;text-decoration:none}
+u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
+.conta{list-style:none;padding:0}
+.conta button{display:flex;gap:12px;align-items:start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--fio);background:none;padding:12px 0;min-height:48px}
+.conta button b{font-weight:600;font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums;min-width:3.4em}
+.conta span{flex:1}
+.conta button[aria-pressed=false]{opacity:.42}
+.linhas{margin-top:12px}
+.linhas button{display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:start;width:100%;text-align:left;border:0;border-top:1px solid var(--fio);background:none;padding:11px 0;min-height:48px}
+.linhas.sem-cor button{grid-template-columns:1fr auto}
+.linhas button:hover b{text-decoration:underline;text-underline-offset:3px}
+.linhas b{font-weight:600}
+.linhas span{color:var(--tinta2);display:block;font-size:16px}
+.linhas em{font-style:normal;color:var(--tinta2);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.linhas .faixa{height:7px;margin:7px 0 0}
+#corpo .nota{color:var(--tinta2);font-size:16px;margin-top:12px}
+
+.sem3d{background:var(--noite) url(img/brasil.jpg) 92% 46%/auto 118% no-repeat}
+.sem3d #mundo{display:none}
+
+@media (max-width:859px){
+ #entrada{padding:calc(14px + env(safe-area-inset-top)) 22px calc(16px + env(safe-area-inset-bottom));justify-content:flex-end;gap:12px}
+ #entrada::before{background:linear-gradient(0deg,rgba(5,15,20,.96) 46%,rgba(5,15,20,.72) 58%,transparent 72%)}
+ .marca{position:absolute;top:calc(12px + env(safe-area-inset-top));left:22px}
+ #abre-menu{right:16px;top:calc(12px + env(safe-area-inset-top));padding:7px 12px}
+ #menu>div{padding:14px 22px 30px}
+ h1{font-size:clamp(38px,12vw,56px)}
+ #busca{margin-top:14px}
+ #busca label{font-size:15px}
+ #opcoes{top:auto;bottom:calc(100% - 22px);max-height:min(300px,40vh)}
+ #recado{min-height:0;margin-top:6px}
+ #recado:empty{display:none}
+ #exemplos{margin-top:12px}
+ #exemplos p{margin-bottom:8px;font-size:15px}
+ #exemplos button{flex:1 1 auto;padding:8px 6px;font-size:16px;white-space:nowrap}
+ .campo button{padding:0 16px}
+ #contagem{font-size:15px;line-height:1.4}
+ #lugar{left:22px;right:22px;bottom:15%}
+ #folha{left:0;right:0;top:43%;bottom:0;width:auto;border-radius:18px 18px 0 0;padding:8px 22px calc(28px + env(safe-area-inset-bottom));transform:translateY(104%)}
+ #voltar{position:sticky;top:-8px;background:var(--papel);width:100%;margin:0;z-index:1}
+ #onde{margin-top:2px}
+ #veredito{font-size:clamp(40px,11.6vw,54px);margin:6px 0 12px}
+ #resumo{font-size:18px}
+ #comparar{left:auto;right:14px;bottom:calc(57% + 14px);padding:9px 14px;min-height:42px;font-size:15px}
+ #zoom{left:auto;right:14px;bottom:calc(57% + 14px)}
+ .ano{font-size:17px}
+ #ano1{left:18px}#ano2{transform:translateX(calc(-100% - 18px))}
+ .sem3d{background-position:62% 0;background-size:auto 78%}
+ #credito{display:none}
+ .no-chao #credito{display:block;left:14px;bottom:calc(57% + 6px);max-width:44vw;font-size:10px;line-height:1.25}
+}
+@media (max-width:859px) and (max-height:740px){#contagem span{display:none}h1{font-size:38px}}
+@media (max-height:760px) and (min-width:860px){#entrada{padding-top:22px;padding-bottom:20px}#abre-menu{top:22px}#busca{margin-top:18px}h1{font-size:62px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 </style>
 </head>
-<body><div id="app">
+<body class="casa">
+<canvas id="mundo" role="img" aria-label="O Brasil à noite, visto do espaço. Cada luz marca um lugar com imóveis embargados que ainda não aparecem no cadastro."></canvas>
+<div id="chao" aria-hidden="true"><canvas id="hoje"></canvas><canvas id="antes"></canvas><canvas id="traco"></canvas></div>
 
-<style>
-#nav{grid-area:nav;display:flex;flex-direction:column;gap:4px;padding:14px 8px;background:var(--fundo);border-right:1px solid var(--linha);z-index:5}
-#nav b{font-stretch:125%;font-weight:800;font-size:15px;line-height:1.05;text-align:center;padding:6px 0 16px}
-#nav a{display:grid;justify-items:center;gap:3px;padding:10px 2px;border-radius:12px;color:var(--fraco);text-decoration:none;font-size:13px;font-weight:560}
-#nav a:last-child{margin-top:auto}#nav a[aria-current=page]{background:var(--alto);color:var(--texto)}
-#nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#nav a[aria-current=page] svg{stroke:var(--ceu)}
-@media(max-width:820px){#nav{flex-direction:row;gap:0;padding:5px 4px max(5px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--linha)}#nav b{display:none}#nav a{flex:1;padding:6px 0;font-stretch:88%;letter-spacing:-.02em}#nav a:last-child{margin:0}}
-@media(max-width:520px){#nav a{flex:1 1 auto;padding:6px 4px;font-size:12px}}
-@media(max-width:374px){#nav a{padding:6px 2px;font-size:11px}}
-</style>
-<nav id="nav" aria-label="Seções"><b>Nosso<br>CAR</b>
-<a href="#mapa" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 17l5-3 5 3 8-5M8 14V7M13 17V4M21 12V8"/></svg>Mapa</a>
-<a href="#credito"><svg viewBox="0 0 24 24"><path d="M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-3-5-7-5 0 3 3 5 7 5zM5 21h14"/></svg>Crédito</a>
-<a href="#carteira"><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/></svg>Carteira</a>
-<a href="#amostra"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/></svg>Amostra</a>
-<a href="#mudancas"><svg viewBox="0 0 24 24"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>Mudanças</a>
-<a href="#auditoria"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4"/></svg>Auditoria</a>
-<a href="#guia"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/></svg>Guia</a></nav>
+<main id="entrada">
+  <p class="marca">NossoCAR</p>
+  <div id="pergunta">
+    <h1>Este imóvel rural tem problema?</h1>
+    <form id="busca" autocomplete="off">
+      <label for="cod">Código do CAR, município, estado ou uma lista</label>
+      <div class="campo"><input id="cod" name="cod" placeholder="Cole ou escreva aqui" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="opcoes" aria-autocomplete="list"><button>Descobrir</button></div>
+      <ul id="opcoes" role="listbox" aria-label="Lugares" hidden></ul>
+      <p id="recado" role="status"></p>
+    </form>
+    <div id="exemplos">
+      <p>Ou veja um exemplo real:</p>
+      <div><button type="button" class="contorno" data-ex="embargo">Embargo</button><button type="button" class="contorno" data-ex="derrubada">Derrubada</button><button type="button" class="contorno" data-ex="limpo">Sem problema</button><button type="button" class="contorno" data-ex="municipio">Um município inteiro</button><button type="button" class="contorno" data-ex="lista">Uma lista</button></div>
+    </div>
+  </div>
+  <p id="contagem"><b id="n">0</b> imóveis têm embargo do Ibama que ainda não aparece no cadastro. <span>Cada luz é um lugar com esses imóveis. Quanto mais alta, mais imóveis.</span></p>
+</main>
+<button id="abre-menu" class="contorno" type="button">Ferramentas</button>
+<button id="dica" type="button" hidden></button>
+<p id="lugar" role="status"></p>
 
-<main>
-<style>
-#v-mapa,#v-mapa canvas{position:absolute;inset:0;width:100%;height:100%}#v-mapa{background:var(--terra);overflow:hidden}
-#cena{touch-action:none;cursor:grab}#rotulos{pointer-events:none}
-#painel{position:absolute;left:18px;top:18px;bottom:18px;width:400px;display:flex;flex-direction:column;background:var(--painel);border:1px solid var(--linha);border-radius:18px;box-shadow:0 18px 50px #0008;overflow:hidden}
-#alca{display:none}#rolagem{overflow-y:auto;padding:18px;overscroll-behavior:contain}
-.pergunta{display:grid;grid-template-columns:1fr auto;gap:8px}.pergunta input{min-height:52px;font-size:17px;border:2px solid var(--ceu)}
-.exemplos{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px -18px 0;padding:0 18px}.exemplos button{flex:none;font-size:14px;border-radius:99px;min-height:40px;padding:6px 14px}
-#titulo{font-size:27px;margin-top:18px}#etapas{margin:22px 0 6px}#etapas h3{margin:0 0 10px;font-size:18px}#etapas .trilho{display:flex;gap:2px;height:16px;border-radius:8px;overflow:hidden;margin-bottom:10px}#etapas .trilho i{min-width:2px}#etapas p{margin:5px 0;font-size:15px;line-height:1.35}#etapas p i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px}.satelite{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--alto);border:1px solid var(--PE)}#volta{display:inline-block;margin:0 0 10px;font-size:15px}.brasil #nav a:not([href="#mapa"]):not([href="#credito"]){display:none}.brasil #lista .linha b{font-size:17px}
-.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 18px;margin-top:16px}.kpis b{display:block;font-size:28px;line-height:1.1;font-weight:760;font-stretch:112%}.kpis span{font-size:14px;color:var(--fraco)}
-.legenda{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:14px;font-size:14px}.legenda i,.linha i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
-.chip{font-size:14px;min-height:38px;padding:4px 12px;border-radius:99px}
-.lista{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--linha)}
-.linha{display:grid;grid-template-columns:6.4em 1fr auto;gap:2px 12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--linha);border-radius:0;padding:11px 4px;background:none;align-items:baseline}.linha:hover{background:var(--alto)}.linha b{font-size:18px;font-weight:700}.linha>b,.kpis b,#lista .linha>.sub{white-space:nowrap}.linha em{font-style:normal;color:var(--marca);font-size:14px}
-details.filtros summary{cursor:pointer;padding:12px 0 8px;font-weight:600}.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.grade label{font-size:14px;color:var(--fraco)}.grade input,.grade select{color:var(--texto);margin-top:3px}
-#botoes{position:absolute;right:18px;top:18px;display:grid;gap:8px}#botoes button{width:48px;height:48px;padding:0;font-weight:700;background:var(--painel);box-shadow:0 6px 18px #0006}
-#selo{position:absolute;right:80px;top:18px;min-height:48px;display:flex;align-items:center;gap:9px;background:var(--painel);font-size:14px;font-weight:600;border-radius:99px;box-shadow:0 6px 18px #0006}#selo i{width:12px;height:12px;border-radius:50%;background:var(--CA)}#selo.ok i{background:var(--ok);box-shadow:0 0 0 4px #a5e57a33}
-#tempo{position:absolute;left:436px;right:18px;bottom:18px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:10px 14px;max-width:760px;box-shadow:0 10px 30px #0006}
-#tocar{width:48px;height:48px;padding:0;border-radius:50%}#pontos{display:flex;position:relative}#pontos::before{content:"";position:absolute;left:4%;right:4%;top:11px;height:2px;background:var(--linha)}
-#pontos button{flex:1;position:relative;min-height:44px;padding:24px 0 0;border:0;background:none;font-size:13px;line-height:1.2;color:var(--fraco)}#pontos button::before{content:"";position:absolute;left:50%;top:4px;width:14px;height:14px;margin-left:-8px;border-radius:50%;background:var(--AT);border:1px solid var(--painel)}#pontos .parou::before{background:var(--SU);border-radius:3px}#pontos [aria-pressed=true]{color:var(--texto);font-weight:700}#pontos [aria-pressed=true]::before{background:var(--ceu);box-shadow:0 0 0 5px #86e0ff44}
-#narra{grid-column:1/-1;font-size:14px;color:var(--fraco);min-height:1.5em}
-@media(max-width:820px){
-#painel{left:0;right:0;top:auto;bottom:0;width:auto;height:47%;border-radius:20px 20px 0 0;border-width:1px 0 0;transition:height .35s}#painel.aberto{height:calc(100% - 56px)}
-#alca{display:block;border:0;background:none;min-height:26px;padding:0;width:100%;flex:none}#alca::before{content:"";display:block;width:44px;height:5px;border-radius:9px;background:var(--fraco);margin:9px auto 0}#rolagem{padding:8px 16px 18px}.exemplos{margin-inline:-16px;padding-inline:16px}
-#botoes{right:12px;top:12px}#b-mais,#b-menos{display:none}#selo{right:auto;left:12px;top:12px}#tempo{left:12px;right:12px;bottom:calc(47% + 10px);padding:6px 10px;gap:10px;background:#34121bee}#tempo #narra{display:none}#tempo.toca #narra{display:block}#pontos button{padding-top:22px;min-height:40px}#titulo{font-size:25px;margin-top:14px}}
-</style>
-<section id="v-mapa" aria-label="Mapa">
-<canvas id="cena" role="img" aria-label="Mapa em três dimensões. A mesma informação está na lista ao lado."></canvas><canvas id="rotulos" aria-hidden="true"></canvas>
-<button id="selo" type="button"><i></i><span>Conferindo…</span></button>
-<div id="botoes"><button id="b-3d" aria-pressed="true" aria-label="Alternar entre três dimensões e plano">3D</button><button id="b-mais" aria-label="Aproximar">+</button><button id="b-menos" aria-label="Afastar">−</button><button id="b-estado" aria-label="Ver o estado inteiro" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
-<div id="tempo"><button id="tocar" class="forte" aria-label="Tocar a linha do tempo"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg></button><div id="pontos"></div><p id="narra" role="status"></p></div>
-<div id="painel"><button id="alca" aria-label="Abrir ou recolher o painel"></button><div id="rolagem">
-  <a id="volta" href="./" hidden>← Brasil inteiro</a>
-  <form class="pergunta" id="form"><input id="q" type="search" autocomplete="off" aria-label="Sua pergunta" placeholder="O que você procura?"><button class="forte">Buscar</button></form>
-  <div class="exemplos" id="exemplos"></div>
-  <div aria-live="polite"><h1 id="titulo">Carregando o mapa…</h1><p class="sub" id="detalhe" style="margin-top:8px"></p></div>
-  <div class="fila" id="entendi" style="margin-top:12px"></div>
-  <p class="sub" id="k-onde" style="margin:14px 0 -6px"></p><div class="kpis" id="kpis"></div><section id="etapas" hidden></section><div class="legenda" id="legenda"></div>
-  <details class="filtros"><summary>Ajustar filtros</summary><div class="grade"><label>Município<select id="f-mun"></select></label><label>Situação<select id="f-sit"></select></label><label>Tamanho<select id="f-porte"></select></label><label>Alerta<select id="f-alerta"></select></label><label>Área mínima (ha)<input id="f-min" type="number" min="0" inputmode="decimal"></label><label>Área máxima (ha)<input id="f-max" type="number" min="0" inputmode="decimal"></label><label>Período<select id="f-mudou"><option value="">Todos</option><option value="1">Mudaram agora</option></select></label></div></details>
-  <ul class="lista" id="lista"></ul><div class="fila" id="acoes" style="margin-top:14px"></div>
-  <p class="sub" id="custo" style="margin-top:16px"></p>
-  <p class="sub" id="simulado" hidden style="margin-top:10px">Protótipo com dados simulados: imóveis, áreas e situações são inventados. Só os nomes e a posição aproximada dos municípios são reais. No mapa do estado, cada município aparece ampliado para ser legível.</p>
-</div></div>
+<div id="cortina">
+  <span class="ano" id="ano1">2018</span><span class="ano" id="ano2">2025</span>
+  <div id="barra" role="slider" tabindex="0" aria-label="Comparar a foto de 2018 com a de 2025" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+  <button id="comparar" type="button"><span class="a">Comparar com 2018</span><span class="b">Ver só 2025</span></button>
+</div>
+<div id="zoom"><button type="button" data-z=".6" aria-label="Aproximar">+</button><button type="button" data-z="1.7" aria-label="Afastar">−</button></div>
+
+<section id="folha" aria-labelledby="veredito">
+  <button id="voltar" type="button"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg><span></span></button>
+  <div id="corpo"></div>
 </section>
 
-<style>
-.pagina{position:absolute;inset:0;overflow-y:auto;background:var(--fundo)}.faixa{padding:clamp(24px,3.6vw,48px) max(18px,calc((100% - 1120px)/2))}.faixa.tom{background:var(--painel)}.faixa.terra{background:var(--terra)}
-.lide{margin-top:12px;max-width:66ch;font-size:17px}.duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;margin-top:22px}
-textarea{min-height:150px;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;border:2px solid var(--ceu)}input[type=file]{padding:10px;font-size:15px}
-.vista canvas{display:block;width:100%;height:190px;margin-top:10px;background:var(--fundo);border-radius:12px}.vista b{font-size:19px}
-.barra{display:grid;grid-template-columns:10.5em 1fr 4.6em;gap:10px;align-items:center;padding:7px 0;font-size:15px}.barra span{display:block;height:20px;background:var(--PE);border-radius:3px}.barra b{text-align:right}
-.semanas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);gap:6px;margin:22px 0 6px;overflow-x:auto}.semanas button{display:flex;flex-direction:column;justify-content:flex-end;height:158px;padding:0 6px 8px;border:0;border-bottom:3px solid var(--linha);border-radius:0;background:none;font-size:13px;line-height:1.3}.semanas span{display:block;background:var(--AT);margin-bottom:6px;border-radius:4px 4px 0 0}.semanas .parou{color:var(--SU)}.semanas .parou span{background:var(--SU)}.semanas [aria-pressed=true]{border-color:var(--ceu);font-weight:700}
-.passos{list-style:none;margin:16px 0 0;padding:0}.passos li{display:grid;grid-template-columns:30px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--linha)}.passos .m{width:26px;height:26px;border-radius:50%;background:var(--ok);color:#17300a;display:grid;place-items:center;font-size:14px;font-weight:800}.passos .m.ruim{background:var(--SU);color:#3a0f00}.passos .m.aviso{background:var(--PE);color:#3a2600}.passos .m.neutro{background:var(--CA);color:#fff}
-.regra{display:grid;grid-template-columns:3.4em 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--linha);align-items:center}.regra>b{font-size:25px;font-weight:760}
-.medidas{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:22px 28px;margin-top:18px}.medidas b{display:block;font-size:36px;line-height:1.1;font-weight:780;font-stretch:115%;color:var(--ceu)}
-.pagina details{border-bottom:1px solid var(--linha)}.pagina details summary{cursor:pointer;padding:15px 0;font-weight:640;font-size:17px}.pagina details p{max-width:66ch;margin:0 0 15px}
-</style>
-<section id="v-credito" class="pagina" aria-label="Crédito rural" hidden>
-<div class="faixa terra"><h2>Veja antes do banco o que pesa no crédito rural</h2><p class="lide">Antes de emprestar, o banco confere se o imóvel toca terra indígena, unidade de conservação, quilombo, floresta pública ou área embargada. Em 4 de janeiro de 2027 começa a conferir também o desmatamento depois de julho de 2019. Cole um código ou uma lista inteira, de qualquer estado. A lista não sai deste aparelho.</p>
-<div class="duas"><div><label for="r-lista"><b>Códigos do CAR</b></label><textarea id="r-lista" spellcheck="false" placeholder="Cole aqui, em qualquer formato" style="margin-top:6px"></textarea><div class="fila" style="margin-top:10px"><button class="forte" id="r-ir">Conferir</button><button id="r-exemplo">Usar um exemplo</button></div></div>
-<div class="grade" style="grid-template-columns:1fr;align-content:start"><label>Ou abra uma planilha CSV ou um texto<input type="file" id="r-arquivo" accept=".csv,.txt,text/*"></label><p class="sub">Pedimos ao servidor o arquivo do município, com todos os imóveis dele. Quem é o seu cliente fica só com você.</p></div></div></div>
-<div class="faixa tom" id="r-saida" hidden><h2 id="r-titulo" role="status"></h2><p class="sub" id="r-sub" style="margin-top:8px;max-width:74ch"></p><div class="medidas" id="r-contas"></div><ul class="lista" id="r-itens" style="margin-top:24px"></ul><div class="fila" id="r-acoes" style="margin-top:14px"></div></div>
-<div class="faixa terra" id="r-pais" hidden><h2 id="r-p-titulo"></h2><p class="lide" id="r-p-texto"></p><div id="r-barras" style="margin-top:20px"></div><p class="sub" id="r-prova" style="margin-top:16px;max-width:74ch"></p><h3 style="margin-top:32px">Imóveis que tocam áreas que o banco já confere hoje</h3><div class="medidas" id="r-temas"></div><p class="sub" id="r-uniao" style="margin-top:16px;max-width:74ch"></p></div>
-<div class="faixa"><h3>O que esta consulta não faz</h3>
-<details><summary>Não decide se o crédito sai</summary><p>Ela mostra fatos públicos e o item da regra que trata deles. Cada item tem exceções, e a decisão é do banco. Encostar em uma área não prova irregularidade: o desmatamento pode ter sido autorizado.</p></details>
-<details><summary>Não vê tudo o que o banco vê</summary><p>Ficam de fora a lista de trabalho escravo, que é por pessoa, e os embargos que o Ibama registrou sem desenho, cerca de 4 em cada 10 dos vigentes. Embargos de órgãos estaduais só aparecem se o Sicar os marcou. O item 17 vale para crédito controlado ou direcionado.</p></details>
-<details><summary>Como a conta é feita</summary><p>Usamos o método que o INPE publicou: polígonos do PRODES com imagem depois de 31/07/2019, dentro do contorno do imóvel, sem contar o que só encosta em uma faixa de 60 metros na borda. O limite é 6,25 ha na Amazônia, 5 ha no Cerrado e no Pantanal e 2 ha na Mata Atlântica, na Caatinga e no Pampa. Na Amazônia entram também a vegetação não florestal e, para 2026, as áreas prioritárias que o INPE já publicou. Para imóveis acima de 15 módulos, vale a lista oficial.</p><p>Para os embargos do Ibama e as florestas públicas, medimos a área que cai dentro do contorno. Dois mapas feitos por órgãos diferentes não coincidem na linha da divisa, então não contamos o que só encosta: é preciso passar de 1% do imóvel (de 0,1 a 1 ha) e entrar mais de 60 metros. O que só encosta aparece como aviso, sem pesar no resultado. Um embargo pequeno, com metade ou mais dentro do imóvel, conta sempre.</p></details>
-<p class="sub" style="margin-top:18px">Fontes: <a href="https://www.gov.br/mma/pt-br/assuntos/controle-ao-desmatamento-queimadas-e-ordenamento-ambiental-territorial/controle-do-desmatamento-1/atendimento-ao-manual-de-credito-rural">regra e lista oficial (MMA)</a>, <a href="https://terrabrasilis.dpi.inpe.br/app/prodes/mcr/">consulta do INPE</a>, <a href="https://dados.gov.br/dados/conjuntos-dados/fiscalizacao-termo-de-embargo">termos de embargo do Ibama</a>, <a href="https://dados.florestal.gov.br/dataset/cadastro-nacional-de-florestas-publicas-cnfp">Cadastro Nacional de Florestas Públicas</a>, <a href="https://consulta.car.gov.br/">Consulta Pública do CAR</a>.</p></div>
-</section>
-
-<section id="v-carteira" class="pagina" aria-label="Carteira" hidden>
-<div class="faixa terra"><h2>Acompanhe sua carteira sem revelar quem está nela</h2><p class="lide">Cole os códigos dos imóveis dos seus clientes ou processos. A lista não sai deste aparelho: pedimos ao servidor blocos inteiros, com dezenas de imóveis cada, e a conferência acontece aqui.</p>
-<div class="duas"><div><label for="c-lista"><b>Códigos do CAR</b></label><textarea id="c-lista" spellcheck="false" placeholder="Cole aqui, em qualquer formato" style="margin-top:6px"></textarea><div class="fila" style="margin-top:10px"><button class="forte" id="c-ir">Conferir carteira</button><button id="c-exemplo">Usar um exemplo</button></div></div>
-<div class="grade" style="grid-template-columns:1fr;align-content:start"><label>Ou abra uma planilha CSV ou um texto<input type="file" id="c-arquivo" accept=".csv,.txt,text/*"></label><label>Mostrar mudanças depois da<select id="c-desde"></select></label></div></div></div>
-<div class="faixa tom" id="c-saida" hidden><h2 id="c-titulo" role="status"></h2><p class="sub" id="c-sub" style="margin-top:8px"></p>
-<div class="duas vista" id="c-vista"><div><b>O que você vê</b><p class="sub" id="c-v1"></p><canvas id="c-p1" role="img" aria-label="Seus imóveis destacados entre os demais dos blocos"></canvas></div><div><b>O que o servidor vê</b><p class="sub" id="c-v2"></p><canvas id="c-p2" role="img" aria-label="Os mesmos blocos, sem nenhum imóvel destacado"></canvas></div></div>
-<ul class="lista" id="c-lista-r" style="margin-top:24px"></ul><div class="fila" id="c-acoes" style="margin-top:14px"></div></div>
-<div class="faixa"><h3>Para rodar sozinho toda semana</h3><p style="margin:6px 0 12px;max-width:66ch">O mesmo cálculo existe como programa. Ele termina com um aviso quando há novidade, e o sistema do banco ou do órgão decide o que fazer.</p><pre style="background:var(--painel)"><code id="cmd-carteira">python -m nossocar carteira clientes.csv --origem https://ENDERECO-DO-SITE --desde 5 --saida relatorio.json</code></pre><p class="sub" style="margin-top:12px;max-width:66ch">Limite desta proteção: o servidor ainda sabe de quais municípios e blocos você precisou. Quem quiser esconder até isso pode baixar todos os blocos do estado.</p></div>
-</section>
-
-<section id="v-amostra" class="pagina" aria-label="Amostra" hidden>
-<div class="faixa terra"><h2>Uma amostra que ninguém escolhe</h2><p class="lide">Em auditoria, a primeira dúvida é se a amostra foi escolhida a dedo. Aqui o sorteio nasce da impressão digital da publicação e da população definida. Qualquer pessoa refaz e chega à mesma lista.</p>
-<div class="grade" style="margin-top:20px"><label>Município<select id="s-mun"></select></label><label>Situação<select id="s-sit"></select></label><label>Tamanho do imóvel<select id="s-porte"></select></label><label>Alerta<select id="s-alerta"></select></label><label>Confiança (%)<select id="s-conf"><option>90</option><option selected>95</option><option>99</option></select></label><label>Margem de erro<select id="s-margem"><option value="0.03">3 pontos</option><option value="0.05">5 pontos</option><option value="0.1" selected>10 pontos</option></select></label><label>Ou diga quantos<input id="s-n" type="number" min="1" inputmode="numeric" placeholder="automático"></label></div>
-<div class="fila" style="margin-top:18px"><button class="forte" id="s-ir">Sortear</button><button id="s-denovo" hidden>Tentar outro resultado</button></div></div>
-<div class="faixa tom" id="s-saida" hidden><h2 id="s-titulo" role="status"></h2><p class="sub" id="s-sub" style="margin-top:8px;max-width:74ch"></p><p id="s-aviso" style="margin-top:12px;font-weight:700;color:var(--ok)" role="status"></p><ul class="lista" id="s-lista"></ul><div class="fila" id="s-acoes" style="margin-top:14px"></div><h3 style="margin-top:28px">Para outra pessoa refazer</h3><pre style="margin-top:10px"><code id="s-cmd"></code></pre></div>
-</section>
-
-<section id="v-mudancas" class="pagina" aria-label="Mudanças" hidden>
-<div class="faixa terra"><h2 id="q-titulo"></h2><p class="lide" id="q-ritmo"></p><div class="duas"><div><h3>Tempo desde o envio do cadastro</h3><div id="q-barras" style="margin-top:10px"></div><p class="sub" style="margin-top:8px">A base pública não informa quando o cadastro entrou em cada etapa, então contamos desde o envio. <span id="q-data"></span></p></div><div><h3>Onde há mais gente esperando há 5 anos ou mais</h3><ul class="lista" id="q-lista"></ul></div></div><div id="q-andou" style="margin-top:32px;max-width:720px" hidden><h3 id="q-andou-t"></h3><div id="q-andou-l" style="margin-top:10px"></div></div></div>
-<div class="faixa terra" id="m-terra" hidden><h2 id="m-terra-t"></h2><p class="lide">Guardamos cada versão do desenho. Toque em um imóvel para ver a terra que ficou de fora. Pode ser venda, divisão ou correção.</p><ul class="lista" id="m-terra-l"></ul></div>
-<div class="faixa terra" id="m-sat" hidden><h2 id="m-sat-t"></h2><p class="lide" id="m-sat-p"></p><ul class="lista" id="m-sat-l"></ul></div>
-<div class="faixa tom"><h2 id="m-titulo"></h2><p class="sub" id="m-sub" style="margin-top:8px"></p><div class="semanas" id="semanas"></div><div class="duas"><div><h3>O que aconteceu</h3><div id="m-barras" style="margin-top:10px"></div></div><div><h3>Para olhar primeiro</h3><p class="sub">Mudança grande de área, saída da base ou volta à situação ativa. Não quer dizer que há irregularidade.</p><ul class="lista" id="m-lista"></ul></div></div></div>
-<div class="faixa" id="perfis"></div>
-</section>
-
-<section id="v-auditoria" class="pagina" aria-label="Auditoria" hidden>
-<div class="faixa terra"><h2 id="a-titulo"></h2><p class="lide">Cada execução automática grava uma linha no diário, inclusive as que falham. Cada linha carrega a impressão digital da anterior: se alguém editar o passado, a corrente quebra.</p><div class="fila" style="margin-top:18px"><button class="forte" id="conferir">Conferir o diário agora</button><button id="adulterar">Simular uma adulteração</button></div><p id="veredito" role="status" style="margin-top:14px;font-weight:700"></p><p class="lide" id="a-carimbo" style="font-size:16px"></p><ol class="passos" id="diario" reversed></ol></div>
-<div class="faixa tom"><h3>Regras aplicadas a todos os registros</h3><p class="sub">Um alerta aponta um dado para conferir. Não é acusação de irregularidade.</p><div id="regras"></div></div>
-<div class="faixa terra" id="escala"></div>
-<div class="faixa"><h3>Não confie neste site: confira você mesmo</h3><p style="margin:6px 0 12px;max-width:66ch">O programa abaixo baixa os arquivos publicados e refaz todas as contas, sem depender do nosso código no navegador.</p><pre style="background:var(--painel)"><code id="cmd">python -m nossocar verificar https://ENDERECO-DO-SITE</code></pre><button id="copia-cmd" style="margin-top:12px">Copiar comando</button></div>
-</section>
-
-<section id="v-guia" class="pagina" aria-label="Guia" hidden><div class="faixa terra"><h2>O CAR em poucas palavras</h2>
-<details open><summary>O que é o CAR?</summary><p>É o registro ambiental de todo imóvel rural do país. Quem ocupa a terra desenha o contorno e informa as áreas de vegetação, de uso e de preservação. O órgão ambiental do estado analisa depois.</p></details>
-<details><summary>O que quer dizer cada situação?</summary><p><b>Ativo:</b> o cadastro vale e segue o caminho normal da análise. <b>Pendente:</b> há algo a corrigir ou explicar ao órgão ambiental. <b>Suspenso:</b> o cadastro parou de valer até ser resolvido. <b>Cancelado:</b> não vale mais.</p></details>
-<details><summary>O que mostra a altura no mapa?</summary><p>Os anos desde o envio, para os cadastros que ainda esperam análise. Blocos baixos já foram analisados. Toque em 3D para ver o mapa plano.</p></details>
-<details><summary>Por que a data de envio pode ser mais antiga que a do site oficial?</summary><p>No arquivo oficial que usamos, a data de criação de um cadastro retificado é a da última retificação. A versão de agosto traz a data do primeiro envio. Como guardamos as versões anteriores, mantemos essa data e contamos a espera desde ela.</p></details>
-<details><summary>O que é módulo fiscal?</summary><p>É uma medida em hectares que muda de município para município. Ela define se o imóvel é pequeno (até 4 módulos), médio (até 15) ou grande, e isso muda as obrigações e o crédito a que ele tem direito.</p></details>
-<details><summary>Um alerta quer dizer que há fraude?</summary><p>Não. Quer dizer que dois dados não combinam e que alguém deveria olhar. Muitos casos são erro de desenho ou de digitação.</p></details>
-<details><summary>O que a conferência de autenticidade garante?</summary><p>Que o registro está igual ao que foi publicado naquela data e que ninguém mexeu depois. Não garante que a informação declarada pelo dono esteja certa, nem substitui o demonstrativo oficial.</p></details>
-<details><summary>De onde vem a foto de satélite da ficha?</summary><p>É um mosaico sem nuvens do satélite europeu Sentinel-2, montado pela EOX, com 10 metros por ponto. A foto de 2018 é anterior ao marco de julho de 2019, e a de 2025 mostra como está hoje. O laranja são os polígonos do PRODES, do INPE; o amarelo tracejado, os embargos vigentes do Ibama; o verde claro, as florestas públicas sem destinação. Ao abrir uma ficha, o servidor da foto fica sabendo que área você olhou. Na Carteira, a foto só é pedida se você tocar no botão.</p></details>
-<details><summary>Por que um assentamento enorme aparece com menos de um módulo?</summary><p>Porque nele o Sicar costuma informar o tamanho médio do lote de cada família, e não o da área toda. Um assentamento de 43 mil hectares pode constar com 0,96 módulo. Isso não é erro nem alerta.</p></details>
-<details><summary>Existe dado pessoal aqui?</summary><p>Não. Nome, CPF e contato nunca entram: o programa só aceita uma lista fechada de campos públicos. As listas que você cola na aba Carteira ficam no seu aparelho.</p></details>
-<h3 style="margin-top:28px">Fontes oficiais</h3><p style="margin-top:8px"><a href="https://consulta.car.gov.br/">Consulta Pública do CAR</a><br><a href="https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12651.htm">Lei 12.651/2012, o Código Florestal</a><br><a href="https://www.planalto.gov.br/ccivil_03/leis/l8629.htm">Lei 8.629/1993, que define pequena e média propriedade</a></p></div></section>
-</main></div>
-
-<style>
-dialog{position:fixed;width:min(560px,100vw);max-width:none;height:100dvh;max-height:none;margin:0 0 0 auto;inset:0 0 0 auto;border:0;padding:0;background:var(--painel);color:var(--texto);overflow-y:auto;z-index:20;box-shadow:-20px 0 60px #000a}dialog::backdrop{background:#12040799}dialog>#f-lado{padding:0 clamp(16px,4vw,28px) 40px}
-#f-vista{display:none;position:relative;overflow:hidden;background:var(--terra);touch-action:none;cursor:grab;user-select:none}#f-vista:active{cursor:grabbing}.com-vista #f-vista{display:block;height:46dvh}
-#f-vista .s-fotos,#f-vista .s-fotos div,#f-vista .s-traco{position:absolute;inset:0;width:100%;height:100%}#f-vista .s-fotos div{opacity:0;transition:opacity .35s}#f-vista .s-fotos .vez{opacity:1}#f-vista .s-fotos img{position:absolute;left:0;top:0;width:256px;height:256px;transform-origin:0 0;opacity:0;transition:opacity .25s}#f-vista .s-fotos img.ok{opacity:1}
-.s-traco path{vector-effect:non-scaling-stroke;fill:none}.s-traco .s-fora{fill:#1b060b;fill-opacity:0}.com-foto .s-fora{fill-opacity:.42}.s-traco .s-dentro{fill-opacity:.75}.com-foto .s-dentro{fill-opacity:0}.s-desmate path{fill:#ff5a2b!important;fill-opacity:.62;stroke:#ffd0bd;stroke-width:.8}.s-floresta path{fill:#3fd6b0!important;fill-opacity:.3}.s-embargo path{fill:#ffe14d!important;fill-opacity:.16;stroke:#ffe14d;stroke-width:2.2;stroke-dasharray:7 4}.s-traco .s-sombra{stroke:#1b060b;stroke-opacity:.55;stroke-width:7}.s-traco .s-linha{stroke:#fff;stroke-width:2.6}.s-traco .s-sombra,.s-traco .s-linha{stroke-linejoin:round}
-.s-zoom{position:absolute;left:16px;top:16px;display:grid;gap:8px}.s-zoom button{width:46px;height:46px;padding:0;font-weight:700;font-size:20px;background:var(--painel);box-shadow:0 6px 18px #0006}
-.s-base{position:absolute;left:16px;right:16px;bottom:12px;display:grid;gap:10px;justify-items:start;pointer-events:none}.s-base button,.s-base a{pointer-events:auto}.s-legenda,.s-aviso{background:#34121bee;border-radius:10px;padding:7px 12px;font-size:14px;line-height:1.35;max-width:46ch}.s-legendas{position:absolute;left:76px;right:16px;top:16px;display:flex;flex-wrap:wrap;gap:8px}.s-legenda{text-align:left;border-color:transparent;min-height:46px}.s-l-desmate{order:1}.s-l-embargo{order:2}.s-l-floresta{order:3}.s-l-embargo i{background:#ffe14d55!important;border:1.5px dashed #ffe14d!important}.s-l-floresta i{background:#3fd6b0!important}.s-legenda[aria-pressed=false]{opacity:.8}.s-legenda[aria-pressed=false] i{background:none!important}.so-traco path{fill-opacity:0!important;stroke-width:1.6}.s-desmate.so-traco path{stroke:#ff7a50}.s-embargo.so-traco,.s-floresta.so-traco{display:none}.s-legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;background:#ff5a2b;border:1px solid #ffd0bd;margin-right:8px;vertical-align:-1px}
-.s-anos{display:flex;background:var(--painel);border-radius:12px;box-shadow:0 6px 18px #0006}.s-anos button{border-radius:12px;background:none;border-color:transparent;font-weight:640}.s-anos [aria-pressed=true]{background:var(--texto);color:#2b0d14}.s-anos .forte{background:var(--ceu)}
-.s-pe{width:100%;display:flex;justify-content:space-between;align-items:end;gap:16px;font-size:12px;line-height:1.35;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000}.s-pe a{color:#fff}.s-escala{flex:none}.s-escala i{display:block;height:5px;border:2px solid #fff;border-top:0;margin-bottom:2px;filter:drop-shadow(0 0 2px #000)}.s-credito{text-align:right}
-.guiando .s-base .s-anos,.guiando .s-zoom{display:none}
-@media(max-width:700px){.com-vista #f-vista{height:50dvh}.s-zoom{display:none}.s-legendas{left:12px;right:12px;top:10px;gap:6px}.s-legenda{font-size:13px;padding:4px 10px;min-height:38px}.s-base{left:12px;right:12px;bottom:8px;gap:6px}.s-anos button{min-height:40px;padding:6px 14px;font-size:15px}.s-pe{font-size:10.5px}}
-.confere{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 22px;margin:10px 0 12px}.confere div{padding:9px 0 10px 28px;border-bottom:1px solid var(--linha);position:relative}.confere div::before{content:"–";position:absolute;left:0;top:10px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--linha);color:var(--texto)}.confere .bom::before{content:"✓";background:var(--ok);color:#17300a}.confere .ruim::before{content:"!";background:var(--SU);color:#3a0f00}.confere dt{font-size:14px;line-height:1.3}.confere dd{font-weight:640;line-height:1.35}
-@media(min-width:1000px){#ficha.com-vista[open]{width:100vw;display:grid;grid-template-columns:minmax(0,1fr) 540px;overflow:hidden}.com-vista #f-vista{height:100dvh}.com-vista #f-lado{height:100dvh;overflow-y:auto}.guiando .s-base{bottom:150px}}
-#f-topo{position:sticky;top:0;background:var(--painel);display:flex;justify-content:space-between;align-items:center;padding-block:12px;border-bottom:1px solid var(--linha);z-index:1}
-dl{display:grid;grid-template-columns:auto 1fr;gap:7px 18px;margin:18px 0}dt{color:var(--fraco)}dd{margin:0}.nota{border:1px solid var(--SU);border-radius:10px;padding:11px 14px;margin-top:8px}
-#guiado{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);width:min(680px,calc(100vw - 24px));z-index:30;background:var(--texto);color:#2b0d14;border-radius:18px;padding:16px 18px 14px;box-shadow:0 20px 60px #000b}#guiado p{font-size:clamp(18px,2.3vw,23px);line-height:1.25;font-weight:680;text-wrap:balance}#guiado .fila{margin-top:12px;justify-content:space-between}#guiado button{background:none;border-color:#2b0d1455;color:inherit;min-height:44px}#guiado .trilho{flex:1;height:5px;border-radius:9px;background:#2b0d1422;overflow:hidden}#guiado .trilho i{display:block;height:100%;width:0;background:#c0392b}
-@media(max-width:820px){#guiado{bottom:78px}}
-</style>
-<dialog id="papel" aria-label="Comprovante com QR"><div id="p-topo"><button class="forte" id="p-testa">Conferir como quem recebe</button><button id="p-imprime">Imprimir</button><button id="p-fecha">Fechar</button></div><div id="p-corpo"></div></dialog>
-<dialog id="ficha" aria-labelledby="f-nome"><div id="f-vista"></div><div id="f-lado"><div id="f-topo"><b id="f-nome"></b><button id="fechar">Fechar</button></div><div id="f-corpo"></div></div></dialog>
-<div id="guiado" role="status" hidden><p id="g-texto"></p><div class="fila"><button id="g-pausa">Pausar</button><div class="trilho"><i id="g-barra"></i></div><button id="g-sai">Sair</button></div></div>
-
-<script src="nucleo.js"></script><script src="qr.js"></script><script src="pergunta.js"></script><script src="mapa3d.js"></script><script src="credito.js"></script><script src="satelite.js"></script><script src="app.js"></script>
+<dialog id="menu" aria-labelledby="menu-t"><div>
+  <button class="fecha" type="button">Fechar</button>
+  <h2 id="menu-t">Ferramentas</h2>
+  <label for="menu-uf">Estado<select id="menu-uf"></select></label>
+  <h3>Tenho um imóvel</h3>
+  <a href="painel.html#credito"><b>Crédito rural</b><span>O que o banco vai olhar antes de emprestar</span></a>
+  <a href="painel.html#guia"><b>O CAR em poucas palavras</b><span>O que significa cada situação</span></a>
+  <h3>Trabalho em banco ou órgão público</h3>
+  <a data-uf="#carteira"><b>Carteira</b><span>Acompanhe seus clientes sem revelar quem são</span></a>
+  <a href="#" id="menu-lista"><b>Abrir uma planilha</b><span>Veja a situação de todos os códigos de uma vez</span></a>
+  <h3>Fiscalizo ou pesquiso</h3>
+  <a data-uf=""><b>Mapa em três dimensões</b><span>Todos os imóveis, com filtros por situação, tamanho e alerta</span></a>
+  <a data-uf="#mudancas"><b>Mudanças</b><span>O que mudou no cadastro e a terra que saiu do desenho</span></a>
+  <a data-uf="#amostra"><b>Amostra</b><span>Um sorteio que ninguém escolhe e qualquer pessoa refaz</span></a>
+  <a data-uf="#auditoria"><b>Auditoria</b><span>O diário de cada leitura e como conferir sem confiar no site</span></a>
+  <input type="file" id="planilha" accept=".csv,.txt,text/*" hidden>
+</div></dialog>
+<p id="credito">Fotos: NASA e <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2017 &amp; 2018 / 2025)</p>
+<script src="nucleo.js" defer></script>
+<script src="pergunta.js" defer></script>
+<script src="credito.js" defer></script>
+<script src="satelite.js" defer></script>
+<script src="resposta.js" defer></script>
+<script src="chao.js" defer></script>
+<script src="tres.js" defer></script>
+<script src="globo.js" defer></script>
+<script src="entrada.js" defer></script>
 </body>
 </html>

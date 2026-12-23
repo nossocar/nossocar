@@ -1,0 +1,360 @@
+"use strict";
+/* A entrada do site: uma pergunta, o Brasil à noite e a queda até o lugar procurado. Quatro destinos: um imóvel, um município, um estado
+   ou uma lista de códigos. Lê os mesmos arquivos do painel (ver nossocar/empacotar.py) e confere cada um antes de responder. */
+{
+const $ = s => document.querySelector(s), corpo = document.body, N = Nucleo, C = Credito, R = Resposta;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), num = n => Math.round(n).toLocaleString("pt-BR"), dia = d => d ? d.split("-").reverse().join("/") : "não informada";
+const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches, espera = ms => new Promise(r => setTimeout(r, ms));
+const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mist = (a, b, t) => a + (b - a) * t, suave = (a, b, v) => { const t = lim((v - a) / (b - a)); return t * t * (3 - 2 * t) };
+const vaivem = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, freia = t => 1 - (1 - t) ** 3;
+const plural = (n, um, varios) => `${num(n)} ${n === 1 ? um : varios}`;
+
+/* ---------- dados: os sites das regiões ---------- */
+const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
+const NOME_UF = { ac: "Acre", al: "Alagoas", am: "Amazonas", ap: "Amapá", ba: "Bahia", ce: "Ceará", df: "Distrito Federal", es: "Espírito Santo", go: "Goiás", ma: "Maranhão", mg: "Minas Gerais", ms: "Mato Grosso do Sul", mt: "Mato Grosso", pa: "Pará", pb: "Paraíba", pe: "Pernambuco", pi: "Piauí", pr: "Paraná", rj: "Rio de Janeiro", rn: "Rio Grande do Norte", ro: "Rondônia", rr: "Roraima", rs: "Rio Grande do Sul", sc: "Santa Catarina", se: "Sergipe", sp: "São Paulo", to: "Tocantins" };
+const baseDe = uf => `../dados-${Object.keys(REGIOES).find(r => REGIOES[r].split(" ").includes(uf))}/${uf}/`;
+const feitos = new Map(), junto = (k, f) => { if (!feitos.has(k)) feitos.set(k, f().catch(e => { feitos.delete(k); throw e })); const p = feitos.get(k); feitos.delete(k); feitos.set(k, p); return p };
+async function busca(url, como = "json") {
+  for (let t = 0; ; t++) try {
+    const r = await fetch(url); if (!r.ok) throw Error(`${url}: ${r.status}`); const x = url.split("?")[0].endsWith(".gz") ? await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text() : await r.text(); return como === "txt" ? x : JSON.parse(x);
+  } catch (e) { if (t >= 2 || /: 4\d\d$/.test(e.message)) throw e; await espera(400 * 2 ** t) }
+}
+const indices = () => junto("indices", async () => { const l = (await Promise.all(Object.keys(REGIOES).map(r => busca(`../dados-${r}/indice.json`).catch(() => [])))).flat(); if (!l.length) throw Error("sem índice"); return l.map(e => ({ ...e, uf: e.uf.toLowerCase() })) });
+const estado = uf => junto("e" + uf, async () => {
+  const b = baseDe(uf), atual = await busca(b + "atual.json"), [txt, cred, prob, diario] = await Promise.all([busca(`${b}publicacoes/${String(atual.publicacao).padStart(6, "0")}.json`, "txt"), busca(b + "credito.json").catch(() => null), busca(b + "problemas.json").catch(() => null), busca(b + "diario.txt", "txt").catch(() => "")]);
+  return { uf, b, atual, txt, man: JSON.parse(txt), cred, prob, diario };
+});
+/* O arquivo de crédito do município, conferido contra a impressão digital do índice do estado. */
+const creditoDe = (E, ibge) => junto("c" + E.uf + ibge, async () => { const i = E.cred ? E.cred.municipios.findIndex(m => m[0] === ibge) : -1; if (i < 0) return null; const h = E.cred.municipios[i][1], t = await busca(`${E.b}c/${i}.json.gz?h=${h.slice(0, 12)}`, "txt"); if (N.sha256(t) !== h) throw Error("arquivo alterado"); return { ...JSON.parse(t), ibama: E.cred.total.ibama_em } });
+const municipio = (uf, ibge) => junto("m" + uf + ibge, async () => {
+  const velhos = [...feitos.keys()].filter(k => /^m[a-z]{2}\d/.test(k)); for (const k of velhos.slice(0, -4)) feitos.delete(k);           // cada município pode pesar alguns megabytes: guardamos os últimos
+  const E = await estado(uf), i = E.man.municipios.findIndex(m => m.ibge === ibge); if (i < 0) return null; const [d, c] = await Promise.all([busca(`${E.b}d/${i}.json.gz`), creditoDe(E, ibge).catch(() => null)]); return { E, i, m: E.man.municipios[i], r: d[`municipios/${ibge}.json`], d, c };
+});
+const bloco = (M, cod) => { const p = N.particao(cod, M.r.particoes); return [p, M.d[`imoveis/${M.m.ibge}/${p.toString(16).padStart(3, "0")}.json`] || []] };
+async function imovel(cod) {
+  const ibge = cod.slice(3, 10), acha = async uf => { const M = NOME_UF[uf] && await municipio(uf, ibge), reg = M && bloco(M, cod)[1].find(x => x[0] === cod); return reg ? { uf, M, reg, cod, x: M.c && C.achar(M.c, cod), pols: reg[8] ? N.decodificar(reg[8]) : null } : null };
+  const uf = cod.slice(0, 2).toLowerCase(), D = await acha(uf); if (D) return D; const f = (await indices().catch(() => [])).find(e => e.fora?.includes(cod)); return f && f.uf !== uf ? acha(f.uf) : null;      // o limite do estado foi corrigido
+}
+/* Refaz as contas do registro até o diário público, neste aparelho. */
+async function verdadeiro({ M, cod, reg }) {
+  const [p, regs] = bloco(M, cod), { man, atual, txt, diario } = M.E, sha = N.hex(await N.sha(txt)); if (N.hex(await N.raizParticao(regs)) !== M.r.raizes[p] || sha !== atual.manifesto || !diario.includes(sha)) return false; return N.conferir(await N.comprovante(reg, regs, M.r, man, sha));
+}
+
+/* ---------- a cena ---------- */
+let W = innerWidth, H = innerHeight, largo = W >= 860, dpr = 1, globo = null, luzes = [], soma = [], celula = new Map(), LUZ = null;
+const mundo = $("#mundo"), chaoEl = $("#chao"), traco = $("#traco"), t2 = traco.getContext("2d"), chao = Chao.montar({ 2018: $("#antes"), 2025: $("#hoje") }, () => sujo = true);
+/* v: onde olha (lo, la), metros de mapa por ponto da tela, inclinação, onde o alvo cai na tela a partir do centro, e a força das torres. */
+const v = { lo: 26, la: 4, mpp: 14000, inc: 8, ox: 0, oy: 0, torre: 1 }; let arr = { lo: 0, la: 0 }, op = 0, troca = 1300;
+let modo = "abrindo", anima = null, varre = null, corte = 0, tracado = 1, sujo = true, rodando = false, ultimo = 0, inicio = 0, mexendo = 0;
+let cena = null;            // o que está desenhado no chão: {tipo: "imovel" ou "municipio", ...}
+const livre = () => largo ? [0, 0, W - Math.min(520, W * .42) - 24, H] : [0, 0, W, H * .43];
+const casa = () => largo ? { lo: -53.5, la: -14.5, mpp: .86 * 6378137 / H / Math.cos(14.5 * Math.PI / 180), inc: 40, ox: W * .2, oy: H * .05, torre: 1 } : { lo: -54, la: -14, mpp: Math.max(.82 / W, .62 / H) * 6378137 / Math.cos(14 * Math.PI / 180), inc: 30, ox: 0, oy: -H * .22, torre: 1 };
+/* enquadra uma caixa [oeste, sul, leste, norte] na parte livre da tela */
+function enquadra([a, b, c, d], folga = .86, minimo = 0) { const [x0, y0, x1, y1] = livre(), topo = largo ? 0 : 20, lx = Chao.X(c) - Chao.X(a), ly = Chao.Y(d) - Chao.Y(b); return { lo: (a + c) / 2, la: Chao.LAT((Chao.Y(b) + Chao.Y(d)) / 2), mpp: Math.max(lx / ((x1 - x0) * folga), ly / ((y1 - y0 - topo) * folga), minimo), ox: (x0 + x1) / 2 - W / 2, oy: (y0 + y1 + topo) / 2 - H / 2 } }
+const visao = () => ({ x: Chao.X(v.lo), y: Chao.Y(v.la), mpp: v.mpp, cx: W / 2 + v.ox, cy: H / 2 + v.oy });
+
+function medir() {
+  W = innerWidth; H = innerHeight; largo = W >= 860; dpr = Math.min(devicePixelRatio || 1, largo ? 2 : 1.75); globo?.medir(W, H, dpr); chao.medir(W, H, dpr); traco.width = Math.round(W * dpr); traco.height = Math.round(H * dpr); sujo = true;
+  if (!anima && modo !== "abrindo") Object.assign(v, alvoAtual()); guia();
+}
+const alvoAtual = () => modo === "casa" ? casa() : cena?.alvo ? cena.alvo() : ultimoAlvo?.() || casa(); let ultimoAlvo = null;
+function desenhar() {
+  let vivo = false; if (op < 1 && globo) { const a = { ...v, lo: v.lo + arr.lo, la: v.la + arr.la }; globo.u.noite.value = noite(); globo.u.torre.value = v.torre * suave(900, 1500, v.mpp); globo.u.esc.value = lim(v.mpp / casa().mpp, .3, 1); globo.desenhar(a) }
+  chaoEl.style.opacity = op; corpo.classList.toggle("no-chao", op > .5); if (op > 0) { const a = visao(); vivo = chao.pintar(2025, a, !!anima); if (corte > 0) vivo = chao.pintar(2018, a, false) || vivo; riscar() } return vivo;
+}
+let amanhece = 1; const noite = () => modo === "abrindo" ? amanhece : suave(1050, 1400, v.mpp);
+function laco(t) {
+  if (!rodando) return; const dt = Math.min(60, t - ultimo); ultimo = t; let vivo = false;
+  if (anima) { vivo = true; const a = anima; a.t = Math.min(a.teto?.() ?? 1, a.t + dt / a.ms); a.passo(a.t); if (a.t >= 1 && anima === a) { anima = null; a.fim?.() } }
+  if (modo === "casa" && !calmo && !anima) { vivo = true; if (!puxa) { arr.lo *= .96; arr.la *= .96 } v.lo = casa().lo + Math.sin((t - inicio) / 5200) * 2.6 }
+  if (varre) { vivo = true; varre.t = lim(varre.t + dt / varre.ms); corte = mist(varre.de, varre.ate, vaivem(varre.t)); guia(); if (varre.t >= 1) varre = null }
+  if (tracado < 1 && cena && !anima) { vivo = true; tracado = lim(tracado + dt / 1100) }
+  if (vivo || sujo) { sujo = false; if (desenhar()) sujo = true }
+  requestAnimationFrame(laco);
+}
+const ligar = () => { if (rodando || document.hidden) return; rodando = true; ultimo = performance.now(); requestAnimationFrame(laco) };
+document.addEventListener("visibilitychange", () => document.hidden ? rodando = false : ligar());
+const animar = (ms, passo, fim, teto) => anima = { t: 0, ms: calmo ? 1 : ms, passo, fim, teto };
+
+/* ---------- a viagem ---------- */
+/* De qualquer lugar para qualquer lugar: sobe o bastante para enxergar os dois, anda enquanto está alto e desce. */
+function voar(para, { ms, noChao = false, pronto, fim } = {}) {
+  const de = { ...v, lo: v.lo + arr.lo, la: v.la + arr.la }, daqui = op >= 1; arr = { lo: 0, la: 0 }; const b = { torre: 1, inc: 0, ...para }, xa = Chao.X(de.lo), ya = Chao.Y(de.la), xb = Chao.X(b.lo), yb = Chao.Y(b.la), longe = Math.hypot(xb - xa, yb - ya), la = Math.log(de.mpp), lb = Math.log(b.mpp), alto = Math.log(Math.max(1, longe / Math.min(W, H) / .9)), sobe = Math.max(0, alto - Math.max(la, lb));
+  const altura = t => mist(la, lb, vaivem(t)) + sobe * Math.sin(Math.PI * t) ** 2, PASSOS = 60, ande = [0]; for (let i = 1; i <= PASSOS; i++) ande[i] = ande[i - 1] + Math.exp(altura((i - .5) / PASSOS)); const andou = t => { const k = t * PASSOS, i = Math.min(PASSOS - 1, Math.floor(k)); return (ande[i] + (ande[i + 1] - ande[i]) * (k - i)) / ande[PASSOS] };
+  /* inclinação: cai a zero antes de tocar o chão e volta depois de sair dele */
+  const giro = t => noChao || daqui ? (daqui ? 0 : de.inc * (1 - suave(.04, .4, t))) + (noChao ? 0 : b.inc * suave(.6, 1, t)) : mist(de.inc, b.inc, vaivem(t));
+  troca = Math.max(1300, daqui ? de.mpp * 2.2 : 0, noChao ? b.mpp * 2.2 : 0); const op0 = op, dura = ms ?? (noChao || daqui ? 2600 + 420 * Math.min(6, Math.abs(la - lb) + sobe) : 1700) * (voos++ && noChao ? .75 : 1), alvo = { x: xb, y: yb, mpp: b.mpp, cx: W / 2 + b.ox, cy: H / 2 + b.oy }, saiu = performance.now();
+  if (noChao) chao.preparar(2025, alvo);
+  const passo = t => {
+    const g = andou(t); v.lo = Chao.LON(mist(xa, xb, g)); v.la = Chao.LAT(mist(ya, yb, g)); v.mpp = Math.exp(altura(t)); v.inc = giro(t); const s = suave(.03, .62, t); v.ox = mist(de.ox, b.ox, s); v.oy = mist(de.oy, b.oy, s); v.torre = mist(de.torre, b.torre, s);
+    const c = suave(0, 1, (Math.log(troca) - Math.log(v.mpp)) / Math.log(1.75)); const ja = suave(0, .15, t); op = !globo ? 1 : t >= 1 ? +noChao : !noChao ? Math.min(c, op0) * (1 - suave(.45, .95, t)) : daqui ? c : Math.max(c * ja, op0 * (1 - ja));
+  };
+  /* a queda espera no alto até haver foto para mostrar, no máximo alguns segundos */
+  const teto = () => !noChao || chao.semFoto || performance.now() - saiu > 6000 || chao.chegaram(2025, alvo) ? 1 : .55;
+  animar(dura, passo, fim, teto); if (calmo) { anima = null; passo(1); fim?.(); sujo = true }
+}
+let voos = 0, falado = 0; function falar(t, fica) { const l = $("#lugar"); if (l.textContent === t && !fica) return; l.classList.remove("vem", "fica"); void l.offsetWidth; l.textContent = t; falado = performance.now(); if (t) l.classList.add(fica ? "fica" : "vem") }
+
+/* ---------- o que se risca por cima da foto ---------- */
+const COR = { brasa: "232,84,52", sol: "244,184,72", ok: "116,214,160" };
+/* anéis em metros, a partir do centro: as contas ficam pequenas e o desenho não treme */
+const relativo = (pols, x0, y0) => pols.map(p => p.map(a => a.map(([x, y]) => [Chao.X(x) - x0, Chao.Y(y) - y0])));
+const via = (p, pols) => { for (const pol of pols) for (const a of pol) { a.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath() } return p };
+function riscar() {
+  t2.setTransform(1, 0, 0, 1, 0, 0); t2.clearRect(0, 0, traco.width, traco.height); if (!cena || anima || !tracado) return;
+  const a = visao(), k = dpr / a.mpp, s = suave(0, .5, tracado), m = suave(.35, 1, tracado), base = () => t2.setTransform(k, 0, 0, -k, (a.cx + (cena.x0 - a.x) / a.mpp) * dpr, (a.cy - (cena.y0 - a.y) / a.mpp) * dpr), linha = w => t2.lineWidth = w * a.mpp; t2.lineJoin = "round";
+  if (cena.tipo === "municipio") {
+    base(); for (const g of ["ok", "sol", "brasa"]) { if (!cena.ligados[g]) continue; const p = cena.vias[g]; t2.fillStyle = `rgba(${COR[g]},${(g === "ok" ? .13 : .3) * s})`; t2.fill(p); if (!mexendo || cena.n < 3000) { linha(g === "ok" ? .7 : 1.1); t2.strokeStyle = `rgba(${COR[g]},${(g === "ok" ? .6 : .95) * s})`; t2.stroke(p) } }
+    if (cena.sel != null) { const p = via(new Path2D(), cena.itens[cena.sel].pols); linha(5.5); t2.strokeStyle = "rgba(5,18,23,.7)"; t2.stroke(p); linha(2.6); t2.strokeStyle = "#fff"; t2.stroke(p) }
+    return;
+  }
+  const xc = corte * livre()[2];
+  /* a propriedade fica clara, a volta escurece */
+  base(); t2.save(); t2.beginPath(); const F = 9e6; t2.rect(-F, -F, 2 * F, 2 * F); via(t2, cena.contorno); t2.fillStyle = `rgba(5,18,23,${.4 * s})`; t2.fill("evenodd"); t2.restore();
+  if (corte < 1) {
+    t2.save(); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.beginPath(); t2.rect(xc, 0, W, H); t2.clip(); base(); t2.beginPath(); via(t2, cena.contorno); t2.clip("evenodd"); const so = !cena.camadas.embargo;
+    for (const [tipo, cheio, borda] of [["floresta", "rgba(110,214,178,", "rgba(150,236,204,"], ["desmate", "rgba(255,190,84,", "rgba(255,206,120,"], ["embargo", "rgba(226,58,32,", "rgba(255,104,70,"]]) {
+      const p = cena.camadas[tipo]; if (!p) continue; t2.fillStyle = `${cheio}${(tipo === "embargo" ? .1 : so ? .26 : .12) * m})`; t2.fill(p, "nonzero"); if (tipo !== "embargo") { linha(1.2); t2.strokeStyle = `${borda}${.9 * m})`; t2.stroke(p); continue }
+      t2.save(); t2.clip(p, "nonzero"); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.strokeStyle = `${borda}${.8 * m})`; t2.lineWidth = 1.8; t2.beginPath(); for (let x = -H; x < W + H; x += 18) { t2.moveTo(x, 0); t2.lineTo(x + H, H) } t2.stroke(); t2.restore();
+    }
+    t2.restore();
+  }
+  base(); const p = via(new Path2D(), cena.contorno), c = cena.comprimento; if (tracado < 1) t2.setLineDash([c * freia(tracado), c]); linha(6); t2.strokeStyle = "rgba(5,18,23,.55)"; t2.stroke(p); linha(2.6); t2.strokeStyle = "#fff"; t2.stroke(p); t2.setLineDash([]);
+}
+
+/* ---------- antes e depois ---------- */
+const barra = $("#barra"), ano1 = $("#ano1"), ano2 = $("#ano2");
+function guia() {
+  const [, , l, h] = livre(), x = corte * l; barra.style.transform = `translateX(${x}px)`; barra.style.height = h + "px"; barra.setAttribute("aria-valuenow", Math.round(corte * 100)); corpo.classList.toggle("comparando", corte > .02 && corte < .98); $("#antes").style.clipPath = `inset(0 ${Math.max(0, W - x)}px 0 0)`;
+  ano1.style.opacity = suave(70, 130, x); ano2.style.opacity = suave(70, 130, l - x); ano2.style.left = l + "px"; ano1.style.top = ano2.style.top = (largo ? 28 : 18) + "px"; sujo = true;
+}
+let segura = false; const corta = e => { varre = null; corte = lim(e.clientX / livre()[2]); guia() }, naFoto = e => e.clientX < livre()[2] && e.clientY < livre()[3];
+barra.addEventListener("pointerdown", e => { segura = true; varre = null; barra.setPointerCapture(e.pointerId) }); barra.addEventListener("pointermove", e => segura && corta(e)); for (const n of ["pointerup", "pointercancel"]) barra.addEventListener(n, () => segura = false);
+barra.addEventListener("keydown", e => { const d = { ArrowLeft: -.05, ArrowRight: .05 }[e.key]; if (d) { e.preventDefault(); varre = null; corte = lim(corte + d); guia() } });
+$("#comparar").addEventListener("click", () => varre = { t: 0, ms: calmo ? 1 : 1100, de: corte, ate: corte > .02 && corte < .98 ? 0 : .5 });
+
+/* ---------- mexer no chão: comparar no imóvel; andar, aproximar e tocar no município ---------- */
+const dedos = new Map(); let vao = 0, andou = 0;
+const aproxima = (f, x, y) => { const a = visao(), m = lim(v.mpp * f, 1.2, cena.alvo().mpp * 1.6), gx = a.x + (x - a.cx) * v.mpp, gy = a.y - (y - a.cy) * v.mpp; v.mpp = m; v.lo = Chao.LON(gx - (x - a.cx) * m); v.la = Chao.LAT(gy + (y - a.cy) * m); mexe() };
+const mexe = () => { sujo = true; clearTimeout(mexendo); mexendo = setTimeout(() => { mexendo = 0; sujo = true }, 160) };
+traco.addEventListener("pointerdown", e => { if (!cena || anima || !naFoto(e)) return; traco.setPointerCapture(e.pointerId); if (cena.tipo === "imovel") { segura = true; corta(e); return } dedos.set(e.pointerId, [e.clientX, e.clientY]); andou = dedos.size > 1 ? 99 : 0; vao = 0 });
+traco.addEventListener("pointermove", e => {
+  if (!cena || anima) return; if (cena.tipo === "imovel") { if (segura) corta(e); return }
+  const d = dedos.get(e.pointerId); if (!d) { if (e.pointerType === "mouse") marca(naFoto(e) ? alvoEm(e.clientX, e.clientY) : null); return }
+  const n = dedos.size, dx = (e.clientX - d[0]) / n, dy = (e.clientY - d[1]) / n; andou += Math.hypot(dx, dy); if (andou > 5) { v.lo = Chao.LON(Chao.X(v.lo) - dx * v.mpp); v.la = Chao.LAT(Chao.Y(v.la) + dy * v.mpp); mexe() } dedos.set(e.pointerId, [e.clientX, e.clientY]);
+  if (n === 2) { const [p, q] = [...dedos.values()], t = Math.hypot(p[0] - q[0], p[1] - q[1]); if (vao) aproxima(vao / t, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); vao = t }
+});
+const solta = e => { segura = false; if (!dedos.delete(e.pointerId)) return; vao = 0; if (e.type === "pointerup" && andou < 6 && cena?.tipo === "municipio") { const i = alvoEm(e.clientX, e.clientY); if (i != null) { if (e.pointerType === "mouse" || cena.sel === i) ir({ tipo: "imovel", cod: cena.itens[i].cod }); else marca(i, true) } else marca(null) } }; traco.addEventListener("pointerup", solta); traco.addEventListener("pointercancel", solta);
+traco.addEventListener("wheel", e => { if (cena?.tipo !== "municipio" || anima) return; e.preventDefault(); aproxima(Math.exp(lim(e.deltaY, -240, 240) / 420), e.clientX, e.clientY) }, { passive: false });
+for (const b of document.querySelectorAll("#zoom button")) b.addEventListener("click", () => { if (cena?.tipo !== "municipio" || anima) return; const a = visao(), de = v.mpp, ate = lim(de * +b.dataset.z, 1.2, cena.alvo().mpp * 1.6); animar(260, t => { v.mpp = de * (ate / de) ** freia(t); mexe() }) });
+/* o menor imóvel sob o dedo */
+function alvoEm(x, y) {
+  const a = visao(), gx = a.x + (x - a.cx) * a.mpp - cena.x0, gy = a.y - (y - a.cy) * a.mpp - cena.y0, folga = largo ? 0 : 6 * a.mpp; let m = null, menor = Infinity;
+  cena.itens.forEach((t, i) => { const c = t.cx; if (!c || !cena.ligados[t.g] || gx < c[0] - folga || gx > c[2] + folga || gy < c[1] - folga || gy > c[3] + folga) return; const area = (c[2] - c[0]) * (c[3] - c[1]); if (area >= menor) return; let dentro = false; for (const p of t.pols) for (const n of p) for (let j = 0, q = n.length - 1; j < n.length; q = j++) if (n[j][1] > gy !== n[q][1] > gy && gx < (n[q][0] - n[j][0]) * (gy - n[j][1]) / (n[q][1] - n[j][1]) + n[j][0]) dentro = !dentro; if (dentro || folga && area < (4 * folga) ** 2) { menor = area; m = i } }); return m;
+}
+function marca(i, toque) {
+  if (cena?.sel === i && !toque) return; if (cena) cena.sel = i; sujo = true; traco.classList.toggle("toca", i != null); if (i == null) { dica.hidden = true; return }
+  const t = cena.itens[i], [, texto] = R.curta(t.r), a = visao(), c = t.cx; mostrarDica(`<b>${R.hec(t.m2)}</b>, final ${t.cod.slice(-6)}<br>${esc(texto)} <u>Abrir</u>`, a.cx + (cena.x0 + (c[0] + c[2]) / 2 - a.x) / a.mpp, a.cy - (cena.y0 + c[3] - a.y) / a.mpp, () => ir({ tipo: "imovel", cod: t.cod }));
+}
+
+/* ---------- tocar nas luzes ---------- */
+let puxa = null, aoTocarDica = null; const dica = $("#dica");
+function mostrarDica(html, x, y, f) { dica.innerHTML = html; dica.hidden = false; aoTocarDica = f; const w = dica.offsetWidth, h = dica.offsetHeight, [, , lx, ly] = modo === "casa" ? [0, 0, W, H] : livre(); dica.style.transform = `translate(${Math.round(lim(x - w / 2, 12, Math.max(12, lx - w - 12)))}px,${Math.round(lim(y - h - 14, 12, ly - h - 12))}px)` }
+dica.addEventListener("click", () => { const f = aoTocarDica; dica.hidden = true; f?.() });
+function luzEm(x, y) {
+  const p = globo?.embaixo({ ...v, lo: v.lo + arr.lo, la: v.la + arr.la }, x, y); if (!p) return -1; const a = Math.floor(p[0] / LUZ.passo), b = Math.floor(p[1] / LUZ.passo), raio = largo ? 2 : 4; let m = -1, nota = 0;
+  for (let i = -raio; i <= raio; i++) for (let j = -raio; j <= raio; j++) { const k = celula.get(`${a + i},${b + j}`); if (k == null) continue; const s = luzes[k].n / (1 + (i * i + j * j) * 3); if (s > nota) { nota = s; m = k } } return m;
+}
+function apontar(x, y) {
+  if (!globo || !["casa", "estado", "lista"].includes(modo)) return; const w = { ...v, lo: v.lo + arr.lo, la: v.la + arr.la };
+  if (modo === "lista") { const i = globo.marcaEm(w, x, y); if (i < 0) { dica.hidden = true; return } const g = pontosLista[i], [a, b] = globo.naTela(w, g.lo, g.la); mostrarDica(`<b>${esc(g.nome)} (${g.uf.toUpperCase()})</b><br>${g.itens.length === 1 ? esc(R.curta(g.itens[0].r)[1]) : plural(g.itens.length, "imóvel da lista", "imóveis da lista")} <u>Abrir</u>`, a, b, () => g.itens.length === 1 ? ir({ tipo: "imovel", cod: g.itens[0].codigo }) : ir({ tipo: "municipio", uf: g.uf, ibge: g.ibge })); return }
+  const k = luzEm(x, y); globo.u.sel.value = k; sujo = true; if (k < 0) { dica.hidden = true; return }
+  const l = luzes[k], [, nome, uf] = /^(.*) (..)$/.exec(LUZ.nomes[l.m]), [a, b] = globo.naTela(w, l.lo, l.la, 1 + l.h * globo.u.esc.value); mostrarDica(`<b>${plural(l.n, "imóvel", "imóveis")}</b> perto de ${esc(nome)}, ${uf} <u>Ver todos</u>`, a, b, () => irLuz(k));
+}
+const irLuz = async k => { const [, nome, uf] = /^(.*) (..)$/.exec(LUZ.nomes[luzes[k].m]), e = (await indices()).find(x => x.uf === uf.toLowerCase()), i = e?.nomes.indexOf(nome) ?? -1; if (i >= 0) ir({ tipo: "municipio", uf: e.uf, ibge: String(e.ibges[i]) }) };
+const gira = () => modo === "casa" || modo === "estado" || modo === "lista";
+mundo.addEventListener("pointerdown", e => { if (!gira() || anima) return; puxa = { x: e.clientX, y: e.clientY, lo: arr.lo, la: arr.la, andou: 0 }; mundo.setPointerCapture(e.pointerId) });
+mundo.addEventListener("pointermove", e => {
+  if (!puxa) { if (e.pointerType === "mouse" && gira() && !anima) apontar(e.clientX, e.clientY); return }
+  const dx = e.clientX - puxa.x, dy = e.clientY - puxa.y, k = v.mpp * 360 / Chao.MUNDO, raio = modo === "casa" ? 26 : 9; puxa.andou = Math.max(puxa.andou, Math.hypot(dx, dy)); if (puxa.andou > 6) dica.hidden = true; arr.lo = lim(puxa.lo - dx * k, -raio, raio); arr.la = lim(puxa.la + dy * k, -raio * .6, raio * .6); sujo = true;
+});
+const larga = e => { if (puxa && puxa.andou < 6 && e.type === "pointerup") { apontar(e.clientX, e.clientY); if (e.pointerType === "mouse" && !dica.hidden) { dica.hidden = true; aoTocarDica?.() } } puxa = null }; mundo.addEventListener("pointerup", larga); mundo.addEventListener("pointercancel", larga);
+mundo.addEventListener("pointerleave", e => { if (!puxa && e.pointerType === "mouse") { dica.hidden = true; if (globo) globo.u.sel.value = -1; sujo = true } });
+addEventListener("pointermove", e => corpo.classList.toggle("cursor-fino", e.pointerType === "mouse"), { passive: true });
+
+/* ---------- para onde ir ---------- */
+let pilha = [], vez = 0, listaAtual = null, pontosLista = [];
+const endereco = d => !d || d.tipo === "casa" ? "" : d.tipo === "imovel" ? d.cod : d.tipo === "municipio" ? `${d.uf}-${d.ibge}` : d.tipo === "estado" ? d.uf : "lista";
+const ler = () => { const h = decodeURIComponent(location.hash.slice(1)), c = N.lerLista(h)[0], m = /^([a-z]{2})(?:-(\d{7}))?$/i.exec(h), uf = m?.[1].toLowerCase(); return c ? { tipo: "imovel", cod: c } : m && NOME_UF[uf] ? m[2] ? { tipo: "municipio", uf, ibge: m[2] } : { tipo: "estado", uf } : h === "lista" && listaAtual ? { tipo: "lista", cods: listaAtual } : { tipo: "casa" } };
+/* O endereço muda junto: dá para voltar com o botão do navegador e mandar o link. Uma lista nunca vai para o endereço. */
+function ir(d, anda = true) {
+  pula(); const eu = ++vez, de = pilha.at(-1); if (anda) { if (endereco(de) !== endereco(d) || d.tipo === "lista") { pilha.push(d); history.pushState({ n: pilha.length }, "", location.pathname + location.search + (endereco(d) ? "#" + endereco(d) : "")) } } else { const i = pilha.findLastIndex(x => endereco(x) === endereco(d)); pilha = i >= 0 ? pilha.slice(0, i + 1) : [d] }
+  dica.hidden = true; varre = null; $("#recado").textContent = ""; fecharOpcoes(); document.activeElement?.blur?.(); if (globo) { globo.u.sel.value = -1; globo.u.uf.value = d.tipo === "estado" ? Object.keys(NOME_UF).indexOf(d.uf) : -1 } if (d.tipo !== "lista" && d.tipo !== "casa") globo?.marcar(null);
+  corpo.classList.remove("folha-aberta"); return ({ casa: irCasa, imovel: irImovel, municipio: irMunicipio, estado: irEstado, lista: irLista })[d.tipo](d, () => eu !== vez).catch(e => { if (eu !== vez) return; console.error(e); falhar(navigator.onLine === false ? "Você está sem internet, e este lugar ainda não foi visto neste aparelho." : "Não deu para abrir agora. Confira a internet e tente de novo.") });
+}
+addEventListener("popstate", () => { if (/^#(c=|(mapa|credito|carteira|amostra|mudancas|auditoria|guia)$)/.test(location.hash)) location.replace("painel.html" + location.hash); else ir(ler(), false) });
+const poeModo = (n, extra = "") => { modo = n; corpo.className = [corpo.classList.contains("cursor-fino") && "cursor-fino", corpo.classList.contains("sem3d") && "sem3d", "contando", n, extra].filter(Boolean).join(" ") };
+function falhar(t) { falar(""); ir({ tipo: "casa" }).then(() => $("#recado").textContent = t) }
+function nomeVoltar() { const a = pilha.at(-2), n = !a || a.tipo === "casa" ? "Voltar ao mapa" : a.tipo === "lista" ? "Voltar à lista" : a.tipo === "estado" ? `Voltar: ${NOME_UF[a.uf]}` : a.tipo === "municipio" ? "Voltar ao município" : "Voltar"; $("#voltar span").textContent = n }
+$("#voltar").addEventListener("click", () => pilha.length > 1 ? history.back() : ir({ tipo: "casa" }));
+addEventListener("keydown", e => { if (e.key === "Escape" && modo !== "casa" && modo !== "abrindo" && !$("#menu").open) $("#voltar").click() });
+function abrirFolha(tom, html) { const f = $("#folha"); f.dataset.tom = tom; $("#corpo").innerHTML = html; f.scrollTop = 0; nomeVoltar(); falar(""); corpo.classList.add("folha-aberta"); setTimeout(() => $("#veredito")?.focus({ preventScroll: true }), 80) }
+/* Enquanto os dados não chegam, o mapa já vai na direção certa. */
+async function buscando(p, uf, eu, texto) { let veio = false; p.then(() => veio = true, () => veio = true); await espera(calmo ? 0 : 220); if (eu() || veio) return p; cena = null; poeModo("viajando"); falar(texto, true); const e = await Promise.race([indices().then(l => l.find(x => x.uf === uf)), espera(500)]).catch(() => null); if (!veio && !eu() && e && op < 1) voar({ lo: e.x, la: e.y, mpp: Math.max(2600, casa().mpp * .55), inc: 28, ox: v.ox * .5, oy: v.oy * .5, torre: .8 }, { ms: 1500 }); return p }
+
+async function irCasa() {
+  const foi = modo; cena = null; corte = 0; guia(); globo?.marcar(null); falar(""); poeModo("casa"); if (foi === "casa") return;
+  if (!globo) { op = 0; sujo = true } else voar(casa(), { ms: op > 0 ? 2300 : 1500, fim: () => { inicio = performance.now(); op = 0 } }); $("#cod").value = ""; if (largo) setTimeout(() => modo === "casa" && $("#cod").focus({ preventScroll: true }), 600);
+}
+
+/* ---------- um imóvel ---------- */
+async function irImovel({ cod }, eu) {
+  const D = await buscando(imovel(cod), cod.slice(0, 2).toLowerCase(), eu, "Procurando…"); if (eu()) return;
+  if (!D) { falhar("Este código não está na base publicada. Confira se ele está completo."); return } const { M, reg, x, pols, uf } = D, s = R.montar(reg, x); if (!pols) { respondeImovel(D, s, eu); return }
+  const cx = Satelite.limites(pols), X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, contorno = relativo(pols, X0, Y0), perto = () => enquadra(cx, .66, 1.1);
+  const c = { tipo: "imovel", x0: X0, y0: Y0, contorno, camadas: {}, comprimento: contorno.flat().reduce((t, a) => t + a.reduce((q, p, i) => q + (i ? Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0), 0), 0), alvo: perto };
+  if (x) for (const [tem, tipo, base] of [[x.prodes.length, "desmate", "desmate/"], [x.embargo || x.beira[0], "embargo", "embargos/"], [x.floresta || x.beira[1], "floresta", "florestas/"]]) if (tem) Satelite.manchas(pols, N.decodificar, base).then(l => { if (l.length) { c.camadas[tipo] = via(new Path2D(), relativo(l.flatMap(q => q[1]), X0, Y0)); sujo = true } }).catch(() => {});
+  cena = c; corte = 0; guia(); tracado = 0; poeModo("viajando"); falar(NOME_UF[uf]); setTimeout(() => !eu() && modo === "viajando" && falar(M.m.nome), 1700); chao.preparar(2018, { x: X0, y: Y0, mpp: perto().mpp, cx: W / 2 + perto().ox, cy: H / 2 + perto().oy }, 1);
+  voar(perto(), { noChao: true, fim: () => { if (!eu()) respondeImovel(D, s, eu) } });
+}
+function respondeImovel(D, s, eu) {
+  const { reg, x, M, uf, cod } = D, al = (reg[10] || "").split(" ").filter(a => a && !(a === "R6" && N.porFamilia(reg[2], reg[6], reg[7], M.m.mf_ha))), NOME = { R1: "Município não confere", R2: "Código repetido na fonte", R3: "A área não bate com o desenho", R4: "Desenho com problema", R5: "Data de envio estranha", R6: "O tamanho informado parece errado", R7: "Metade ou mais cai dentro de outros imóveis" };
+  const linhas = [["Código", `${esc(cod)} <button type="button" class="fecha" data-copia="${esc(cod)}" style="text-decoration:underline">Copiar</button>`], ["Situação no cadastro", `${N.NOME_SIT[reg[1]]}. ${esc(reg[3] || "")}`], ["Tamanho", reg[7] == null ? "Sem módulos informados" : `${(reg[7] / 1e4).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} módulos fiscais`], ["Enviado em", dia(reg[4])], ...(al.length ? [["Para conferir no cadastro", al.map(a => NOME[a]).join(". ")]] : []), ...(x?.embargo ? [["Termos de embargo", x.embargo.termos.map(t => `${esc(t.termo)}${t.dia ? `, de ${dia(t.dia)}` : ""}: ${C.ha(t.m2)}`).join("<br>")]] : []), ...(x ? C.conferidos(x).map(([a, b]) => [a, b]) : []), ["De onde vem", `Sicar, base de ${dia(M.E.man.data)}${x?.ibama ? `. Lista do Ibama de ${dia(x.ibama)}` : ""}. Desmatamento medido pelo Inpe. Regra: Manual de Crédito Rural, 2-9. Não entram os embargos que o Ibama registrou sem desenho nem a lista de trabalho escravo, que é por pessoa`]];
+  if (reg[8]) { poeModo("imovel"); op = 1 } else { poeModo("estado"); cena = null } sujo = true;
+  abrirFolha(s.tom, `<p id="onde">${esc(M.m.nome)} (${uf.toUpperCase()}), ${R.hec(reg[6])}</p><h2 id="veredito" tabindex="-1">${esc(s.titulo)}</h2><p id="resumo">${esc(s.resumo)}</p>${!reg[8] ? `<p class="nota">Este cadastro não tem um desenho válido, então não dá para mostrar no mapa.</p>` : chao.semFoto ? `<p class="nota">A foto de satélite não chegou agora. O contorno e a resposta continuam valendo.</p>` : ""}
+  <ul class="achados">${s.achados.map(([c, t, b]) => `<li><i class="${c}" aria-hidden="true"></i><div><b>${esc(t)}</b>${b ? `<span>${esc(b)}</span>` : ""}</div></li>`).join("")}</ul>
+  <h3>O que isso muda</h3><p>${esc(s.muda)}</p><h3>Quem precisa agir</h3><p>${esc(s.quem)}</p>
+  <details><summary>Ver detalhes</summary><dl>${linhas.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></details>
+  <details><summary class="verdade" id="prova">Conferindo se o dado é verdadeiro…</summary><p>O cadastro público foi guardado com uma prova. O seu aparelho acabou de refazer a conta, deste imóvel até o diário público. Se alguém mudar um número, ela não fecha.</p></details>
+  <div class="acoes"><a href="painel.html?uf=${uf}&q=${cod}">Ficha completa e comprovante com QR</a><button type="button" data-mun>Ver o município inteiro</button></div>`);
+  $("#corpo [data-mun]").onclick = () => ir({ tipo: "municipio", uf, ibge: M.m.ibge }); $("#corpo [data-copia]").onclick = e => copiar(cod, e.currentTarget);
+  verdadeiro(D).catch(() => false).then(ok => { const p = $("#prova"); if (!p || eu()) return; p.textContent = ok ? "Este dado é verdadeiro ✓" : "Este dado não confere com o diário"; p.classList.toggle("falso", !ok); if (!ok) p.nextElementSibling.textContent = "A conta refeita no seu aparelho não bateu com a base publicada. Não use esta resposta sem consultar o Sicar." });
+  if (calmo) tracado = 1; else if (s.tom === "atencao" && cena && !chao.semFoto) { const c = cena; setTimeout(() => { if (!eu() && cena === c && !segura && corte === 0) varre = { t: 0, ms: 1500, de: 0, ate: .5 } }, 2700) }
+}
+async function copiar(t, b) { const o = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = "Copiado" } catch { b.textContent = "Não foi possível copiar" } setTimeout(() => b.textContent = o, 1800) }
+
+/* ---------- muitos imóveis de uma vez ---------- */
+const GRUPO = { agora: "brasa", documento: "sol", saber: "ok", nada: "ok", fora: "nao" }, ROTULO = { brasa: "têm algo para conferir já", sol: "vão precisar de documento para o crédito", ok: "sem nada que impeça o crédito", nao: "não estão na base" }, UM = { brasa: "tem algo para conferir já", sol: "vai precisar de documento para o crédito", ok: "sem nada que impeça o crédito", nao: "não está na base" };
+const faixa = (c, t = "") => `<div class="faixa" role="img" aria-label="${t}">${["brasa", "sol", "ok"].map(k => c[k] ? `<u class="${k}" style="flex:${c[k]}"></u>` : "").join("")}</div>`;
+const contas = (c, botao) => `<ul class="conta">${["brasa", "sol", "ok", "nao"].filter(k => c[k]).map(k => `<li><button type="button" ${botao ? `data-g="${k}" aria-pressed="true"` : "disabled style='cursor:default'"}><i class="${k}" aria-hidden="true"></i><b>${num(c[k])}</b><span>${(c[k] === 1 ? UM : ROTULO)[k]}</span></button></li>`).join("")}</ul>`;
+const csv = itens => "\ufeff" + C.csv(itens);
+const baixar = (nome, t) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/csv" })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) };
+/* linhas que crescem de 12 em 12, para não montar milhares de uma vez */
+function listar(el, itens, linha, clique) { let n = 12; const pinta = () => { el.innerHTML = itens.slice(0, n).map(linha).join("") + (itens.length > n ? `<li><button type="button" data-mais style="grid-template-columns:1fr"><b>Mostrar mais</b></button></li>` : ""); el.querySelectorAll("button").forEach((b, i) => b.onclick = b.hasAttribute("data-mais") ? () => { n += 40; pinta() } : () => clique(itens[i], i)) }; pinta() }
+
+/* ---------- um município: todos os imóveis, cada um na cor do que foi achado ---------- */
+async function irMunicipio({ uf, ibge }, eu) {
+  const M = await buscando(municipio(uf, ibge), uf, eu, "Procurando…"); if (eu()) return; if (!M) { falhar("Este município não está na base publicada."); return }
+  const { r, d, c, m } = M, mapas = d[`mapas/${ibge}.json`] || [], xs = r.x.filter(x => x != null).sort((a, b) => a - b), ys = r.y.filter(y => y != null).sort((a, b) => a - b), q = (l, p) => l[Math.floor((l.length - 1) * p)] / 1e5, cx = xs.length ? [q(xs, .01), q(ys, .01), q(xs, .99), q(ys, .99)] : [m.x - .2, m.y - .2, m.x + .2, m.y + .2];
+  const X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, vias = { brasa: new Path2D(), sol: new Path2D(), ok: new Path2D() }, n = { brasa: 0, sol: 0, ok: 0 };
+  const itens = r.cod.map((k, i) => { const cod = N.codigo(ibge, k), x = c && C.achar(c, cod), g = GRUPO[C.grupo(x)] === "nao" ? "ok" : GRUPO[C.grupo(x)], pols = mapas[i] ? relativo(N.decodificar(mapas[i], 5), X0, Y0) : null; n[g]++; let b = null; if (pols) { b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of pols) for (const [a, e] of p[0]) { if (a < b[0]) b[0] = a; if (e < b[1]) b[1] = e; if (a > b[2]) b[2] = a; if (e > b[3]) b[3] = e } if (r.sit[i] !== 3) via(vias[g], pols) } return { cod, codigo: cod, r: x, g, pols: pols || [], cx: r.sit[i] !== 3 ? b : null, m2: r.area_m2[i] } });
+  const longe = () => enquadra(cx, .92, 6); cena = { tipo: "municipio", x0: X0, y0: Y0, vias, itens, n: itens.length, ligados: { brasa: true, sol: true, ok: true }, sel: null, alvo: longe }; corte = 0; guia(); tracado = 0; poeModo("viajando"); falar(NOME_UF[uf]); setTimeout(() => !eu() && modo === "viajando" && falar(m.nome), 1500);
+  voar(longe(), { noChao: true, fim: () => {
+    if (eu()) return; poeModo("municipio"); op = 1; const ordem = { brasa: 0, sol: 1, ok: 2 }, peso = t => (t.r?.embargo?.m2 || 0) * 3 + (t.r?.floresta || 0) + (t.r ? R.derrubada(t.r).m2 : 0), lista = itens.map(t => ({ ...t, p: peso(t) })).sort((a, b) => ordem[a.g] - ordem[b.g] || b.p - a.p || b.m2 - a.m2);
+    abrirFolha("neutro", `<p id="onde">${NOME_UF[uf]}</p><h2 id="veredito" tabindex="-1">${esc(m.nome)}</h2><p id="resumo">${plural(itens.length, "imóvel rural", "imóveis rurais")}. ${c ? "No mapa, cada um aparece na cor do que achamos nas listas públicas." : "Os cruzamentos deste estado ainda não estão prontos."}</p>
+    ${c ? faixa(n, `${n.brasa} para conferir, ${n.sol} com documento a apresentar, ${n.ok} sem impedimento`) + contas(n, true) + `<p class="nota">Toque em uma cor para mostrar ou esconder. Toque em um imóvel no mapa para abrir.</p>` : ""}
+    <h3 style="border:0">Para olhar primeiro</h3><ul class="linhas" id="l-itens"></ul>
+    <div class="acoes"><a href="painel.html?uf=${uf}&q=${encodeURIComponent(m.nome)}">Filtrar por tamanho, situação e alerta</a><button type="button" data-csv>Baixar lista em CSV</button><button type="button" data-uf>Ver ${NOME_UF[uf]}</button></div>`);
+    const refaz = () => listar($("#l-itens"), lista.filter(t => cena.ligados?.[t.g]), t => { const [cor, x] = R.curta(t.r); return `<li><button type="button"><i class="${cor}" aria-hidden="true"></i><div><b>${esc(x)}</b><span>final ${t.cod.slice(-6)}</span></div><em>${C.ha(t.m2)}</em></button></li>` }, t => ir({ tipo: "imovel", cod: t.cod })); refaz();
+    for (const b of document.querySelectorAll("#corpo [data-g]")) b.onclick = () => { const g = b.dataset.g; cena.ligados[g] = !cena.ligados[g]; b.setAttribute("aria-pressed", cena.ligados[g]); marca(null); refaz(); sujo = true };
+    $("#corpo [data-csv]").onclick = () => baixar(`nossocar-${uf}-${ibge}.csv`, csv(itens)); $("#corpo [data-uf]").onclick = () => ir({ tipo: "estado", uf });
+  } });
+}
+
+/* ---------- um estado: a situação de cada município ---------- */
+async function irEstado({ uf }, eu) {
+  const I = (await buscando(indices(), uf, eu, "Procurando…")).find(e => e.uf === uf); if (eu()) return; if (!I) { falhar("Este estado ainda não está na base publicada."); return }
+  const qs = I.quadros.filter(q => q[2] > 2), cx = [Math.min(...qs.map(q => q[0])) * .25, Math.min(...qs.map(q => q[1])) * .25, Math.max(...qs.map(q => q[0])) * .25 + .25, Math.max(...qs.map(q => q[1])) * .25 + .25], onde = () => ({ ...enquadra(cx, .9, 1450), inc: 24, torre: 1 }); cena = null; corte = 0; guia(); ultimoAlvo = onde; poeModo("viajando"); falar(NOME_UF[uf]);
+  const chegou = new Promise(ok => voar(onde(), { fim: ok })), E = await estado(uf); await chegou; if (eu()) return; poeModo("estado"); op = globo ? 0 : 1;
+  const P = E.prob?.municipios, muns = E.man.municipios.map((m, i) => { const [a, d, , emb] = P?.[i] || [0, 0, 0, 0]; return { m, n: { brasa: a, sol: d, ok: m.n - a - d }, emb } }), t = muns.reduce((s, x) => ({ brasa: s.brasa + x.n.brasa, sol: s.sol + x.n.sol, ok: s.ok + x.n.ok }), { brasa: 0, sol: 0, ok: 0 }), emb = muns.reduce((s, x) => s + x.emb, 0);
+  abrirFolha("neutro", `<p id="onde">${plural(muns.length, "município", "municípios")}</p><h2 id="veredito" tabindex="-1">${NOME_UF[uf]}</h2><p id="resumo">${plural(E.man.total, "imóvel rural", "imóveis rurais")}${P ? `. ${num(emb)} têm embargo do Ibama.` : "."}</p>
+  ${P ? faixa(t, `${t.brasa} para conferir, ${t.sol} com documento a apresentar, ${t.ok} sem impedimento`) + contas(t) : ""}<h3 style="border:0">Municípios</h3><div class="acoes" style="margin:4px 0 0"><button type="button" data-o="brasa" aria-pressed="true">Mais para conferir</button><button type="button" data-o="emb">Mais embargos</button><button type="button" data-o="nome">De A a Z</button></div><ul class="linhas sem-cor" id="l-itens"></ul>
+  <div class="acoes"><a href="painel.html?uf=${uf}">Mapa em três dimensões, com filtros</a></div>`);
+  const refaz = o => { listar($("#l-itens"), [...muns].sort((a, b) => o === "nome" ? a.m.nome.localeCompare(b.m.nome, "pt") : o === "emb" ? b.emb - a.emb : b.n.brasa - a.n.brasa), x => `<li><button type="button"><div><b>${esc(x.m.nome)}</b>${P ? faixa(x.n) : ""}</div><em>${!P ? num(x.m.n) : o === "emb" ? `${num(x.emb)} com embargo` : `${num(x.n.brasa)} de ${num(x.m.n)}`}</em></button></li>`, x => ir({ tipo: "municipio", uf, ibge: x.m.ibge })); for (const b of document.querySelectorAll("#corpo [data-o]")) { b.setAttribute("aria-pressed", b.dataset.o === o); b.style.background = b.dataset.o === o ? "#dbe7e0" : "" } };
+  refaz(P ? "brasa" : "nome"); for (const b of document.querySelectorAll("#corpo [data-o]")) b.onclick = () => refaz(b.dataset.o);
+}
+
+/* ---------- uma lista de códigos: a situação de todos ao mesmo tempo, sem mandar a lista a ninguém ---------- */
+async function irLista({ cods }, eu) {
+  listaAtual = cods; cena = null; corte = 0; guia(); poeModo("viajando"); falar(`Conferindo ${num(cods.length)} imóveis`, true); globo?.marcar(null); if (globo && modo !== "lista") voar({ ...casa(), torre: .35, ox: (livre()[0] + livre()[2]) / 2 - W / 2, oy: (livre()[1] + livre()[3]) / 2 - H / 2 + 10 }, { ms: 1500 });
+  const fora = {}; for (const e of await indices().catch(() => [])) for (const c of e.fora || []) fora[c] = e.uf;
+  const grupos = new Map(); for (const c of cods) { const uf = fora[c] || c.slice(0, 2).toLowerCase(), k = uf + c.slice(3, 10); if (!grupos.has(k)) grupos.set(k, { uf, ibge: c.slice(3, 10), itens: [] }); grupos.get(k).itens.push({ codigo: c, r: null }) }
+  let falhou = 0; const fila = [...grupos.values()], um = async () => { for (let g; g = fila.shift();) { if (eu()) return; try { const E = NOME_UF[g.uf] && await estado(g.uf), m = E && E.man.municipios.find(x => x.ibge === g.ibge); if (!m) continue; Object.assign(g, { nome: m.nome, lo: m.x, la: m.y }); const c = await creditoDe(E, g.ibge); for (const t of g.itens) t.r = c && C.achar(c, t.codigo) } catch { falhou += g.itens.length } } };
+  await Promise.all([um(), um(), um(), um(), um(), um()]); if (eu()) return; const gs = [...grupos.values()], itens = gs.flatMap(g => g.itens.map(t => ({ ...t, g, cor: GRUPO[C.grupo(t.r)] }))), pos = new Map(cods.map((c, i) => [c, i])), n = { brasa: 0, sol: 0, ok: 0, nao: 0 }; for (const t of itens) n[t.cor]++;
+  const RGB = { brasa: [.87, .27, .15], sol: [.95, .68, .24], ok: [.2, .66, .46] }; pontosLista = gs.filter(g => g.lo && g.itens.some(t => t.r)).map(g => { const cs = g.itens.map(t => GRUPO[C.grupo(t.r)]), pior = ["brasa", "sol", "ok"].find(k => cs.includes(k)); return { ...g, cor: RGB[pior] || RGB.ok, tam: 15 + 5 * Math.min(4, Math.log2(g.itens.length)) } }); globo?.marcar(pontosLista);
+  const alvo = () => { const xs = pontosLista.map(p => p.lo), ys = pontosLista.map(p => p.la); return pontosLista.length ? { ...enquadra([Math.min(...xs) - .8, Math.min(...ys) - .8, Math.max(...xs) + .8, Math.max(...ys) + .8], .78, 1450), inc: 12, torre: .2 } : { ...casa(), torre: .2 } }; ultimoAlvo = alvo;
+  const mostra = () => {
+    if (eu()) return; poeModo("lista"); const ordem = { brasa: 0, sol: 1, nao: 2, ok: 3 }; itens.sort((a, b) => ordem[a.cor] - ordem[b.cor] || pos.get(a.codigo) - pos.get(b.codigo)); const lig = { brasa: true, sol: true, ok: true, nao: true };
+    abrirFolha("neutro", `<p id="onde">${plural(gs.length, "município", "municípios")}. A lista não saiu deste aparelho.</p><h2 id="veredito" tabindex="-1">${n.brasa + n.sol ? `${num(n.brasa + n.sol)} de ${num(cods.length)}\nprecisam de atenção` : "Nada para conferir\nna sua lista"}</h2>${falhou ? `<p id="resumo">${plural(falhou, "código não pôde", "códigos não puderam")} ser lido agora. Confira a internet e tente de novo.</p>` : ""}
+    ${faixa(n)}${contas(n, true)}<ul class="linhas" id="l-itens"></ul><div class="acoes"><button type="button" data-csv>Baixar em CSV</button></div><p class="nota">São fatos públicos, não uma decisão de crédito. No mapa, cada ponto é um município da lista.</p>`);
+    const refaz = () => listar($("#l-itens"), itens.filter(t => lig[t.cor]), t => { const [cor, x] = R.curta(t.r); return `<li><button type="button"><i class="${cor}" aria-hidden="true"></i><div><b>${esc(x)}</b><span>${esc(t.g.nome || "Município fora da base")} (${t.g.uf.toUpperCase()}), final ${t.codigo.slice(-6)}</span></div><em></em></button></li>` }, t => t.r && ir({ tipo: "imovel", cod: t.codigo })); refaz();
+    for (const b of document.querySelectorAll("#corpo [data-g]")) b.onclick = () => { const g = b.dataset.g; lig[g] = !lig[g]; b.setAttribute("aria-pressed", lig[g]); refaz() }; $("#corpo [data-csv]").onclick = () => baixar("nossocar-minha-lista.csv", csv([...itens].sort((a, b) => pos.get(a.codigo) - pos.get(b.codigo))));
+  };
+  if (globo) voar(alvo(), { ms: 1700, fim: mostra }); else mostra();
+}
+
+/* ---------- a caixa de busca ---------- */
+const cod = $("#cod"), opcoes = $("#opcoes"); let lugares = null, escolha = -1, postas = [];
+const todos = async () => lugares ??= (await indices()).flatMap(e => [{ tipo: "estado", uf: e.uf, nome: NOME_UF[e.uf], q: Pergunta.limpa(NOME_UF[e.uf]), n: e.total }, ...e.nomes.map((n, i) => ({ tipo: "municipio", uf: e.uf, ibge: String(e.ibges[i]), nome: n, q: Pergunta.limpa(n) }))]).filter(l => l.tipo === "estado" || N.codigo(l.ibge, "").slice(0, 2).toLowerCase() === l.uf);
+/* "santarem pa", "Santarém, PA" e "Santarém" procuram o mesmo lugar */
+function achar(l, t) { let q = Pergunta.limpa(t).replace(/[.,-]+/g, " ").replace(/\s+/g, " ").trim(); const m = /^(.+?) ([a-z]{2})$/.exec(q), uf = m && NOME_UF[m[2]] ? m[2] : null; if (!q) return []; const nota = (x, p, u) => (u && x.uf !== u ? 0 : x.q === p ? 4 : x.q.startsWith(p) ? 3 : x.q.includes(" " + p) ? 2 : 0) + (x.tipo === "estado" ? .5 : 0); const junta = l.map(x => [Math.max(nota(x, q) , uf ? nota(x, m[1], uf) : 0), x]).filter(x => x[0] >= 1); if (/^[a-z]{2}$/.test(q) && NOME_UF[q]) junta.push([5, l.find(x => x.tipo === "estado" && x.uf === q)]); return junta.sort((a, b) => b[0] - a[0] || a[1].nome.length - b[1].nome.length || a[1].nome.localeCompare(b[1].nome, "pt")).map(x => ({ ...x[1], nota: x[0] })) }
+const distancia = (a, b, max = 2) => { if (Math.abs(a.length - b.length) > max) return 9; let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; let m = i; for (let j = 1; j <= b.length; j++) { q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); m = Math.min(m, q[j]) } if (m > max) return 9; p = q } return p[b.length] };
+function fecharOpcoes() { opcoes.hidden = true; escolha = -1; cod.setAttribute("aria-expanded", false); cod.removeAttribute("aria-activedescendant") }
+function mostrarOpcoes(l) { postas = l.slice(0, 6); escolha = -1; if (!postas.length) { fecharOpcoes(); return } opcoes.innerHTML = postas.map((x, i) => `<li role="option" id="op${i}" aria-selected="false"><b style="font-weight:600">${esc(x.nome)}</b><span>${x.tipo === "estado" ? "Estado" : NOME_UF[x.uf]}</span></li>`).join(""); opcoes.hidden = false; cod.setAttribute("aria-expanded", true); [...opcoes.children].forEach((li, i) => { li.onpointerdown = e => e.preventDefault(); li.onclick = () => irLugar(postas[i]) }) }
+const irLugar = x => ir(x.tipo === "estado" ? { tipo: "estado", uf: x.uf } : { tipo: "municipio", uf: x.uf, ibge: x.ibge });
+let digitou = 0; cod.addEventListener("input", async () => { $("#recado").textContent = ""; const t = cod.value, eu = ++digitou; if (Pergunta.limpa(t).length < 2 || /\d{4}/.test(t)) { fecharOpcoes(); return } try { const l = achar(await todos(), t); if (eu === digitou) mostrarOpcoes(l) } catch { } });
+cod.addEventListener("focus", () => indices().catch(() => { })); cod.addEventListener("blur", () => setTimeout(fecharOpcoes, 120));
+/* colar uma coluna de planilha: a caixa junta as linhas, e os códigos continuam inteiros */
+cod.addEventListener("paste", e => { const t = e.clipboardData?.getData("text") || "", l = N.lerLista(t); if (l.length > 1) { e.preventDefault(); cod.value = plural(l.length, "código", "códigos"); ir({ tipo: "lista", cods: l }) } });
+cod.addEventListener("keydown", e => { if (opcoes.hidden) return; const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); escolha = (escolha + d + postas.length) % postas.length; [...opcoes.children].forEach((li, i) => li.setAttribute("aria-selected", i === escolha)); cod.setAttribute("aria-activedescendant", "op" + escolha) } else if (e.key === "Escape") { e.stopPropagation(); fecharOpcoes() } });
+$("#busca").addEventListener("submit", e => { e.preventDefault(); if (escolha >= 0) { irLugar(postas[escolha]); return } procurar(cod.value) });
+async function procurar(t) {
+  const diz = x => $("#recado").textContent = x, l = N.lerLista(t); if (l.length) return ir(l.length > 1 ? { tipo: "lista", cods: l } : { tipo: "imovel", cod: l[0] });
+  if (!t.trim()) return diz("Cole o código do CAR ou escreva o nome de um município."); if (/^\s*[a-z]{2}-?\d{4,}/i.test(t) || /[0-9a-f]{12}/i.test(t.replace(/[.\s-]/g, ""))) return diz("Este código parece incompleto. Ele tem 2 letras, 7 números e mais 32 letras e números, e está no recibo do CAR.");
+  diz("Procurando…"); let L; try { L = await todos() } catch { return diz("Os lugares não carregaram. Confira a internet e tente de novo.") }
+  /* um lugar escrito sozinho; depois uma frase com lugar e filtro, que o painel sabe responder; por fim, um nome com erro de digitação */
+  const a = achar(L, t), certos = a.filter(x => x.nota >= 4), ms = certos.filter(x => x.tipo === "municipio"); if (certos.length === 1 || certos[0]?.nota >= 4.5 && ms.length === 0) return irLugar(certos[0]); if (certos.length > 1) { mostrarOpcoes(certos); return diz(`Há ${certos.length} lugares com esse nome. Escolha um.`) }
+  const f = " " + Pergunta.limpa(t).replace(/[.,]+(?=\s|$)/g, " ").replace(/\s+/g, " ") + " ", dentro = L.filter(x => f.includes(` ${x.q} `) && !(x.uf === "pa" && x.tipo === "estado" && !/\b(em|no|do) para\b/.test(f))), maior = Math.max(0, ...dentro.map(x => x.q.length)), uf = Object.keys(NOME_UF).find(u => new RegExp(`[\\s(]${u}[)\\s]*$`).test(f) && !["se", "to"].includes(u)); let b = dentro.filter(x => x.q.length === maior); if (uf && b.some(x => x.uf === uf)) b = b.filter(x => x.uf === uf);
+  if (b.length) {
+    const est = dentro.filter(x => x.tipo === "estado"); if (b.length > 1 && est.length) b = b.filter(x => est.some(y => y.uf === x.uf)) .concat(b.filter(x => x.tipo === "estado")).filter((x, i, z) => z.indexOf(x) === i); if (b.length > 1 && b.some(x => x.tipo === "estado") && !/munic/.test(f)) b = b.filter(x => x.tipo === "estado");
+    if (b.length > 1) { mostrarOpcoes(b); return diz(`Há ${b.length} municípios com esse nome. Escolha um.`) } const x = b[0], q = Pergunta.entender(t, x.tipo === "municipio" ? [{ nome: x.nome, ibge: x.ibge }] : []); if (q.sit.length || q.porte.length || q.tipo || q.min != null || q.max != null || q.alerta || q.mudou || q.ordem) { location.href = `painel.html?uf=${x.uf}&q=${encodeURIComponent(t)}`; return } return irLugar(x);
+  }
+  if (a.length) { if (a.length === 1) return irLugar(a[0]); mostrarOpcoes(a); return diz("Escolha o lugar.") }
+  const q = Pergunta.limpa(t), quase = L.map(x => [distancia(q, x.q), x]).filter(x => x[0] <= 2).sort((x, y) => x[0] - y[0]); if (quase.length) { mostrarOpcoes(quase.map(x => x[1])); return diz("Você quis dizer:") }
+  diz("Não achei esse lugar. Escreva o nome do município e a sigla do estado, como Santarém PA.");
+}
+
+/* ---------- exemplos, ferramentas e planilha ---------- */
+const EX = { embargo: { tipo: "imovel", cod: "MT-5106190-A7AD02098C9F4A97970E91C68D173DBA" }, derrubada: { tipo: "imovel", cod: "BA-2928901-7F6754275A5D4B478183B1C6A3E87C3F" }, limpo: { tipo: "imovel", cod: "ES-3204005-F1706C76EE6C4EC2A1EC4BC26ACB0B5F" }, municipio: { tipo: "municipio", uf: "mt", ibge: "5106190" } };
+for (const b of document.querySelectorAll("[data-ex]")) b.addEventListener("click", async () => {
+  const e = EX[b.dataset.ex]; if (e) return ir(e); b.disabled = true; try { const l = (await Promise.all(["pa", "ba", "mt", "mg", "sc", "ma", "rs"].map(u => estado(u).then(E => (E.cred?.exemplos || []).filter((_, i) => i % 6 === 1).slice(0, 4), () => [])))).flat(); if (l.length) await ir({ tipo: "lista", cods: l }); else $("#recado").textContent = "O exemplo não carregou. Confira a internet e tente de novo." } finally { b.disabled = false }
+});
+const menu = $("#menu"), sel = $("#menu-uf"); let ufMenu = "sc"; try { ufMenu = localStorage.getItem("nossocar-uf") || ufMenu } catch { }
+sel.innerHTML = Object.entries(NOME_UF).sort((a, b) => a[1].localeCompare(b[1], "pt")).map(([u, n]) => `<option value="${u}">${n}</option>`).join("");
+const ligarMenu = () => { for (const a of menu.querySelectorAll("[data-uf]")) a.href = `painel.html?uf=${sel.value}${a.dataset.uf}` }; sel.value = NOME_UF[ufMenu] ? ufMenu : "sc"; ligarMenu(); sel.addEventListener("change", () => { ligarMenu(); try { localStorage.setItem("nossocar-uf", sel.value) } catch { } });
+$("#abre-menu").addEventListener("click", () => menu.showModal()); menu.querySelector(".fecha").addEventListener("click", () => menu.close()); menu.addEventListener("click", e => { if (e.target === menu) menu.close() });
+$("#menu-lista").addEventListener("click", e => { e.preventDefault(); $("#planilha").click() }); $("#planilha").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const l = N.lerLista(await f.text()); menu.close(); if (l.length) ir({ tipo: "lista", cods: l }); else $("#recado").textContent = "Não encontrei nenhum código do CAR nesse arquivo." });
+
+/* ---------- começo ---------- */
+function acender(t) { if (!globo) return; globo.u.luz.value = t; let a = 0, b = luzes.length; while (a < b) { const m = a + b >> 1; luzes[m].t <= t ? a = m + 1 : b = m } $("#n").textContent = num(t >= 1.05 ? LUZ.total : a ? soma[a - 1] : 0) }
+function semMapa() { globo = null; corpo.classList.add("sem3d", "contando"); if (LUZ) $("#n").textContent = num(LUZ.total); if (modo === "abrindo" || modo === "casa") { modo = "casa"; anima = null; op = 0 } else op = cena ? 1 : 0; sujo = true }
+async function comecar() {
+  const destino = ler(); pilha = [destino]; medir(); ligar();
+  try {
+    const [L, linhas] = await Promise.all([busca("luzes.json"), busca("contorno.json")]); LUZ = L; for (let i = 0; i < L.cel.length; i += 4) { const [a, b, n, m] = L.cel.slice(i, i + 4); luzes.push({ a, b, n, m, uf: Object.keys(NOME_UF).indexOf(L.nomes[m].slice(-2).toLowerCase()), lo: (a + .5) * L.passo, la: (b + .5) * L.passo }) }
+    /* acendem do litoral para dentro; o contador anda junto */
+    luzes.forEach((l, i) => { const s = Math.sin(i * 127.1) * 43758.5453; l.t = lim((-34.5 - l.lo) / 39.5) * .74 + (s - Math.floor(s)) * .26 }); luzes.sort((a, b) => a.t - b.t); luzes.reduce((s, l, i) => soma[i] = s + l.n, 0); luzes.forEach((l, i) => celula.set(`${l.a},${l.b}`, i));
+    await new Promise((ok, no) => { try { const prazo = setTimeout(() => no(Error("o mapa demorou")), 20000); globo = Globo.montar(mundo, luzes, linhas, { pronto: () => { clearTimeout(prazo); ok() }, perdeu: () => { no(Error("sem mapa")); semMapa() } }) } catch (e) { no(e) } });
+    medir(); mundo.classList.add("aceso");
+  } catch (e) { console.warn("sem o globo:", e); semMapa(); medir() }
+  if (destino.tipo !== "casa") { modo = "casa"; Object.assign(v, casa()); acender(1.1); corpo.classList.add("contando"); return ir(destino, false) }
+  if (!globo) return;
+  const c = casa(), de = { lo: 26, la: 4, mpp: c.mpp * 1.9, inc: 8, ox: c.ox * .7, oy: c.oy * .7 };
+  animar(6200, t => { const k = freia(lim(t / .62)); for (const q in de) v[q] = mist(de[q], casa()[q], k); amanhece = suave(.22, .55, t); acender(lim((t - .34) / .62) * 1.1); if (t > .36) corpo.classList.add("contando") }, () => { if (modo === "abrindo") modo = "casa"; inicio = performance.now(); indices().catch(() => { }) });
+}
+/* quem não quer esperar a abertura */
+function pula() { if (modo !== "abrindo") return; anima = null; modo = "casa"; Object.assign(v, casa()); acender(1.1); corpo.classList.add("contando"); inicio = performance.now() }
+addEventListener("resize", medir); comecar();
+if ("serviceWorker" in navigator && self === top && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
+window.nossoCAR = { ir, v, get modo() { return modo }, get cena() { return cena }, get op() { return op }, terminar() { if (anima) anima.t = 1 } };
+}

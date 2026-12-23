@@ -87,8 +87,8 @@ test("mapa 3D: cada bloco aponta para o imóvel certo", () => {
   assert.ok(n > man.total * .9);
 });
 test("site fica pronto sem internet: o cache lista todos os arquivos da tela", () => {
-  const sw = fs.readFileSync(path.join(__dirname, "../web/sw.js"), "utf8"), html = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8");
-  for (const [, f] of html.matchAll(/<script src="([^"]+)"/g)) assert.ok(sw.includes(`"${f}"`), f);
+  const sw = fs.readFileSync(path.join(__dirname, "../web/sw.js"), "utf8"), html = ["index.html", "painel.html"].map(n => fs.readFileSync(path.join(__dirname, "../web", n), "utf8")).join("");
+  for (const [, f] of html.matchAll(/(?:<script src="|url\()([^")]+\.(?:js|woff|jpg))/g)) assert.ok(sw.includes(`"${f}"`), f); assert.ok(sw.includes('"painel.html"'));
 });
 test("QR do comprovante: tamanho, marcas de canto e texto longo recusado", () => {
   const QR = require("../web/qr.js"), m = QR.gerar("https://exemplo/#c=" + "A".repeat(100)); assert.equal((m.length - 17) % 4, 0);
@@ -162,4 +162,25 @@ test("contagem por região usa os mesmos grupos da resposta de um imóvel", () =
   const C = require("../web/credito.js");
   const casos = JSON.parse(fs.readFileSync("testes/grupos.json")), nomes = ["agora", "documento", "saber", "nada"];
   for (const [sit, x, ibama, certo] of casos) assert.equal(C.grupo(C.achar({ ibge: "4209102", k: 10, cod: "AAAAAAAAAA", sit, porte: "1", x: { AAAAAAAAAA: x }, ibama: ibama && "2026-12-23" }, "SC-4209102-" + "A".repeat(32))), nomes[certo], JSON.stringify([sit, x, ibama]));
+});
+
+test("a resposta de um imóvel diz uma coisa de cada vez, sem acusar", () => {
+  const C = require("../web/credito.js"), R = require("../web/resposta.js"), cod = "MT-5106190-" + "A".repeat(32), dado = (x, sit = "0", porte = "0") => C.achar({ ibge: "5106190", k: 10, cod: "AAAAAAAAAA", sit, porte, x: x ? { AAAAAAAAAA: x } : {}, ibama: "2026-12-23" }, cod);
+  const reg = (sit = "AT", cond = "Aguardando análise", area = 1e6) => [cod, sit, "IRU", cond, "2020-01-01", null, area, 100000, null, area, ""];
+  let r = R.montar(reg(), dado([0, [[0, [2021, 4e5], [2022, 5e5]]], 1, 0, [980000, [["ABC123", "2023-09-06", "d", 980000]], 0, 1]]));
+  assert.equal(r.titulo, "Atenção:\ntem embargo"); assert.match(r.resumo, /a propriedade inteira em setembro de 2023.*Há mais um ponto/); assert.match(r.quem, /ABC123/); assert.match(r.achados[0][2], /^98 dos 100 hectares\. Ainda não aparece/);
+  r = R.montar(reg(), dado([[0, 0, 0, 9e5, 0], 0, 0, 0, [9e5, [["A", "2005-02-01", "d", 5e5], ["B", "2019-05-01", "", 4e5]], 0, 2]])); assert.match(r.resumo, /mais da metade da propriedade, com 2 embargos desde fevereiro de 2005/); assert.match(r.achados[0][2], /também mostra/);
+  r = R.montar(reg(), dado([0, [[2, [2022, 503177], [2023, 158396]]], 1, 0])); assert.equal(r.titulo, "Atenção:\nderrubada recente"); assert.match(r.resumo, /66,2 dos 100 hectares perderem.*em 2022 e 2023.*Pode ter sido autorizado/); assert.match(r.muda, /4 de janeiro de 2027/);
+  assert.match(R.montar(reg(), dado([0, [[2, [2022, 503177]]], 1, 0], "0", "1")).muda, /1º de julho de 2027/);
+  r = R.montar(reg(), dado()); assert.deepEqual([r.tom, r.titulo], ["certo", "Nenhum problema\nencontrado"]); assert.match(r.quem, /órgão ambiental/); assert.match(R.montar(reg("AT", "Analisado, em conformidade com a Lei nº 12.651/2012"), dado()).quem, /^Ninguém/);
+  r = R.montar(reg("SU", "Analisado, aguardando atendimento a notificação"), dado(null, "2")); assert.match(r.titulo, /suspenso/); r = R.montar(reg("CA", "Cancelado por decisão administrativa"), dado(null, "3")); assert.match(r.titulo, /cancelado/); assert.ok(!r.achados.some(a => /Sem embargo/.test(a[1])));      // cancelado não é medido
+  r = R.montar(reg(), dado([[300, 0, 0, 0, 0], 0, 0, 0])); assert.equal(r.titulo, "Confira a divisa"); assert.match(r.resumo, /0,03 hectare,.*dois mapas/); r = R.montar(reg(), dado([[0, 0, 0, 0, 5e5], 0, 0, 0])); assert.equal(r.tom, "certo"); assert.ok(r.achados.some(a => a[1] === "Terra da União"));
+  assert.equal(R.montar(reg(), null).tom, "neutro"); assert.deepEqual(R.curta(null), ["nao", "Não está na base publicada"]); assert.deepEqual(R.curta(dado()), ["ok", "Nada encontrado"]); assert.equal(R.curta(dado([0, 0, 0, 0, [9e5, [["A", "2020-01-01", "d", 9e5]], 5e5, 1]]))[1], "Embargo do Ibama, Floresta pública");
+  /* a cor da lista e o tom da resposta concordam com a contagem por município */
+  for (const [sit, x] of JSON.parse(fs.readFileSync("testes/grupos.json"))) { const d = dado(x || null, sit), g = C.grupo(d), t = R.montar(reg(["AT", "PE", "SU", "CA"][+sit]), d); assert.equal(t.tom === "certo", g === "saber" || g === "nada", JSON.stringify([sit, x, g, t.titulo])); assert.equal(R.curta(d)[0], { agora: "brasa", documento: "sol" }[g] || "ok") }
+});
+
+test("fotos do chão: conta de ladrilhos e de metros", () => {
+  const Chao = require("../web/chao.js"), x = Chao.X(-54.8), y = Chao.Y(-11.2); assert.ok(Math.abs(Chao.LON(x) + 54.8) < 1e-9 && Math.abs(Chao.LAT(y) + 11.2) < 1e-9); assert.equal(Chao.nivel(1200), 7); assert.equal(Chao.nivel(1), 14);
+  const l = Chao.cobertura({ x, y, mpp: 10, cx: 400, cy: 300 }, 800, 600, 14); assert.ok(l.length >= 12 && l.length <= 30); const lado = Chao.MUNDO / 2 ** 14; assert.ok(l.some(([, i, j]) => i === Math.floor((x + Chao.MUNDO / 2) / lado) && j === Math.floor((Chao.MUNDO / 2 - y) / lado)));
 });

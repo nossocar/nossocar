@@ -64,6 +64,24 @@ de corte da película, quanto da terra que saiu ou entrou em cada contorno tem d
 julho, então 2009 começa logo depois de 22/07/2008, o marco do Código Florestal. Menos de 0,1 ha é ignorado. O resultado vai para
 `cruzamentos/{ibge}.json`, entra na lista de impressões digitais, e o manifesto guarda o SHA-256 do arquivo do INPE usado.
 
+## A entrada
+
+`web/index.html` é a porta para quem nunca viu o CAR. Um arquivo para cada assunto, todos lidos direto pelo navegador, sem etapa de montagem:
+
+- `globo.js`: o planeta à noite e as torres de luz (three.js, em `tres.js`, só com as partes usadas; `ferramentas/tres.sh` refaz).
+- `chao.js`: as fotos de satélite de 2018 e 2025 em duas telas, para comparar arrastando.
+- `resposta.js`: escolhe o que dizer primeiro e em que palavras. Os fatos continuam vindo de `credito.js`.
+- `entrada.js`: a busca, a viagem do mapa e as quatro respostas (imóvel, município, estado e lista).
+
+**As luzes.** Cada estado publica `problemas.json`: por município, quantos imóveis têm algo para conferir já, quantos vão precisar de documento e quantos
+têm embargo do Ibama; e, por quadrado de 0,25 grau, quantos embargados o Sicar ainda não marca (menos de 0,1 ha). O portal soma as cinco regiões em
+`luzes.json` uma vez por dia. `testes/grupos.json` é conferido em Python e em JavaScript: a contagem de um município e a resposta de um imóvel não podem discordar.
+
+**A prova.** Ao abrir um imóvel, o aparelho refaz a conta do registro até o diário público. A frase "Este dado é verdadeiro ✓" só aparece se ela fechar.
+
+**O que sai do aparelho.** A lista colada nunca é enviada: são pedidos os arquivos inteiros dos municípios. Ao abrir um imóvel ou um município, o servidor
+das fotos fica sabendo que pedaço do mapa foi visto. Quem não quer isso usa a carteira do painel, que só pede a foto se a pessoa mandar.
+
 ## A ficha sobre a foto de satélite
 
 `web/satelite.js` desenha o contorno sobre dois mosaicos Sentinel-2 sem nuvens da EOX, com 10 m por ponto: 2018 (imagens de 2017 e 2018,
