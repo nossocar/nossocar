@@ -1,8 +1,7 @@
 """Lê um estado no serviço público do Sicar e guarda cada resposta como veio.
 
-O serviço só responde a conexões feitas do Brasil (conferido em 22/12/2026: de um computador em Santa Catarina responde em
-segundos; das máquinas do GitHub, fora do país, a conexão nem abre). Por isso a leitura roda em qualquer computador no
-Brasil e o resto, conferir, comparar, assinar e publicar, continua automático na nuvem.
+Em 22/12/2026 o serviço respondeu em segundos a um computador em Santa Catarina e não respondeu às máquinas do GitHub,
+fora do país. O motivo não é conhecido. Por isso a leitura roda em qualquer computador que o serviço atenda e o resto, conferir, comparar, assinar e publicar, continua automático na nuvem.
 
 Uma página por vez, com pausa. Se cair no meio, a próxima execução continua de onde parou.
 """

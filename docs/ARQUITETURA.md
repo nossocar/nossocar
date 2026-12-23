@@ -1,14 +1,14 @@
 # Arquitetura
 
 ```
-Sicar (WFS público, só responde a conexões do Brasil)
+Sicar (WFS público; em 22/12/2026 não respondeu às máquinas do GitHub)
    |  1 página de 10 mil por vez, com pausa, novas tentativas e paginação por chave
    v
-Coletor, em qualquer computador no Brasil: guarda as respostas como vieram, com SHA-256 de cada uma
+Coletor, em qualquer computador que o serviço atenda: guarda as respostas como vieram, com SHA-256 de cada uma
    |
    v
 GitHub Actions, um estado por vez
-   conferir a leitura -> disjuntor -> regras -> comparar -> cruzar com o INPE -> dividir -> carimbar -> auditar -> assinar -> publicar
+   conferir a leitura -> disjuntor -> regras -> comparar -> cruzar com o INPE -> crédito rural -> dividir -> carimbar -> auditar -> assinar -> publicar
    |                                                                                                    |
    | falhou: grava no diário, abre aviso, mantém a versão anterior                                      v
    +----------------------------------------------------------------->  cinco sites de dados, arquivos estáticos (CDN)

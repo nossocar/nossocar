@@ -50,7 +50,7 @@ jobs:
       - name: Recuperar a publicação anterior
         env: { RECOMECAR: "${{ inputs.recomecar }}" }
         run: bash codigo/ferramentas/cofre.sh buscar "$UF" "$PWD/publico"
-      # O Sicar só responde a conexões feitas do Brasil. Sem um executor no país (variável EXECUTOR), esta etapa usa a leitura
+      # O Sicar não respondeu às máquinas do GitHub (22/12/2026). Sem um executor próprio (variável EXECUTOR), esta etapa usa a leitura
       # entregue pelo coletor: python -m nossocar ler UF --enviar
       - name: Buscar a leitura do coletor
         if: vars.EXECUTOR == ''

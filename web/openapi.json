@@ -226,6 +226,33 @@
      }
     }
    }
+  },
+  "/credito.json": {
+   "get": {
+    "summary": "Crédito rural: totais do estado, fontes, limites, prazos e conferência com a lista oficial do INPE",
+    "description": "Imóveis acima do limite por porte (acima de 15 módulos, de 4 a 15, até 4, assentamento ou comunidade), sobreposições e divergências com a lista oficial.",
+    "responses": {
+     "200": {
+      "description": "Resumo do crédito rural"
+     }
+    }
+   }
+  },
+  "/credito/{ibge}.json": {
+   "get": {
+    "summary": "Crédito rural: o que o banco confere em cada imóvel do município (MCR 2-9)",
+    "description": "Em cod, o começo do código de cada imóvel do município, em ordem, com k letras cada um. Em x, só os que têm apontamento: [metros quadrados sobrepostos por tema ou 0, desmatamento posterior a 31/07/2019 por bioma e ano, em metros quadrados, ou 0, 1 se passa do limite, metros quadrados na lista oficial do INPE].",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/ibge"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Todos os imóveis do município, com ou sem apontamento"
+     }
+    }
+   }
   }
  },
  "components": {
