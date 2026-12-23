@@ -426,8 +426,10 @@ async function brasil() {
   const p = {}; for (const [m, [x, y, , s, e]] of dono.values()) { const a = x / 4 + .006, b = y / 4 + .006, l = .238; (p[m.ibge] ??= []).push([[[a, b], [a + l, b], [a + l, b + l], [a, b + l], [a, b]], s, e, 0, 0]) }
   m3.cores({ sit: N.SIT.map(rgb), terra: rgb("terra"), ceu: rgb("ceu"), texto: cor("texto"), fraco: cor("fraco") }); m3.carregar(p, { municipios: ufs, brasil: true }); M = m3; margens(0); M.crescer();
 }
+/* Depois da primeira visita o site abre sem internet. Na página do país, guarda também os resumos das regiões. */
+const guardarSite = () => { if (self !== top || !("serviceWorker" in navigator) || !isSecureContext) return; if (BR) navigator.serviceWorker.addEventListener("controllerchange", () => { for (const r in REGIOES) fetch(`../../dados-${r}/indice.json`).catch(() => {}) }, { once: true }); navigator.serviceWorker.register("sw.js").catch(() => {}) };
 async function iniciar(guardado) {
-  if (BR) return brasil(); if (UF) { $("volta").hidden = false; document.title = `NossoCAR, ${NOME_UF[UF] || ""}` }
+  if (BR) return brasil().finally(guardarSite); if (UF) { $("volta").hidden = false; document.title = `NossoCAR, ${NOME_UF[UF] || ""}` }
   try { atual = await pega("atual.json"); manTxt = await pega(`publicacoes/${n6(atual.publicacao)}.json`, "txt"); man = JSON.parse(manTxt); for (const m of man.municipios) { const s = siglaDe(m.ibge); if (s !== man.uf) m.nome += ` (código ${s})` } linhas = (await pega("diario.txt", "txt")).trim().split("\n"); diario = linhas.map(l => JSON.parse(l)); if (UF) { lotes = (await pega("lotes.json")).lotes; pega("resumo.json").then(r => { bola = r.etapas; mostraEtapas() }).catch(() => 0) } } catch { $("titulo").textContent = "A publicação não carregou"; $("detalhe").textContent = "Verifique a conexão e recarregue a página."; return }
   if (man.nota) $("simulado").textContent = man.nota; $("simulado").hidden = !man.simulado && !man.nota; const op = (l, z) => `<option value="">${z}</option>` + l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
   $("f-mun").innerHTML = op(man.municipios.map(m => [m.ibge, m.nome]).sort((a, b) => a[1].localeCompare(b[1], "pt")), "Todos"); $("f-sit").innerHTML = op(N.SIT.map(s => [s, N.NOME_SIT[s]]), "Todas"); $("f-porte").innerHTML = op(N.PORTES.map((p, i) => [i, p]), "Todos"); $("f-alerta").innerHTML = op([["*", "Qualquer alerta"], ...REGRAS.map(r => [r, REGRA[r][0]])], "Tanto faz"); for (const k of ["mun", "sit", "porte", "alerta"]) $("s-" + k).innerHTML = $("f-" + k).innerHTML; sincronizaAmostra();
@@ -452,7 +454,7 @@ async function iniciar(guardado) {
   const r = await N.conferirDiario(linhas), ok = r.ok.every(Boolean) && r.fim === atual.diario && N.hex(await N.sha(manTxt)) === atual.manifesto; $("selo").classList.toggle("ok", ok); $("selo").lastElementChild.textContent = ok ? `Íntegro: ${diario.length} ${diario.length > 1 ? "execuções conferidas" : "execução conferida"}` : "Atenção: o diário não confere";
   const [linha, quando] = atual.carimbos?.at(-1) || []; if (linha) { const b = new Uint8Array(await (await fetch(`${BASE}carimbos/${n6(linha)}.tsr`)).arrayBuffer()), bate = await N.lerCarimbo(b, linhas[linha - 1]) === quando; $("a-carimbo").textContent = bate ? `Carimbo externo de ${new Date(quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })} (horário de Brasília): uma autoridade independente assinou que este diário já existia nessa hora.` : "O carimbo externo não confere com o diário." }
   if (new URLSearchParams(location.search).has("demo")) { history.replaceState(null, "", `?uf=${UF}`); guiar() }
-  if (self === top && "serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+  guardarSite();
 }
 rota(); const hot = window.claude?.hot; hot?.snapshot?.(() => ({ q, frase: $("q").value })); hot?.ready ? hot.ready(iniciar) : iniciar(hot?.data);
 window.nossoCAR = { get mapa() { return M }, guiar };

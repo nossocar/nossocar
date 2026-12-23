@@ -1,6 +1,8 @@
 import base64
+import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -442,6 +444,10 @@ def test_site_da_regiao(tmp_path):
     p.write_bytes(gzip.compress(gzip.decompress(p.read_bytes()).replace(b'"AT"', b'"PE"', 1)))
     assert any("diferente do publicado" in e for e in verificar(str(pasta))[0])
     portal("web", str(tmp_path / "site"))
+    pagina, casca = (tmp_path / "site/index.html").read_text(), (tmp_path / "site/sw.js").read_text()
+    versoes = re.findall(r'<script src="([a-z0-9]+\.js)\?v=([0-9a-f]{10})">', pagina)
+    assert len(versoes) == 6 and all(hashlib.sha256((tmp_path / "site" / n).read_bytes()).hexdigest().startswith(v) for n, v in versoes)
+    assert re.search(r'const CASCA = "casca-[0-9a-f]{10}"', casca)
     assert "nossocar-brasil" in (tmp_path / "site/index.html").read_text()
 
 

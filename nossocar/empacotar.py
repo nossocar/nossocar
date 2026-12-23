@@ -5,8 +5,10 @@ O conteúdo de cada bloco é o mesmo, byte a byte, então as provas e as impress
   l/{k}.json   resumo e histórico de vários municípios, para buscas no estado inteiro
 """
 import gzip
+import hashlib
 import json
 import os
+import re
 import shutil
 from datetime import date
 
@@ -137,6 +139,20 @@ def _junta(v1, nomes):
     return "{\n" + ",\n".join(partes) + "\n}\n"
 
 
+def versionar(destino):
+    """Põe a impressão digital de cada programa no endereço dele: quem já visitou o site nunca mistura página nova com programa velho."""
+    p = os.path.join(destino, "index.html")
+    s = open(p, encoding="utf-8").read()
+    def marca(m):
+        return f'<script src="{m[1]}?v={hashlib.sha256(open(os.path.join(destino, m[1]), "rb").read()).hexdigest()[:10]}">'
+    s = re.sub(r'<script src="([a-z0-9]+\.js)">', marca, s)
+    open(p, "w", encoding="utf-8").write(s)
+    sw = os.path.join(destino, "sw.js")
+    if os.path.exists(sw):
+        t = open(sw, encoding="utf-8").read()
+        open(sw, "w", encoding="utf-8").write(re.sub(r'const CASCA = "[^"]+"', f'const CASCA = "casca-{hashlib.sha256((s + t).encode()).hexdigest()[:10]}"', t, count=1))
+
+
 def empacotar(origem, web, destino, base="dados"):
     shutil.rmtree(destino, ignore_errors=True)
     shutil.copytree(web, destino)
@@ -147,6 +163,7 @@ def empacotar(origem, web, destino, base="dados"):
     s = open(p, encoding="utf-8").read()
     marca = f'<meta name="nossocar-pacotes" content="{base}" data-lotes="{" ".join(map(str, onde))}">'
     open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", "<title>NossoCAR</title>\n" + marca, 1))
+    versionar(destino)
     return sum(len(f) for _, _, f in os.walk(destino))
 
 
@@ -157,4 +174,5 @@ def portal(web, destino):
     p = os.path.join(destino, "index.html")
     s = open(p, encoding="utf-8").read()
     open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", '<title>NossoCAR</title>\n<meta name="nossocar-brasil" content="1">', 1))
+    versionar(destino)
     open(os.path.join(destino, ".nojekyll"), "w").close()
