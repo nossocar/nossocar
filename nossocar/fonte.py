@@ -226,7 +226,7 @@ class FonteArquivo:
                 continue
             b, pos = shp[pos + 8:pos + 8 + tam], pos + 8 + tam
             geom = None
-            if struct.unpack("<I", b[:4])[0] == 5:
+            if struct.unpack("<I", b[:4])[0] in (5, 15, 25):       # polígono simples, com altitude ou com medida: o começo é igual
                 partes, pontos = struct.unpack("<II", b[36:44])
                 ini = [*struct.unpack(f"<{partes}I", b[44:44 + 4 * partes]), pontos]
                 xy = struct.unpack(f"<{2 * pontos}d", b[44 + 4 * partes:44 + 4 * partes + 16 * pontos])

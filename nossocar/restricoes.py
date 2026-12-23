@@ -112,7 +112,7 @@ def florestas(origem, destino):
     m2 = 0
     with gzip.open(destino, "wt", encoding="utf-8", compresslevel=9) as s:
         for _, g in FonteArquivo(origem)._shp(origem, lambda d: (d.get("tipo") or "").upper() == "TIPO B"):
-            if not g:
+            if not g:           # registro sem desenho
                 continue
             m2 += geo.area(g["coordinates"])
             for q in g["coordinates"]:
