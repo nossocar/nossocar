@@ -21,9 +21,20 @@ jobs:
           head -1 lista.csv | grep -qi cod_imovel
           gzip -9n lista.csv
       - uses: actions/checkout@v4
+        with: { path: codigo }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: O que a camada anual da Amazônia não traz
+        run: |
+          cd codigo && mkdir ../zip
+          for u in $(python -c "from nossocar.prodes import EXTRAS; print(*EXTRAS)"); do curl -sSfL --retry 4 --retry-delay 20 -A "NossoCAR/1.0 (github.com/nossocar)" "$u" -o "../zip/$(basename "$u")"; done
+          ls -l ../zip; python -m nossocar prodes-extra ../amazonia-extra.gz ../zip/*.zip
+      - uses: actions/checkout@v4
         with: { ref: prodes, path: ramo }
       - working-directory: ramo
         run: |
+          rm -f mcr-inpe.csv.gz.* amazonia-extra.gz.*
           split -b 45M -d -a 2 ../lista.csv.gz mcr-inpe.csv.gz.
+          split -b 45M -d -a 2 ../amazonia-extra.gz amazonia-extra.gz.
           git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
-          git add mcr-inpe.csv.gz.* && git diff --cached --quiet || { git commit -qm "Lista do MCR em $(date -u +%F)" && git pull -q --rebase && git push -q; }
+          git add -A . && git diff --cached --quiet || { git commit -qm "Lista do MCR e Amazônia complementar em $(date -u +%F)" && git pull -q --rebase && git push -q; }

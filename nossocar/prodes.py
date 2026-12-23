@@ -33,6 +33,30 @@ NOMES = {"AC": "ACRE", "AL": "ALAGOAS", "AM": "AMAZONAS", "AP": "AMAPÁ", "BA": 
          "SE": "SERGIPE", "SP": "SÃO PAULO", "TO": "TOCANTINS"}
 
 
+EXTRAS = ["https://terrabrasilis.dpi.inpe.br/download/dataset/amz-prodes/vector/yearly_deforestation_nf_biome_amazonia_v20261119.zip",
+          "https://terrabrasilis.dpi.inpe.br/download/dataset/amz-prodes/vector/prodes_biome_amazonia_2026_pri_v20261016.zip"]
+
+
+def extras(destino, arquivos):
+    """O que a camada anual da Amazônia não traz: vegetação não florestal ("nf") e o ano corrente nas áreas prioritárias ("pri").
+    Uma linha por polígono de 2019 em diante: [ano, dia, contorno, bioma, estado, tipo]. Entra só no crédito rural."""
+    from .fonte import FonteArquivo
+    siglas, n = {v: k for k, v in NOMES.items()}, {}
+    with gzip.open(destino, "wt", encoding="utf-8", compresslevel=9) as f:
+        for a in arquivos:
+            tipo = "nf" if "_nf_" in a else "pri"
+            for d, g in FonteArquivo(a)._shp(a):
+                d = {k.lower(): v for k, v in d.items()}
+                classe = str(d.get("class_name") or "")
+                ano = int(float(d.get("year") or (classe[1:5] if classe[1:5].isdigit() else 0)))
+                pols, uf = geo.poligonos(g), str(d.get("state") or "").upper()
+                if ano >= 2019 and pols and not classe.startswith("r"):
+                    uf = uf if uf in NOMES else siglas.get(uf, uf)
+                    f.write(json.dumps([ano, (d.get("image_date") or "")[:10] or None, geo.codificar(pols, 5), 0, uf, tipo], separators=(",", ":")) + "\n")
+                    n[tipo, ano] = n.get((tipo, ano), 0) + 1
+    return n
+
+
 def baixar(uf, destino, pagina=5000, pausa=2, avisa=print):
     os.makedirs(os.path.dirname(destino) or ".", exist_ok=True)
     total = 0

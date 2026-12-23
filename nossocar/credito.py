@@ -70,22 +70,35 @@ def ler_lista(caminho, uf):
     return r, quando
 
 
-def abrir(prodes, temas, lista):
+def _linhas_do_prodes(prodes, extra, uf):
+    with gzip.open(prodes, "rt", encoding="utf-8") as f:
+        ate = 0
+        for linha in f:
+            x = json.loads(linha)
+            ate = max(ate, x[0] or 0) if x[3] == 0 else ate
+            yield x
+    if extra:
+        with gzip.open(extra, "rt", encoding="utf-8") as f:
+            for linha in f:
+                x = json.loads(linha)
+                if x[4] == uf and (x[5] == "nf" or x[0] > ate):     # o ano corrente só entra enquanto a camada anual não o tiver
+                    yield x[:4]
+
+
+def abrir(prodes, extra, uf, temas, lista):
     """Prepara cada processo: polígonos do PRODES depois do marco, por quadrado do mapa."""
     global _ind, _pol, _temas, _lista, _ate
     _ind, _pol, _temas, _lista, _ate = {}, [], temas, lista, {}
-    with gzip.open(prodes, "rt", encoding="utf-8") as f:
-        for linha in f:
-            ano, dia, desenho, bioma = json.loads(linha)
-            if not ano or ano < 2019 or (dia or f"{ano}-01-01") <= DEPOIS:
-                continue
-            _ate[ORDEM[bioma]] = max(_ate.get(ORDEM[bioma], 0), ano)      # até que ano o serviço público já publicou
-            p = geo.decodificar(desenho, 5)
-            cx = geo.limites(p)
-            for i in range(math.floor(cx[0] / CELULA), math.floor(cx[2] / CELULA) + 1):
-                for j in range(math.floor(cx[1] / CELULA), math.floor(cx[3] / CELULA) + 1):
-                    _ind.setdefault((i, j), []).append(len(_pol))
-            _pol.append((ano, bioma, cx, [a for q in p for a in q]))
+    for ano, dia, desenho, bioma in _linhas_do_prodes(prodes, extra, uf):
+        if not ano or ano < 2019 or (dia or f"{ano}-01-01") <= DEPOIS:
+            continue
+        _ate[ORDEM[bioma]] = max(_ate.get(ORDEM[bioma], 0), ano)          # até que ano o INPE já publicou
+        p = geo.decodificar(desenho, 5)
+        cx = geo.limites(p)
+        for i in range(math.floor(cx[0] / CELULA), math.floor(cx[2] / CELULA) + 1):
+            for j in range(math.floor(cx[1] / CELULA), math.floor(cx[3] / CELULA) + 1):
+                _ind.setdefault((i, j), []).append(len(_pol))
+        _pol.append((ano, bioma, cx, [a for q in p for a in q]))
 
 
 def _linhas(aneis, y0, passo, n):
@@ -260,7 +273,7 @@ def exemplos(res, ordem):
     return [c for t in sorted(r) for c in r[t]]
 
 
-def cruzar(pasta, prodes, temas, lista, processos=None):
+def cruzar(pasta, prodes, temas, lista, processos=None, extra=None):
     v1 = os.path.join(pasta, "v1")
     atual = json.load(open(os.path.join(v1, "atual.json"), encoding="utf-8"))
     man = json.load(open(os.path.join(v1, f"publicacoes/{atual['publicacao']:06d}.json"), encoding="utf-8"))
@@ -268,14 +281,14 @@ def cruzar(pasta, prodes, temas, lista, processos=None):
     dl, dia_lista = ler_lista(lista, man["uf"])
     shutil.rmtree(os.path.join(v1, "credito"), ignore_errors=True)
     ordem = [m["ibge"] for m in man["municipios"]]
-    with ProcessPoolExecutor(processos, initializer=abrir, initargs=(prodes, dt, dl)) as ex:
+    with ProcessPoolExecutor(processos, initializer=abrir, initargs=(prodes, extra, man["uf"], dt, dl)) as ex:
         res = {i: (h, t) for i, h, t in ex.map(municipio, [(i, v1) for i in sorted(ordem, key=lambda i: -next(m["n"] for m in man["municipios"] if m["ibge"] == i))])}
     soma = lambda c: [sum(v) for v in zip(*(res[i][1][c] for i in ordem))]
     digest = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
     erro = sorted(abs(a - b) / b for i in ordem for a, b in res[i][1]["ha"])
     c = {"formato": 1, "uf": man["uf"], "publicacao": man["publicacao"], "data": man["data"], "raiz": man["raiz"], "temas": TEMAS, "biomas": ORDEM,
          "limites_m2": LIMITE, "prazos": PRAZOS, "depois_de": DEPOIS,
-         "fontes": {"prodes": digest(prodes), "sicar": [dia_temas, digest(temas)], "lista_inpe": [dia_lista, digest(lista)]},
+         "fontes": {"prodes": digest(prodes), "prodes_amazonia": digest(extra) if extra else None, "sicar": [dia_temas, digest(temas)], "lista_inpe": [dia_lista, digest(lista)]},
          "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}},
          "conferencia": {**dict(zip(("iguais", "so_inpe", "so_nossocar", "ano_que_falta"), soma("conferencia"))), "diferenca_mediana": round(erro[len(erro) // 2], 5) if erro else None},
          "divergencias": [x for i in ordem for x in res[i][1]["fora"]][:200],
