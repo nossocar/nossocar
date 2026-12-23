@@ -130,10 +130,12 @@ Preços consultados em 22/12/2026: [Lightsail](https://docs.aws.amazon.com/light
 
 ## Limites conhecidos
 
-- **Acesso ao Sicar.** O serviço só responde a conexões feitas do Brasil. Hoje um computador no país roda o coletor, e a nuvem faz o
+- **Acesso ao Sicar.** Em 22/12/2026 o serviço respondeu do Brasil e não respondeu às máquinas do GitHub, em duas tentativas. Outra equipe relata
+  que isso varia de um dia para o outro. Hoje um computador no país roda o coletor, e a nuvem faz o
   resto. Com uma máquina hospedada no Brasil, a variável `EXECUTOR` liga a leitura automática sem computador de ninguém.
 - **Autorização.** Uma leitura semanal completa deve ser combinada com quem opera o Sicar. O ideal é receber só as mudanças.
-- **Só o perímetro.** O serviço público de consulta traz o limite do imóvel, não as camadas de APP e Reserva Legal.
+- **Só o perímetro, por enquanto.** A consulta pública do CAR também oferece Reserva Legal, APP, vegetação nativa e sobreposições
+  com terra indígena, unidade de conservação e área embargada. O NossoCAR ainda não lê essas camadas.
 - **Tamanho.** O GitHub Pages aceita até 1 GB por site e cerca de 100 GB de tráfego por mês. Por isso o país fica dividido
   em cinco sites de dados. Uso oficial com muito acesso pede armazenamento de objetos com CDN; os arquivos são os mesmos.
 - **Sobreposição (R7) é estimada.** Usa até 25 pontos dentro do imóvel e alerta quando metade ou mais cai em outros imóveis
