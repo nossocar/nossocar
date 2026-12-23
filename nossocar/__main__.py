@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
-from . import coletor, credito, prodes, restricoes
+from . import coletor, credito, mudancas, prodes, restricoes
 from .carimbo import carimbar
 from .carteira import acompanhar, ler_lista
 from .empacotar import empacotar, estado, portal, regiao
@@ -31,6 +31,7 @@ def main():
     a.add_argument("--saida", default="publico")
     a.add_argument("--data", default=date.today().isoformat())
     a.add_argument("--arquivo", help="GPKG ou GeoJSON oficial, ou pasta com vários, no lugar do serviço")
+    a.add_argument("--mudancas", nargs="*", default=[], help="leituras do dia e repassos feitos depois da leitura completa dada em --arquivo")
     a.add_argument("--nota", help="origem dos dados, mostrada no site")
     a.add_argument("--municipios", nargs="*", default=[], help="só estes códigos do IBGE (recorte de um arquivo maior)")
     a.add_argument("--aceitar", metavar="MOTIVO", help="publica apesar do disjuntor; o motivo fica no diário")
@@ -51,6 +52,16 @@ def main():
     a.add_argument("--config", default="config/nossocar.toml")
     a.add_argument("--pasta", default="leituras")
     a.add_argument("--enviar", action="store_true", help="entrega ao repositório da região e pede a publicação (precisa do gh conectado)")
+    a = s.add_parser("acompanhar", help="lê só o que mudou no Sicar desde a última vez (roda no GitHub, que assina o pedido)")
+    a.add_argument("pasta", help="onde ficam as leituras: o ramo mudancas")
+    a.add_argument("ufs", nargs="*", help="siglas; sem nenhuma, o país inteiro")
+    a.add_argument("--config", default="config/nossocar.toml")
+    a.add_argument("--atraso", type=float, default=0, help="pula o estado lido há menos horas que isso")
+    a.add_argument("--repasso", metavar="BASES", help="em vez da leitura do dia, compara o estado inteiro com a nossa cópia; BASES tem as leituras completas")
+    a = s.add_parser("pendentes", help="diz quais estados têm leitura mais nova que a publicação, em JSON")
+    a.add_argument("indice")
+    a.add_argument("diarios")
+    a.add_argument("ufs", help="lista em JSON")
     a = s.add_parser("prodes", help="baixa o desmatamento medido por satélite (INPE) de um estado")
     a.add_argument("uf")
     a.add_argument("destino")
@@ -102,7 +113,7 @@ def main():
         cfg = tomllib.load(open(o.config, "rb"))
         cfg["uf"] = (o.uf or cfg["uf"]).upper()
         if o.arquivo and o.arquivo.endswith(".leitura.gz"):
-            fonte = FonteLeitura(o.arquivo)
+            fonte = mudancas.FonteAcompanhada(o.arquivo, o.mudancas) if o.mudancas else FonteLeitura(o.arquivo)
             cfg["uf"], o.data = fonte.ficha["uf"], fonte.ficha["data"]
         else:
             fonte = FonteArquivo(o.arquivo, o.municipios) if o.arquivo else FonteWFS(cfg["fonte"], cfg["uf"])
@@ -117,6 +128,12 @@ def main():
             print(p)
             if o.enviar:
                 coletor.enviar(p)
+        return 0
+    if o.cmd == "acompanhar":
+        cfg = tomllib.load(open(o.config, "rb"))["leitor"]
+        return mudancas.rodada(mudancas.Leitor(cfg["url"], mudancas.assinatura_do_github()), cfg, o.pasta, o.ufs, o.atraso, o.repasso)
+    if o.cmd == "pendentes":
+        print(json.dumps(mudancas.pendentes(o.indice, o.diarios, json.loads(o.ufs))))
         return 0
     if o.cmd == "verificar":
         erros, r = verificar(o.origem, o.amostra)

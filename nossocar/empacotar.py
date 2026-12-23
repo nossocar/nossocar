@@ -142,7 +142,7 @@ def resumo(origem):
     muns = m["municipios"]
     soma = lambda f: sum(f(x) for x in muns)
     pedacos, etapas = quadros(v1, muns, m["data"])
-    return {"uf": m["uf"], "publicacao": m["publicacao"], "data": m["data"], "total": m["total"], "area_m2": m["area_m2"],
+    return {"uf": m["uf"], "publicacao": m["publicacao"], "data": m["data"], "lido": atual.get("lido"), "total": m["total"], "area_m2": m["area_m2"],
             "municipios": len(muns), "ibges": [int(x["ibge"]) for x in muns], "nomes": [x["nome"] for x in muns], "fila": [soma(lambda x: x["fila"][k]) for k in range(5)], "com_alerta": soma(lambda x: x["com_alerta"]),
             "matriz": [soma(lambda x: x["matriz"][k]) for k in range(16)], "mudancas": m["mudancas"], "fluxo": d.get("fluxo"),
             "contornos": {k: v for k, v in d.get("contornos", {}).items() if k != "maiores"}, "raiz": m["raiz"],

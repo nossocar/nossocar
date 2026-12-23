@@ -1,6 +1,6 @@
 # NossoCAR: dados da região Centro-Oeste
 
-Base pública do Cadastro Ambiental Rural dos estados DF, GO, MS e MT, lida do Sicar toda quarta-feira por um processo automático.
+Base pública do Cadastro Ambiental Rural dos estados DF, GO, MS e MT, lida do Sicar todo dia por um processo automático.
 
 - `diarios/`: o diário de cada estado. Cada linha carrega a impressão digital da anterior, e o histórico do Git é uma segunda testemunha.
 - [Bases publicadas](../../releases/tag/estado): a publicação completa de cada estado, com as provas.

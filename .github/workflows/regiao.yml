@@ -22,7 +22,25 @@ on:
         type: string
 permissions: {}
 jobs:
+  # Roda várias vezes por dia e quase sempre termina aqui: só segue o estado que tem leitura mais nova que a publicação.
+  novidade:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    outputs: { ufs: "${{ steps.ve.outputs.ufs }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: nossocar/nossocar, path: codigo }
+      - uses: actions/checkout@v4
+        with: { path: dados }
+      - id: ve
+        env: { UFS: "${{ inputs.ufs }}", TODOS: "${{ (inputs.aceitar || inputs.recomecar || inputs.remontar) && '1' || '' }}" }
+        run: |
+          curl -sfL --retry 3 "https://raw.githubusercontent.com/nossocar/nossocar/mudancas/indice.json" -o indice.json || true
+          [ -n "$TODOS" ] || UFS=$(cd codigo && python3 -m nossocar pendentes ../indice.json ../dados/diarios "$UFS")
+          echo "ufs=$UFS" >> "$GITHUB_OUTPUT"; echo "$UFS"
   estado:
+    needs: novidade
+    if: needs.novidade.outputs.ufs != '[]'
     name: ${{ matrix.uf }}
     runs-on: ${{ vars.EXECUTOR || 'ubuntu-latest' }}
     timeout-minutes: 350
@@ -35,7 +53,7 @@ jobs:
       fail-fast: false              # um estado com problema não segura os outros
       max-parallel: 1               # um estado por vez, para não pesar no servidor do Sicar
       matrix:
-        uf: ${{ fromJSON(inputs.ufs) }}
+        uf: ${{ fromJSON(needs.novidade.outputs.ufs) }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -50,15 +68,15 @@ jobs:
       - name: Recuperar a publicação anterior
         env: { RECOMECAR: "${{ inputs.recomecar }}" }
         run: bash codigo/ferramentas/cofre.sh buscar "$UF" "$PWD/publico"
-      # O Sicar não respondeu às máquinas do GitHub (22/12/2026). Sem um executor próprio (variável EXECUTOR), esta etapa usa a leitura
-      # entregue pelo coletor: python -m nossocar ler UF --enviar
-      - name: Buscar a leitura do coletor
+      # A cópia inteira do estado (python -m nossocar ler UF --enviar) e, por cima dela, o que o leitor de São Paulo trouxe depois (leitura.yml).
+      - name: Buscar as leituras do Sicar
         if: vars.EXECUTOR == ''
         id: leitura
         run: |
           bash codigo/ferramentas/cofre.sh leitura "$UF" "$PWD/leitura"
           p=$(ls "$PWD"/leitura/*.leitura.gz 2>/dev/null | tail -1)
-          dia=$(basename "${p:-}" .leitura.gz | cut -c4-)
+          git clone -q --depth 1 --filter=blob:none --no-checkout -b mudancas https://github.com/nossocar/nossocar mudancas && git -C mudancas checkout -q HEAD -- "$UF" indice.json || mkdir -p "mudancas/$UF"
+          dia=$( { basename "${p:-}" .leitura.gz | cut -c4-; python -c "import json,sys; print(max(f['data'] for f in json.load(open('mudancas/indice.json'))['ufs'][sys.argv[1]].values()))" "$UF" 2>/dev/null; } | sort | tail -1)
           ultima=$(python -c "import json; print(json.load(open('publico/v1/atual.json'))['ultima_execucao'])" 2>/dev/null || true)
           if [ -z "$p" ] || [[ ! "$dia" > "$ultima" ]]; then echo "nova=" >> "$GITHUB_OUTPUT"; echo "$UF: nada novo para publicar"; else echo "nova=$p" >> "$GITHUB_OUTPUT"; fi
       - name: Buscar o desmatamento medido pelo INPE
@@ -74,7 +92,7 @@ jobs:
         run: |
           set +e
           PRODES=$(ls ../prodes.gz 2>/dev/null)
-          python -m nossocar atualizar --uf "$UF" --saida ../publico ${PRODES:+--prodes "$PRODES"} ${LEITURA:+--arquivo "$LEITURA"} ${ACEITAR:+--aceitar "$ACEITAR"} | tee ../resultado.json
+          python -m nossocar atualizar --uf "$UF" --saida ../publico ${PRODES:+--prodes "$PRODES"} ${LEITURA:+--arquivo "$LEITURA" --mudancas $(ls ../mudancas/$UF/*.gz 2>/dev/null)} ${ACEITAR:+--aceitar "$ACEITAR"} | tee ../resultado.json
           codigo=${PIPESTATUS[0]}
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
           test "$codigo" = 0 || test "$codigo" = 3
@@ -85,7 +103,7 @@ jobs:
         run: python -m nossocar carimbar ../publico
       - name: Buscar o que o crédito rural consulta
         id: credito
-        # Toda semana, mesmo sem leitura nova do Sicar: a lista do Ibama muda todo dia e a do INPE, toda semana.
+        # Também sem leitura nova do Sicar, uma vez por semana: a lista do Ibama muda todo dia e a do INPE, toda semana.
         if: steps.ciclo.outputs.codigo != '' || inputs.remontar || github.event_name == 'schedule'
         run: |
           junta() { : > "$2"; for i in 00 01 02 03 04 05; do curl -sfL "https://raw.githubusercontent.com/nossocar/nossocar/prodes/$1.$i" >> "$2" || break; done; test -s "$2" || rm -f "$2"; }
@@ -135,8 +153,8 @@ jobs:
           Execução: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           A versão anterior continua no ar."
   site:
-    needs: estado
-    if: ${{ !cancelled() }}
+    needs: [novidade, estado]
+    if: ${{ !cancelled() && needs.novidade.outputs.ufs != '[]' && needs.novidade.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

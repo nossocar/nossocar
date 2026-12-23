@@ -8,7 +8,7 @@ on:
     workflows: [PRODES, Embargos e florestas]
     types: [completed]
   schedule:
-    - cron: '35 12 * * *'         # todo dia, depois das regiões: as luzes da entrada acompanham os números delas
+    - cron: '35 11,15,21 * * *'         # todo dia, depois das regiões: as luzes da entrada acompanham os números delas
   workflow_dispatch:
 concurrency: portal
 permissions:

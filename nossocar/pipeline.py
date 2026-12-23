@@ -73,11 +73,18 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
     pa = os.path.join(v1, "atual.json")
     atual = ler_json(pa) if os.path.exists(pa) else {"formato": 1, "uf": cfg["uf"], "simulado": simulado,
                                                      "publicacao": 0, "manifesto": None}
-    num = atual["publicacao"]
+    num, lido_antes = atual["publicacao"], atual.get("lido")
     anterior = ler_json(os.path.join(v1, "publicacoes", f"{num:06d}.json")) if num else None
     execucao = os.environ.get("NOSSOCAR_EXECUCAO")
 
-    def fim(resultado, motivos=(), lidos=0, at=atual, **mais):
+    ficha = getattr(fonte, "ficha", None) or {}
+    if ficha.get("ate"):        # a que horas o Sicar foi lido: é o que o site mostra
+        atual = {**atual, "lido": ficha["ate"]}
+
+    def fim(resultado, motivos=(), lidos=0, at=None, **mais):
+        at = atual if at is None else at
+        if resultado in ("fonte_indisponivel", "bloqueada"):
+            at = {k: v for k, v in at.items() if k != "lido"} | ({"lido": lido_antes} if lido_antes else {})
         return registrar(v1, {"data": hoje, "resultado": resultado, "lidos": lidos, "motivos": list(motivos),
                               "segundos": round(time.time() - inicio), "execucao": execucao, **mais}, at)
 
@@ -226,7 +233,8 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
             "recorte": len(getattr(fonte, "so", ())), "raiz": raiz,
             "total": sum(r["n"] for r in res), "area_m2": sum(r["area_m2"] for r in res),
             "fonte": {"formato": formato, "trocou": trocou, "anunciado": anunciado, "lidos": lidos, "lotes": len(fonte.lotes),
-                      "raiz_dos_lotes": merkle.raiz([merkle.folha(x) for x in fonte.lotes]).hex()},
+                      "raiz_dos_lotes": merkle.raiz([merkle.folha(x) for x in fonte.lotes]).hex(),
+                      **({"composicao": fonte.composicao()} if hasattr(fonte, "composicao") else {})},
             "software": {"versao": VERSAO, "codigo": assinatura_do_codigo(), "commit": os.environ.get("GITHUB_SHA")},
             "quarentena": quarentena, "datas_lembradas": sum(r["lembradas"] for r in res), "sem_data": sem_data, "regras": regras, "mudancas": contas, "atencao": len(atencao),
             "arquivos": {"n": len(arquivos), "bytes": sum(a[1] for a in arquivos.values()), "lista": sha(lista)},

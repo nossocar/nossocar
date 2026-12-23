@@ -103,11 +103,11 @@ class FonteLeitura:
     A primeira linha é a ficha: total anunciado, horários e o SHA-256 de cada resposta. Uma resposta trocada interrompe a leitura."""
     formato = "wfs"
 
-    def __init__(self, caminho):
+    def __init__(self, caminho, formato="nossocar/leitura/1"):
         self.caminho, self.lotes = caminho, []
         with gzip.open(caminho, "rt", encoding="utf-8") as f:
             self.ficha = json.loads(f.readline())
-        if self.ficha.get("formato") != "nossocar/leitura/1":
+        if self.ficha.get("formato") != formato:
             raise SystemExit(f"{caminho} não é uma leitura do coletor")
 
     def total(self):

@@ -1,0 +1,66 @@
+# Lê no Sicar só o que mudou, todo dia, e guarda no ramo "mudancas". Em cada dia útil, uma região inteira passa pelo repasso.
+# Quem fala com o Sicar é o leitor, em São Paulo (pasta leitor/). Esta rotina prova quem é com a assinatura do GitHub: não há senha.
+name: Leitura do Sicar
+on:
+  schedule:
+    - cron: "23 8 * * *"          # 05:23 em Brasília
+    - cron: "41 16 * * *"         # 13:41: segunda chance, só para o estado que não foi lido de manhã
+  workflow_dispatch:
+    inputs:
+      ufs: { description: "Só estes estados na leitura do dia, separados por espaço", required: false }
+      repasso: { description: "Região ou estados para o repasso (norte, nordeste, centro-oeste, sudeste, sul)", required: false }
+permissions:
+  contents: write
+  id-token: write                 # a assinatura que o leitor confere
+  issues: write
+concurrency:
+  group: leitura
+  cancel-in-progress: false
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Abrir o ramo das leituras
+        run: |
+          git config --global user.name "nossocar[bot]" && git config --global user.email "nossocar@users.noreply.github.com"
+          git clone -q --depth 1 -b mudancas "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" ramo || {
+            mkdir ramo && cd ramo && git init -q -b mudancas && git remote add origin "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}"; }
+      - name: O que mudou desde a última leitura
+        id: dia
+        env: { UFS: "${{ inputs.ufs }}" }
+        run: |
+          set -o pipefail
+          python -u -m nossocar acompanhar ramo $UFS --atraso ${{ github.event_name == 'schedule' && '9' || '0' }} | tee dia.txt || echo "falhou=1" >> "$GITHUB_OUTPUT"
+      - name: Guardar
+        run: |
+          cat > guardar.sh <<'F'
+          cd ramo && git add -A && { git diff --cached --quiet || { git commit -qm "$1 de $(date -u +%FT%H:%MZ)" && git push -q origin mudancas; }; }
+          F
+          bash guardar.sh "Leitura do dia"
+      - name: Repasso de uma região inteira
+        id: repasso
+        env: { PEDIDO: "${{ inputs.repasso }}" }
+        run: |
+          set -o pipefail
+          r="$PEDIDO"
+          if [ "${{ github.event_name }}" = schedule ]; then case $(date -u +%u) in 1) r=norte;; 2) r=nordeste;; 3) r=centro-oeste;; 4) r=sudeste;; 5) r=sul;; esac; fi
+          [ -n "$r" ] || exit 0
+          ufs=$(python -c "import sys; from nossocar.coletor import REGIOES as R; print(R.get(sys.argv[1], sys.argv[1]))" "$r")
+          mkdir -p bases
+          for uf in $ufs; do
+            GH_REPO="${{ github.repository_owner }}/dados-$(python -c "import sys; from nossocar.coletor import regiao_de as r; print(r(sys.argv[1]))" $uf)" bash ferramentas/cofre.sh leitura $uf bases
+            python -u -m nossocar acompanhar ramo $uf --repasso bases --atraso ${{ github.event_name == 'schedule' && '72' || '0' }} | tee -a repasso.txt || echo "falhou=1" >> "$GITHUB_OUTPUT"
+            rm -f bases/*; bash guardar.sh "Repasso de $uf"
+          done
+      - name: Avisar o que ficou para trás
+        if: steps.dia.outputs.falhou || steps.repasso.outputs.falhou || failure()
+        run: |
+          gh issue create --title "Leitura do Sicar incompleta em $(date -u +%F)" --body "$(cat dia.txt repasso.txt 2>/dev/null | grep -E 'PARADA|próxima' | cut -c1-400)
+
+          Execução: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          O site continua com a última versão boa. A próxima rodada recomeça de onde esta parou."

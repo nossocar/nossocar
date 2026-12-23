@@ -13,7 +13,7 @@ import pytest
 
 from simulador.dados import MUNICIPIOS, base, semana
 from simulador.servidor import Servidor
-from nossocar import amostra, carimbo, credito, geo, merkle, modelo, qualidade, restricoes
+from nossocar import amostra, carimbo, credito, geo, merkle, modelo, mudancas, qualidade, restricoes
 from nossocar.carteira import acompanhar, ler_lista
 from nossocar.diferencas import comparar, merece_atencao
 from nossocar.fonte import FonteArquivo, FonteWFS
@@ -755,3 +755,144 @@ def test_cruzamentos_do_sicar_alterados_sao_recusados(tmp_path):
     open(fontes[1], "wb").write(gzip.compress(b))
     with pytest.raises(ValueError):
         credito.ler_temas(fontes[1], "SC")
+
+
+class SicarDeMentira:
+    """Responde como o leitor de São Paulo, a partir de uma lista de imóveis em memória."""
+    def __init__(self, itens, pagina=10000):
+        self.itens, self.pagina, self.pedidos, self.bytes, self.feitos, self.apaga = itens, pagina, 0, 0, [], False
+
+    def pede(self, **q):
+        self.pedidos += 1
+        self.feitos.append(q)
+        i = sorted(self.itens, key=lambda p: p["cod_imovel"])
+        apos = q.get("apos", "")
+        if q["pedido"] == "total":
+            return json.dumps({"total": len(i)}).encode()
+        if q["pedido"] == "mudancas":
+            r = [p for p in i if (p.get(q["campo"]) or "") >= q["desde"] and p["cod_imovel"] > apos][:q["n"]]
+        elif q["pedido"] == "imoveis":
+            r = [] if self.apaga else [p for p in i if p["cod_imovel"] in q["codigos"]]
+        else:
+            import base64
+            e = base64.b64decode(q["esperados"])
+            e = {e[k:k + 6]: k // 6 for k in range(0, len(e), 6)}
+            r = [p for p in i if p["cod_imovel"] > apos][:self.pagina]
+            hs = [mudancas.resumo(p) for p in r]
+            return json.dumps({"n": len(r), "ultimo": r[-1]["cod_imovel"] if r else None, "sha256": "0", "novos": [p for p, h in zip(r, hs) if h not in e],
+                               "faltam": sorted(set(e.values()) - {e.get(h) for h in hs})}).encode()
+        return json.dumps({"features": [{"properties": p, "geometry": {"type": "MultiPolygon", "coordinates": [[[[p["v"], 1], [2, 2], [3, 1], [p["v"], 1]]]]}} for p in r]}, indent=1).encode()
+
+
+@pytest.fixture
+def copia(tmp_path):
+    """Uma leitura completa de 700 imóveis, do dia 22, e o Sicar de mentira que vai mudar depois."""
+    import gzip
+    p = lambda i, **k: {"cod_imovel": f"SC-4200051-{i:032X}", "status_imovel": "AT", "dat_criacao": "2020-01-01T10:00:00Z", "area": i + .1234, "condicao": "Aguardando análise",
+                        "m_fiscal": .5, "tipo_imovel": "IRU", "municipio": "Abdon Batista", "cod_municipio_ibge": 4200051, "v": 1, **k}
+    s = SicarDeMentira([p(i) for i in range(0, 1400, 2)], 100)
+    linha = mudancas._linha(s.pede(pedido="mudancas", campo="dat_criacao", desde="2000-01-01", n=9999))[0]
+    base = tmp_path / "SC-2026-12-22.leitura.gz"
+    base.write_bytes(gzip.compress(json.dumps({"formato": "nossocar/leitura/1", "uf": "SC", "anunciado": 700, "lidos": 700, "data": "2026-12-22", "de": "2026-12-22T20:00:00Z", "ate": "2026-12-22T20:10:00Z",
+                                               "lotes": [[700, modelo.sha(linha)]]}).encode() + b"\n" + linha))
+    return s, p, str(base), str(tmp_path / "ramo")
+
+
+def _igual(fonte, s):
+    chave = lambda p: (p["cod_imovel"], p["status_imovel"], p["area"], p["condicao"])
+    assert sorted((chave(p), g["coordinates"][0][0][0][0]) for p, g in fonte.ler()) == sorted((chave(p), p["v"]) for p in s.itens)
+
+
+def test_leitura_do_dia_junta_so_o_que_mudou(copia, monkeypatch):
+    monkeypatch.setattr(mudancas, "PAGINA_DIA", 3)
+    s, p, base, ramo = copia
+    cfg = {"com_data": [], "base": "2026-12-22"}
+    s.itens[10] = p(20, dat_criacao="2026-12-23T12:00:00Z", area=99, v=5)                             # contorno refeito
+    s.itens += [p(i, dat_criacao="2026-12-23T13:00:00Z", v=7) for i in (1, 3, 5, 7)]                   # novos
+    assert mudancas.rodada(s, cfg, ramo, ["SC"], avisa=lambda m: None) == 0
+    assert s.feitos[-1]["campo"] == "dat_criacao" and s.feitos[-1]["desde"] == "2026-12-21"
+    f = mudancas.FonteAcompanhada(base, mudancas.arquivos(ramo, "SC"))
+    assert f.total() == 704 and f.composicao()["leituras"][0]["lidos"] == 5
+    _igual(f, s)
+    assert len(f.lotes) == 3                                                                          # a completa e duas páginas
+    n = s.pedidos                                                                                     # lido agora há pouco: a segunda chance do dia não pede nada
+    assert mudancas.rodada(s, cfg, ramo, ["SC"], atraso=10) == 0 and s.pedidos == n
+    p0 = mudancas.arquivos(ramo, "SC")[0]
+    import gzip
+    Path(p0).write_bytes(gzip.compress(gzip.decompress(Path(p0).read_bytes()).replace(b'"AT"', b'"CA"', 1)))
+    with pytest.raises(Exception, match="alterada"):
+        list(mudancas.FonteAcompanhada(base, [p0]).ler())
+
+
+def test_repasso_acha_o_que_a_data_nao_avisa(copia, monkeypatch):
+    monkeypatch.setattr(mudancas, "JANELA", 105)
+    s, p, base, ramo = copia
+    s.itens[30] = p(60, status_imovel="CA", condicao="Cancelado por duplicidade", v=2)                 # situação trocada, data velha
+    s.itens[31] = p(62, area=5, v=3)
+    del s.itens[100:112]                                                                              # saíram da base
+    s.itens += [p(i, v=9) for i in range(501, 541, 2)] + [p(9001, v=9)]                                 # entraram sem data nova, inclusive depois do último
+    fonte = mudancas.FonteAcompanhada(base)
+    c, f = mudancas.repasso(s, fonte, ramo, pagina=100)
+    assert f["medida"] == {"mudaram": 2, "entraram": 21, "sairam": 12, "campos": {"area": 1, "condicao": 1, "situacao": 1}}
+    assert f["conferidos"] == f["anunciado"] == len(s.itens) == 709
+    _igual(mudancas.FonteAcompanhada(base, [c]), s)
+    c2, f2 = mudancas.repasso(s, mudancas.FonteAcompanhada(base, [c]), ramo, pagina=100)           # sem mudança nova, nada é pedido além da lista
+    assert f2["medida"]["mudaram"] == f2["lidos"] == 0 and s.feitos[-1]["pedido"] == "repasso"
+    voltou = p(202, dat_criacao="2026-12-24T00:00:00Z", v=4)                                           # um que tinha saído volta depois
+    s.itens.append(voltou)
+    _, f3 = mudancas.repasso(s, mudancas.FonteAcompanhada(base, [c]), ramo, pagina=100)
+    _igual(mudancas.FonteAcompanhada(base, mudancas.arquivos(ramo, "SC")), s)
+
+
+def test_repasso_que_nao_fecha_nao_e_guardado(copia):
+    s, p, base, ramo = copia
+    for i in range(100):
+        s.itens[i] = {**s.itens[i], "status_imovel": "PE"}
+    s.apaga = True                      # a fonte deixa de devolver os imóveis pedidos: pareceriam 100 removidos
+    with pytest.raises(Exception, match="não fecha"):
+        mudancas.repasso(s, mudancas.FonteAcompanhada(base), ramo, pagina=100)
+    assert mudancas.arquivos(ramo, "SC") == []
+
+
+def test_rodada_para_quando_a_fonte_recusa(copia):
+    s, p, base, ramo = copia
+    vistos = []
+
+    def pede(**q):
+        vistos.append(q["uf"])
+        raise (mudancas.FonteRecusou if q["uf"] == "AL" else mudancas.FonteIndisponivel)("x")
+    s.pede = pede
+    assert mudancas.rodada(s, {"com_data": ["AL"], "base": "2026-12-22"}, ramo, ["AC", "AL", "AM"], avisa=lambda m: None) == 3
+    assert vistos == ["AC", "AL"]
+
+
+def test_resumo_igual_nas_duas_linguagens():
+    for f in json.loads((RAIZ / "testes/resumos.json").read_text()):
+        assert int.from_bytes(mudancas.resumo(f["p"]), "big") == f["r"]
+
+
+def test_pendentes(tmp_path):
+    (tmp_path / "SC").mkdir()
+    (tmp_path / "SC/atual.json").write_text('{"ultima_execucao":"2026-12-23"}')
+    ind = tmp_path / "indice.json"
+    ind.write_text('{"ufs":{"SC":{"dia":{"data":"2026-12-23"}}}}')
+    ve = lambda hoje: mudancas.pendentes(str(ind), str(tmp_path), ["SC", "PR"], hoje)
+    assert ve("2026-12-24") == ["PR"] and ve("2026-12-30") == ["SC", "PR"]      # PR nunca publicou; SC parado há uma semana
+    ind.write_text('{"ufs":{"SC":{"dia":{"data":"2026-12-24"}},"PR":{}}}')
+    assert ve("2026-12-24") == ["SC", "PR"]
+
+
+def test_publicacao_diz_a_hora_da_leitura(amb):
+    """A hora em que o Sicar foi lido segue para o site; quando a leitura não vale, fica a hora anterior."""
+    from nossocar import coletor
+    *_, tmp, cfg = amb
+    p = coletor.ler(cfg, "SC", str(tmp / "l"), lambda m: None)
+    f = mudancas.FonteAcompanhada(p)
+    atualizar(cfg, str(tmp / "c"), f, "2026-11-02", True, 2)
+    at = lambda: json.loads((tmp / "c/v1/atual.json").read_text())
+    lido = at()["lido"]
+    man = json.loads((tmp / "c/v1/publicacoes/000001.json").read_text())
+    assert lido == f.ficha["ate"] and man["fonte"]["composicao"]["leituras"] == [] and verificar(str(tmp / "c"))[0] == []
+    f = mudancas.FonteAcompanhada(p)
+    f.ficha.update(ate="2027-01-01T00:00:00Z", anunciado=10 ** 6)
+    assert atualizar(cfg, str(tmp / "c"), f, "2026-11-09", True, 2)["resultado"] == "bloqueada" and at()["lido"] == lido

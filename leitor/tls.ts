@@ -88,7 +88,7 @@ export function confere(corrente: Buffer[], host: string, raizes: Raizes, agora 
 // ---------- conversa ----------
 export async function conecta(canal: Canal, host: string, raizes: Raizes) {
   let sobra = Buffer.alloc(0), hs = Buffer.alloc(0), historico = Buffer.alloc(0);
-  let abrir: ((t: number, b: Buffer) => Buffer) | null = null;
+  let decifra: ((t: number, b: Buffer) => Buffer) | null = null;
   async function registro(): Promise<{ tipo: number; corpo: Buffer } | null> {
     while (sobra.length < 5 || sobra.length < 5 + sobra.readUInt16BE(3)) {
       const b = await canal.ler();
@@ -99,7 +99,7 @@ export async function conecta(canal: Canal, host: string, raizes: Raizes) {
     if (n > 18432) throw new Error("registro grande demais");
     let corpo = sobra.subarray(5, 5 + n);
     sobra = sobra.subarray(5 + n);
-    if (abrir && tipo !== 20) corpo = abrir(tipo, corpo);
+    if (decifra && tipo !== 20) corpo = decifra(tipo, corpo);
     if (tipo === 21 && !(corpo[0] === 1 && corpo[1] === 0)) throw new Error(`o servidor encerrou: alerta ${corpo[1]}`);
     return { tipo, corpo };
   }
@@ -161,7 +161,7 @@ export async function conecta(canal: Canal, host: string, raizes: Raizes) {
     r = await registro();
   }
   if (!r || r.tipo !== 20) throw new Error("aperto de mão interrompido");
-  abrir = (t, b) => {                    // qualquer byte trocado no caminho derruba a leitura aqui
+  decifra = (t, b) => {                    // qualquer byte trocado no caminho derruba a leitura aqui
     const d = createDecipheriv("aes-256-gcm", sk, junta(si, b.subarray(0, 8)));
     d.setAAD(aad(ns++, t, b.length - 24));
     d.setAuthTag(b.subarray(b.length - 16));
@@ -183,11 +183,16 @@ export async function conecta(canal: Canal, host: string, raizes: Raizes) {
   };
 }
 
-/** Um GET simples. Devolve o corpo como veio, já sem a compressão do transporte. */
-export async function get(canal: Canal, host: string, caminho: string, agente: string, raizes: Raizes, limite = 60_000_000) {
+export const abrir = async (b: Uint8Array) => Buffer.from(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+
+/** Um pedido HTTP. Com formulário, vai como POST. O corpo volta como veio: comprimido, se o servidor comprimiu. */
+export async function pede(canal: Canal, host: string, caminho: string, agente: string, raizes: Raizes, formulario = "", limite = 60_000_000) {
   try {
     const t = await conecta(canal, host, raizes);
-    await t.enviar(Buffer.from(`GET ${caminho} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: ${agente}\r\nAccept: application/json\r\nAccept-Encoding: gzip\r\nConnection: close\r\n\r\n`));
+    const cab0 = `Host: ${host}\r\nUser-Agent: ${agente}\r\nAccept: application/json\r\nAccept-Encoding: gzip\r\nConnection: close\r\n`;
+    const corpo0 = Buffer.from(formulario);
+    const p = Buffer.from(formulario ? `POST ${caminho} HTTP/1.1\r\n${cab0}Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ${corpo0.length}\r\n\r\n` : `GET ${caminho} HTTP/1.1\r\n${cab0}\r\n`);
+    for (let i = 0, b = junta(p, corpo0); i < b.length; i += 16000) await t.enviar(b.subarray(i, i + 16000));
     const partes: Buffer[] = [];
     let tam = 0, cab: string | null = null, b: Buffer | null;
     let resto = Buffer.alloc(0), falta = Infinity, pedacos = false, acabou = false;
@@ -223,11 +228,7 @@ export async function get(canal: Canal, host: string, caminho: string, agente: s
       if (!fechou) throw new Error("resposta cortada");
       corpo = junta(...p);
     } else if (falta !== Infinity && falta !== 0) throw new Error("resposta cortada");
-    const trafego = corpo.length;
-    if (/^content-encoding:\s*gzip/im.test(cab)) {
-      corpo = Buffer.from(await new Response(new Blob([corpo]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
-    }
-    return { http: Number(cab.split(" ")[1]), cabecalho: cab, corpo, trafego, raiz: t.raiz, corrente: t.corrente };
+    return { http: Number(cab.split(" ")[1]), cabecalho: cab, corpo, gzip: /^content-encoding:\s*gzip/im.test(cab), raiz: t.raiz };
   } finally {
     canal.fechar();
   }

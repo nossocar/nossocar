@@ -1,6 +1,6 @@
 # NossoCAR: dados da região Sul
 
-Base pública do Cadastro Ambiental Rural dos estados PR, RS e SC, lida do Sicar toda sexta-feira por um processo automático.
+Base pública do Cadastro Ambiental Rural dos estados PR, RS e SC, lida do Sicar todo dia por um processo automático.
 
 - `diarios/`: o diário de cada estado. Cada linha carrega a impressão digital da anterior, e o histórico do Git é uma segunda testemunha.
 - [Bases publicadas](../../releases/tag/estado): a publicação completa de cada estado, com as provas.

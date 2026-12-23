@@ -11,6 +11,13 @@ espera_inicial_segundos = 5
 tempo_limite_segundos = 180
 identificacao = "NossoCAR/1.0 (projeto aberto, consulta de dados publicos; github.com/nossocar)"
 
+# O leitor fica em São Paulo e só atende a rotina deste repositório (pasta leitor/).
+[leitor]
+url = "https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/leitor"
+base = "2026-12-22"             # dia da última leitura completa
+# Estados em que o Sicar informa a data de cada atualização. Nos outros, a leitura do dia usa a data de criação, que muda quando o contorno é refeito.
+com_data = ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB"]
+
 [particao]
 registros_por_arquivo = 96     # tamanho-alvo de cada arquivo de detalhe
 imoveis_no_panorama = 12000    # desenhos do mapa do estado, os maiores de cada município; ao entrar num município, todos aparecem

@@ -1,9 +1,9 @@
-# Roda sozinho toda segunda-feira. Nenhum computador da equipe precisa estar ligado.
-# Cada região tem o seu dia, para o servidor do Sicar receber um estado por vez.
+# Roda sozinho, três vezes por dia. Só trabalha quando há leitura nova do Sicar: nas outras vezes, termina em segundos.
+# A leitura é feita uma vez para o país inteiro, em nossocar/nossocar (leitura.yml).
 name: Atualizar
 on:
   schedule:
-    - cron: "17 4 * * 1"        # 01:17 em Brasília
+    - cron: "7 9,13,19 * * *"
   workflow_dispatch:
     inputs:
       ufs:

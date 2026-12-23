@@ -21,7 +21,7 @@ jobs:
             site="https://nossocar.github.io/dados-$r"
             ufs=$(curl -sf "$site/indice.json" | python -c "import json,sys; print(*[x['uf'].lower() for x in json.load(sys.stdin)])") || { echo "dados-$r: ainda sem site"; continue; }
             for uf in $ufs; do
-              echo "== $uf"; python -m nossocar verificar "$site/$uf" --amostra 6 --maximo-dias 9 || ruim=1
+              echo "== $uf"; python -m nossocar verificar "$site/$uf" --amostra 6 --maximo-dias 3 || ruim=1
             done
           done
           exit $ruim

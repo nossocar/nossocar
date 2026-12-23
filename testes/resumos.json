@@ -1,0 +1,6 @@
+[
+{"p": {"cod_imovel": "SC-4200606-1231035B6AF549D687DE7A1B9CF7774F", "status_imovel": "AT", "dat_criacao": "2026-12-23T11:51:58.612Z", "area": 2.1651, "condicao": "Aguardando análise", "m_fiscal": 0.12, "tipo_imovel": "IRU"}, "r": 120895218429183},
+{"p": {"cod_imovel": "AC-1200435-BF161742078A40169FE13B3DF58CCF87", "status_imovel": "AT", "dat_criacao": "2016-05-19T13:11:55.185Z", "area": 231609.1226, "condicao": "Analisado, em conformidade com a Lei nº 12.651/2012", "m_fiscal": 66.1681, "tipo_imovel": "AST"}, "r": 221275953348380},
+{"p": {"cod_imovel": "PE-2600104-F2CA000F530344F9BD2FFB0F7EF6E78C", "status_imovel": "CA", "dat_criacao": null, "area": 13, "condicao": null, "m_fiscal": 5e-05, "tipo_imovel": "PCT"}, "r": 118846579952155},
+{"p": {"cod_imovel": "PB-2506707-D13EF950FE20414BA946BFCE094E1DC1", "status_imovel": "SU", "dat_criacao": "2024-07-17T13:49:53.794Z", "area": 0.00015, "m_fiscal": 0, "tipo_imovel": "IRU"}, "r": 220089660626270}
+]
