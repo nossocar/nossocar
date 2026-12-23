@@ -167,13 +167,22 @@ def rodada(leitor, pasta, forcar=False, avisa=print):
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(novo, f, ensure_ascii=False, indent=1, sort_keys=True)
                 f.write("\n")
-        if "temas" in falta:
-            guarda("temas", {"imoveis": _tabela(leitor, "cruzados", CAMADAS, os.path.join(pasta, "temas-sicar.gz"), "nossocar/temas/2", carga, avisa, lambda j: j["n"] < 10000)})
-        if "mapas" in falta:
-            guarda("mapas", {"areas": mapas(leitor, os.path.join(pasta, "protegidas.gz"), avisa)})
-        if "recompor" in falta:
-            guarda("recompor", {"trechos": _tabela(leitor, "recompor", RECOMPOR, os.path.join(pasta, "recompor.gz"), "nossocar/recompor/1", carga, avisa, lambda j: not j["cheia"])})
+        # Do mais usado ao mais lento. Um que falhe não derruba os outros: o que faltar fica para a próxima rodada.
+        trabalho = {
+            "temas": lambda: {"imoveis": _tabela(leitor, "cruzados", CAMADAS, os.path.join(pasta, "temas-sicar.gz"), "nossocar/temas/2", carga, avisa, lambda j: j["n"] < 10000)},
+            "mapas": lambda: {"areas": mapas(leitor, os.path.join(pasta, "protegidas.gz"), avisa)},
+            "recompor": lambda: {"trechos": _tabela(leitor, "recompor", RECOMPOR, os.path.join(pasta, "recompor.gz"), "nossocar/recompor/1", carga, avisa, lambda j: not j["cheia"])}}
+        ruim = 0
+        for k in trabalho:
+            if k in falta:
+                try:
+                    guarda(k, trabalho[k]())
+                except FonteRecusou:
+                    raise
+                except FonteIndisponivel as e:
+                    ruim = 3
+                    avisa(f"PARADA em {k}. {e}")
+        return ruim
     except FonteIndisponivel as e:
         avisa(f"PARADA. {e}")
         return 3
-    return 0
