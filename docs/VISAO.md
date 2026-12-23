@@ -56,8 +56,13 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
 9. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
    Uma autoridade externa carimba a hora de cada publicação.
 10. **Cobre o que o Sicar ainda não calculou.** O governo recarrega os cruzamentos com terra indígena, unidade de conservação e quilombo de
-   tempos em tempos. O imóvel que entrou ou mudou depois da última carga é medido aqui, no contorno de hoje e com os mesmos mapas, com o nome da área.
-   Também diz quanto de beira de rio, nascente ou vereda o imóvel precisa recuperar (APP a recompor), pelo cálculo do próprio Sicar.
+   tempos em tempos (a última carga é de 17/12/2026). O imóvel que entrou ou mudou depois disso é medido aqui, no contorno de hoje e com os mesmos mapas,
+   com o nome da área: 49.684 imóveis em 23/12/2026. A mesma conta, feita também em quem o Sicar já cruzou, serve de prova: em unidade de conservação
+   coincide em 560.241 imóveis e só 14 aparecem no Sicar e não aqui; em terra indígena, 13.965 e 30.
+   **Acha o que ficou para trás.** Em 9.071 imóveis há unidade de conservação no mapa oficial e o Sicar mostra zero; em 142, terra indígena.
+   Em território quilombola são 9.886, com o mapa do IBGE, que não é o mesmo que o Sicar usa.
+   Também diz quanto de beira de rio, nascente ou vereda o imóvel precisa recuperar (APP a recompor), pelo cálculo do próprio Sicar: 1,86 milhão de imóveis
+   e 3,38 milhões de hectares, sem a Bahia, onde o Sicar quase não fez essa conta.
 11. **Mostra se está funcionando.** Uma página pública traz, por estado e por dia, o que foi lido e publicado, inclusive os dias que falharam.
 12. **Trabalha sozinho.** Lê todo dia só o que mudou e, uma vez por semana, compara o estado inteiro com a nossa cópia. A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
 

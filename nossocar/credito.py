@@ -646,6 +646,9 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=N
          "divergencias": [x for i in ordem for x in res[i][1]["fora"]][:200],
          "exemplos": exemplos(res, ordem),
          "municipios": [[i, res[i][0], sum(res[i][1]["acima"])] for i in ordem]}
+    # A Bahia tem sistema próprio, e o Sicar só calculou a APP de 0,02% dos imóveis de lá: onde não houve conta, a ficha não pode dizer "não".
+    if recompor and c["total"]["recompor"][0] < man["total"] / 200:
+        c["total"]["recompor_parcial"] = c["total"].pop("recompor")
     onde = {}
     for k, i in enumerate(ordem):
         for q in res[i][1]["onde"]:
