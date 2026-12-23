@@ -458,7 +458,7 @@
   "/credito/{ibge}.json": {
    "get": {
     "summary": "Crédito rural: o que o banco confere em cada imóvel do município (MCR 2-9)",
-    "description": "Em cod, o começo do código de cada imóvel do município, em ordem, com k letras cada um. Em x, só os que têm apontamento: [metros quadrados sobrepostos por tema ou 0, desmatamento posterior a 31/07/2019 por bioma e ano, em metros quadrados, ou 0, 1 se passa do limite, metros quadrados na lista oficial do INPE].",
+    "description": "Em cod, o começo do código de cada imóvel do município, em ordem, com k letras cada um. Em x, só os que têm apontamento, nesta ordem (zeros do fim são omitidos): 0: metros quadrados por tema, [terra indígena, unidade de conservação, quilombo, embargo no Sicar, terra da União], ou 0; 1: desmatamento posterior a 31/07/2019 por bioma e ano, em metros quadrados, ou 0; 2: 1 se passa do limite; 3: metros quadrados na lista oficial do INPE; 4: [m² em embargo do Ibama, [[termo, data, tipo, m²]], m² em floresta pública, quantos termos, m² de embargo e de floresta que só encostam na divisa]; 5: [[posição em areas, m²]] das áreas protegidas; 6: m² de APP a recompor; 7: temas (soma de 1, 2 e 4) que estão no mapa oficial e o Sicar mostra zero. Em areas, [ti, uc ou qui, nome, categoria]. Em novos, os imóveis que entraram ou mudaram depois da última carga do Sicar, medidos pelo NossoCAR.",
     "parameters": [
      {
       "$ref": "#/components/parameters/ibge"
@@ -467,6 +467,17 @@
     "responses": {
      "200": {
       "description": "Todos os imóveis do município, com ou sem apontamento"
+     }
+    }
+   }
+  },
+  "/onde.json": {
+   "get": {
+    "summary": "Que municípios têm imóvel em cada quadrado de um décimo de grau",
+    "description": "Em cel, [coluna, linha, municípios...]: a coluna é a longitude e a linha é a latitude do canto, em décimos de grau; os municípios são posições em municipios, no manifesto.",
+    "responses": {
+     "200": {
+      "description": "Índice para achar o imóvel de um ponto"
      }
     }
    }
