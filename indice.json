@@ -1,27 +1,302 @@
 {
- "ate": "2026-12-23T14:56:42Z",
+ "ate": "2026-12-23T15:02:22Z",
  "formato": 1,
  "ufs": {
+  "AC": {
+   "dia": {
+    "anunciado": 63380,
+    "ate": "2026-12-23T14:57:47Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:57:09Z",
+    "desde": "2026-12-21",
+    "lidos": 11268
+   }
+  },
+  "AL": {
+   "dia": {
+    "anunciado": 144106,
+    "ate": "2026-12-23T14:57:54Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:57:48Z",
+    "desde": "2026-12-21",
+    "lidos": 314
+   }
+  },
+  "AM": {
+   "dia": {
+    "anunciado": 99184,
+    "ate": "2026-12-23T14:58:00Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:57:55Z",
+    "desde": "2026-12-21",
+    "lidos": 31
+   }
+  },
+  "AP": {
+   "dia": {
+    "anunciado": 17859,
+    "ate": "2026-12-23T14:58:05Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:58:00Z",
+    "desde": "2026-12-21",
+    "lidos": 157
+   }
+  },
+  "BA": {
+   "dia": {
+    "anunciado": 1344440,
+    "ate": "2026-12-23T14:58:17Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:58:05Z",
+    "desde": "2026-12-21",
+    "lidos": 40
+   }
+  },
+  "CE": {
+   "dia": {
+    "anunciado": 411239,
+    "ate": "2026-12-23T14:58:24Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:58:17Z",
+    "desde": "2026-12-21",
+    "lidos": 222
+   }
+  },
   "DF": {
    "dia": {
     "anunciado": 21059,
-    "ate": "2026-12-23T14:56:36Z",
+    "ate": "2026-12-23T14:58:29Z",
     "campo": "data_atualizacao",
     "data": "2026-12-23",
-    "de": "2026-12-23T14:56:32Z",
+    "de": "2026-12-23T14:58:24Z",
+    "desde": "2026-12-22",
+    "lidos": 8
+   }
+  },
+  "ES": {
+   "dia": {
+    "anunciado": 131461,
+    "ate": "2026-12-23T14:58:34Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:58:29Z",
     "desde": "2026-12-21",
-    "lidos": 13
+    "lidos": 215
+   }
+  },
+  "GO": {
+   "dia": {
+    "anunciado": 246403,
+    "ate": "2026-12-23T14:58:43Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:58:34Z",
+    "desde": "2026-12-21",
+    "lidos": 331
+   }
+  },
+  "MA": {
+   "dia": {
+    "anunciado": 421126,
+    "ate": "2026-12-23T14:58:51Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:58:43Z",
+    "desde": "2026-12-21",
+    "lidos": 296
+   }
+  },
+  "MG": {
+   "dia": {
+    "anunciado": 1187931,
+    "ate": "2026-12-23T14:59:33Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:58:51Z",
+    "desde": "2026-12-21",
+    "lidos": 1114
+   }
+  },
+  "MS": {
+   "dia": {
+    "anunciado": 90874,
+    "ate": "2026-12-23T14:59:40Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:59:34Z",
+    "desde": "2026-12-21",
+    "lidos": 151
+   }
+  },
+  "MT": {
+   "dia": {
+    "anunciado": 222926,
+    "ate": "2026-12-23T14:59:47Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:59:40Z",
+    "desde": "2026-12-21",
+    "lidos": 307
+   }
+  },
+  "PA": {
+   "dia": {
+    "anunciado": 394989,
+    "ate": "2026-12-23T15:01:04Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T14:59:47Z",
+    "desde": "2026-12-21",
+    "lidos": 11338
+   }
+  },
+  "PB": {
+   "dia": {
+    "anunciado": 221799,
+    "ate": "2026-12-23T15:01:14Z",
+    "campo": "data_atualizacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:05Z",
+    "desde": "2026-12-21",
+    "lidos": 120
+   }
+  },
+  "PE": {
+   "dia": {
+    "anunciado": 436941,
+    "ate": "2026-12-23T15:01:20Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:14Z",
+    "desde": "2026-12-21",
+    "lidos": 184
+   }
+  },
+  "PI": {
+   "dia": {
+    "anunciado": 338792,
+    "ate": "2026-12-23T15:01:25Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:20Z",
+    "desde": "2026-12-21",
+    "lidos": 146
+   }
+  },
+  "PR": {
+   "dia": {
+    "anunciado": 560487,
+    "ate": "2026-12-23T15:01:32Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:25Z",
+    "desde": "2026-12-21",
+    "lidos": 274
+   }
+  },
+  "RJ": {
+   "dia": {
+    "anunciado": 69668,
+    "ate": "2026-12-23T15:01:37Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:32Z",
+    "desde": "2026-12-21",
+    "lidos": 52
+   }
+  },
+  "RN": {
+   "dia": {
+    "anunciado": 119345,
+    "ate": "2026-12-23T15:01:43Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:37Z",
+    "desde": "2026-12-21",
+    "lidos": 61
+   }
+  },
+  "RO": {
+   "dia": {
+    "anunciado": 198692,
+    "ate": "2026-12-23T15:01:48Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:43Z",
+    "desde": "2026-12-21",
+    "lidos": 107
+   }
+  },
+  "RR": {
+   "dia": {
+    "anunciado": 30422,
+    "ate": "2026-12-23T15:01:52Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:48Z",
+    "desde": "2026-12-21",
+    "lidos": 49
+   }
+  },
+  "RS": {
+   "dia": {
+    "anunciado": 681832,
+    "ate": "2026-12-23T15:02:00Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:01:52Z",
+    "desde": "2026-12-21",
+    "lidos": 429
    }
   },
   "SC": {
    "dia": {
     "anunciado": 438620,
-    "ate": "2026-12-23T14:56:42Z",
+    "ate": "2026-12-23T15:02:05Z",
     "campo": "dat_criacao",
     "data": "2026-12-23",
-    "de": "2026-12-23T14:56:36Z",
+    "de": "2026-12-23T15:02:00Z",
+    "desde": "2026-12-22",
+    "lidos": 136
+   }
+  },
+  "SE": {
+   "dia": {
+    "anunciado": 125736,
+    "ate": "2026-12-23T15:02:11Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:02:05Z",
     "desde": "2026-12-21",
-    "lidos": 231
+    "lidos": 112
+   }
+  },
+  "SP": {
+   "dia": {
+    "anunciado": 475228,
+    "ate": "2026-12-23T15:02:17Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:02:11Z",
+    "desde": "2026-12-21",
+    "lidos": 606
+   }
+  },
+  "TO": {
+   "dia": {
+    "anunciado": 113226,
+    "ate": "2026-12-23T15:02:22Z",
+    "campo": "dat_criacao",
+    "data": "2026-12-23",
+    "de": "2026-12-23T15:02:18Z",
+    "desde": "2026-12-21",
+    "lidos": 137
    }
   }
  }
