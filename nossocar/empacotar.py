@@ -183,7 +183,9 @@ def regiao(destino):
     _grava(os.path.join(destino, "indice.json"), json.dumps(r, ensure_ascii=False, separators=(",", ":")), False)
     tem = [(x, os.path.join(destino, x["uf"].lower(), "problemas.json")) for x in r]
     if r and all(os.path.exists(p) for _, p in tem):
-        _grava(os.path.join(destino, "luzes.json"), json.dumps(luzes([(x["uf"], x["nomes"], json.load(open(p, encoding="utf-8"))) for x, p in tem]), ensure_ascii=False, separators=(",", ":")), False)
+        l = luzes([(x["uf"], x["nomes"], json.load(open(p, encoding="utf-8"))) for x, p in tem])
+        l["lido"] = min(x.get("lido") or x["data"] for x in r)         # a leitura mais antiga entre os estados: a promessa vale para todos
+        _grava(os.path.join(destino, "luzes.json"), json.dumps(l, ensure_ascii=False, separators=(",", ":")), False)
     open(os.path.join(destino, ".nojekyll"), "w").close()
     peso = sum(os.path.getsize(os.path.join(p, f)) for p, _, fs in os.walk(destino) for f in fs)
     return [x["uf"] for x in r], peso
@@ -254,7 +256,7 @@ def somar_luzes(partes):
     nomes = {}
     for v in q.values():
         nomes.setdefault(v[2], len(nomes))
-    return {"total": total, "ibama": min(p["ibama"] for p in partes), "passo": .25, "nomes": list(nomes),
+    return {"total": total, "ibama": min(p["ibama"] for p in partes), "lido": min(p.get("lido") or "" for p in partes), "passo": .25, "nomes": list(nomes),
             "cel": [k for (x, y), v in sorted(q.items()) for k in (x, y, v[0], nomes[v[2]])]}
 
 
