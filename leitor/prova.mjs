@@ -1,10 +1,11 @@
 // Prova local: servidor OpenSSL com a mesma cifra do Sicar, certificados de teste e casos que TÊM de falhar.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
-import { createHash, randomBytes, X509Certificate } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import net from "node:net";
-import { get } from "./tls.ts";
+import { rootCertificates } from "node:tls";
+import { get, lista } from "./tls.ts";
 
 const d = mkdtempSync("/tmp/tls-"), sh = (...a) => execFileSync("openssl", a, { cwd: d, stdio: "pipe" });
 writeFileSync(d + "/ca.ext", "basicConstraints=critical,CA:TRUE\n");
@@ -13,8 +14,7 @@ const raizNova = (n) => sh("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-ke
 raizNova("raiz"); raizNova("falsa");
 const assina = (n, por, ext, extra = []) => { sh("req", "-newkey", "rsa:2048", "-nodes", "-keyout", n + ".key", "-out", n + ".csr", "-subj", "/CN=" + n); sh("x509", "-req", "-in", n + ".csr", "-CA", por + ".pem", "-CAkey", por + ".key", "-CAcreateserial", "-out", n + ".pem", "-extfile", ext, ...(extra.length ? extra : ["-days", "365"])); };
 assina("meio", "raiz", "ca.ext"); assina("folha", "meio", "f.ext"); assina("impostor", "folha", "f.ext"); assina("naoca", "falsa", "ca.ext"); assina("golpe", "naoca", "f.ext");
-const spki = (n) => new X509Certificate(readFileSync(`${d}/${n}.pem`)).publicKey.export({ format: "der", type: "spki" });
-const R = { [createHash("sha256").update(spki("raiz")).digest("hex")]: spki("raiz").toString("base64") };
+const R = lista([readFileSync(d + "/raiz.pem", "utf8"), ...rootCertificates]);
 const grande = JSON.stringify({ features: Array.from({ length: 9000 }, (_, i) => ({ i, x: randomBytes(20).toString("hex"), n: "ção" })) });
 
 const canal = (porta, mexe) => new Promise((ok, nao) => {

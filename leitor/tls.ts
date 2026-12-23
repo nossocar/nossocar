@@ -61,32 +61,32 @@ export function abre(der: Buffer) {
   return { tbs: tbs.tudo, hash: HASHES[OID(nos(alg.corpo)[0])], assinatura: ass.corpo.subarray(1), emissor: c[k + 2].tudo, dono: c[k + 4].tudo,
     de, ate, chave: c[k + 5].tudo, nomes, autoridade };
 }
-const digital = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const chave = (der: Buffer) => createPublicKey({ key: der, format: "der", type: "spki" });
+export type Raizes = Pick<ReturnType<typeof abre>, "dono" | "chave" | "de" | "ate">[];
+/** A lista de autoridades que já vem no sistema (node:tls), em PEM. */
+export const lista = (pems: readonly string[]): Raizes => pems.map((p) => abre(Buffer.from(p.replace(/-----[^-]+-----|\s/g, ""), "base64")));
 
-/** Confere a corrente até uma raiz conhecida. raizes: SHA-256 da chave pública de cada raiz aceita, com a própria chave em base64. */
-export function confere(corrente: Buffer[], host: string, raizes: Record<string, string>, agora = Date.now()) {
+/** Confere a corrente do certificado do servidor até uma autoridade da lista. Devolve o nome dela. */
+export function confere(corrente: Buffer[], host: string, raizes: Raizes, agora = Date.now()) {
   const c = corrente.map(abre), nome = host.toLowerCase();
   const serve = (n: string) => n === nome || (n.startsWith("*.") && nome.split(".").slice(1).join(".") === n.slice(2));
   if (!c[0].nomes.some(serve)) throw new Error(`o certificado não é de ${host}`);
   for (let i = 0; i < c.length; i++) {
-    const x = c[i], quem = texto(x.dono);
-    if (agora < x.de || agora > x.ate) throw new Error(`certificado fora da validade: ${quem}`);
+    const x = c[i], quem = texto(x.dono), vale = (y: { de: number; ate: number }) => agora >= y.de && agora <= y.ate;
+    if (!vale(x)) throw new Error(`certificado fora da validade: ${quem}`);
     if (i && !x.autoridade) throw new Error(`${quem} não pode assinar certificados`);
     if (!x.hash) throw new Error(`assinatura não aceita em ${quem}`);
-    if (i && digital(x.chave) in raizes) return quem;                      // o próprio servidor mandou a raiz
-    for (const b64 of Object.values(raizes)) {                             // ou o último elo foi assinado por uma raiz conhecida
-      if (verify(x.hash, x.tbs, chave(Buffer.from(b64, "base64")), x.assinatura)) return `raiz conhecida, por ${texto(x.emissor)}`;
-    }
-    const y = c[i + 1];
-    if (!y) throw new Error(`raiz desconhecida: ${texto(x.emissor)}`);
-    if (!x.emissor.equals(y.dono) || !verify(x.hash, x.tbs, chave(y.chave), x.assinatura)) throw new Error(`assinatura não confere: ${quem}`);
+    const assinou = (y: { dono: Buffer; chave: Buffer }) => x.emissor.equals(y.dono) && verify(x.hash, x.tbs, chave(y.chave), x.assinatura);
+    const r = raizes.find((y) => vale(y) && assinou(y));
+    if (r) return texto(r.dono);
+    if (!c[i + 1]) throw new Error(`raiz desconhecida: ${texto(x.emissor)}`);
+    if (!assinou(c[i + 1])) throw new Error(`assinatura não confere: ${quem}`);
   }
   throw new Error("corrente vazia");
 }
 
 // ---------- conversa ----------
-export async function conecta(canal: Canal, host: string, raizes: Record<string, string>) {
+export async function conecta(canal: Canal, host: string, raizes: Raizes) {
   let sobra = Buffer.alloc(0), hs = Buffer.alloc(0), historico = Buffer.alloc(0);
   let abrir: ((t: number, b: Buffer) => Buffer) | null = null;
   async function registro(): Promise<{ tipo: number; corpo: Buffer } | null> {
@@ -183,7 +183,7 @@ export async function conecta(canal: Canal, host: string, raizes: Record<string,
 }
 
 /** Um GET simples. Devolve o corpo como veio, já sem a compressão do transporte. */
-export async function get(canal: Canal, host: string, caminho: string, agente: string, raizes: Record<string, string>, limite = 60_000_000) {
+export async function get(canal: Canal, host: string, caminho: string, agente: string, raizes: Raizes, limite = 60_000_000) {
   try {
     const t = await conecta(canal, host, raizes);
     await t.enviar(Buffer.from(`GET ${caminho} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: ${agente}\r\nAccept: application/json\r\nAccept-Encoding: gzip\r\nConnection: close\r\n\r\n`));
