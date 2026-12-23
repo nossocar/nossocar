@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
-from . import coletor, prodes
+from . import coletor, credito, prodes
 from .carimbo import carimbar
 from .carteira import acompanhar, ler_lista
 from .empacotar import empacotar, estado, portal, regiao
@@ -54,6 +54,11 @@ def main():
     a = s.add_parser("prodes", help="baixa o desmatamento medido por satélite (INPE) de um estado")
     a.add_argument("uf")
     a.add_argument("destino")
+    a = s.add_parser("credito", help="confere cada imóvel contra os itens públicos do Manual de Crédito Rural (MCR 2-9)")
+    a.add_argument("origem", nargs="?", default="publico")
+    a.add_argument("--prodes", required=True)
+    a.add_argument("--temas", required=True, help="leitura dos cruzamentos que o Sicar calcula")
+    a.add_argument("--lista", required=True, help="lista oficial do INPE, em CSV comprimido")
     a = s.add_parser("portal", help="monta o site principal, que lê os sites das regiões")
     a.add_argument("destino")
     a.add_argument("--web", default="web")
@@ -126,6 +131,10 @@ def main():
         return 0
     if o.cmd == "prodes":
         print(prodes.baixar(o.uf.upper(), o.destino), "polígonos")
+        return 0
+    if o.cmd == "credito":
+        c = credito.cruzar(o.origem, o.prodes, o.temas, o.lista)
+        print(json.dumps({"uf": c["uf"], **c["total"], "conferencia": c["conferencia"]}, ensure_ascii=False))
         return 0
     if o.cmd == "portal":
         portal(o.web, o.destino)

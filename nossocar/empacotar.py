@@ -106,6 +106,15 @@ def estado(origem, destino):
     shutil.rmtree(b, ignore_errors=True)
     os.makedirs(b)
     _grava(os.path.join(b, "lotes.json"), json.dumps({"lotes": dados(origem, b, True)}, separators=(",", ":")), False)
+    v1, p = os.path.join(origem, "v1"), os.path.join(origem, "v1", "credito.json")
+    c = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None
+    if c and c["raiz"] == r["raiz"]:            # só entra se foi calculado sobre esta mesma publicação
+        os.makedirs(os.path.join(b, "c"))
+        shutil.copyfile(p, os.path.join(b, "credito.json"))
+        for i, m in enumerate(c["municipios"]):
+            with open(os.path.join(v1, "credito", m[0] + ".json"), encoding="utf-8") as f:
+                _grava(os.path.join(b, "c", f"{i}.json"), f.read(), True)
+        r["credito"] = {**c["total"], "conferencia": c["conferencia"], "lista": c["fontes"]["lista_inpe"][0]}
     _grava(os.path.join(b, "resumo.json"), json.dumps(r, ensure_ascii=False, separators=(",", ":")), False)
     return b
 

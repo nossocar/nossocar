@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 3             # poucos pedidos ao mesmo tempo: o TerraBrasilis é um serviço público
+      max-parallel: 4             # poucos pedidos ao mesmo tempo: o TerraBrasilis é um serviço público
       matrix:
         uf: ${{ fromJSON(inputs.ufs || '["BA","MG","PA","MT","CE","MA","GO","TO","PE","PI","RS","PB","RN","AM","AC","RO","SC","PR","MS","SE","AL","SP","ES","RR","RJ","AP","DF"]') }}
     steps:
@@ -27,12 +27,17 @@ jobs:
         with: { python-version: "3.13" }
       - run: python -m nossocar prodes "${{ matrix.uf }}" "/tmp/prodes/${{ matrix.uf }}.gz"
       - name: Guardar no ramo
+        env: { TOKEN: "${{ github.token }}" }
         run: |
-          git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
+          uf="${{ matrix.uf }}"
           for t in 1 2 3 4 5 6 7 8; do
-            git fetch -q --depth 1 origin prodes && git worktree remove -f /tmp/ramo 2>/dev/null; git worktree add -q -f -B prodes /tmp/ramo FETCH_HEAD
-            cp "/tmp/prodes/${{ matrix.uf }}.gz" /tmp/ramo/ && git -C /tmp/ramo add "${{ matrix.uf }}.gz"
-            git -C /tmp/ramo diff --cached --quiet && exit 0
-            git -C /tmp/ramo commit -qm "PRODES de ${{ matrix.uf }} em $(date -u +%F)" && git -C /tmp/ramo push -q origin prodes && exit 0
-            sleep $((RANDOM % 20 + 5))
-          done; exit 1
+            rm -rf /tmp/ramo
+            git clone -q --depth 1 --filter=blob:none --no-checkout -b prodes "https://x-access-token:$TOKEN@github.com/${{ github.repository }}" /tmp/ramo || { sleep 10; continue; }
+            cd /tmp/ramo && git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
+            git reset -q && cp "/tmp/prodes/$uf.gz" . && git add "$uf.gz"
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -qm "PRODES de $uf em $(date -u +%F)"
+            if git push -q origin prodes; then exit 0; fi
+            cd / && sleep $((RANDOM % 20 + 5))
+          done
+          exit 1

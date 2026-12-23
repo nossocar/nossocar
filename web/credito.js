@@ -1,0 +1,50 @@
+"use strict";
+/* Crédito rural: lê o arquivo de um município (ver nossocar/credito.py) e diz, em palavras, o que o Manual de Crédito Rural
+   manda conferir em cada imóvel (MCR 2-9). Mostra fatos e datas; não decide se o crédito sai. */
+const Credito = (() => {
+  const LIMITE = { amazonia: 62500, caatinga: 20000, cerrado: 50000, "mata-atlantica": 20000, pampa: 20000, pantanal: 50000 };
+  const BIOMAS = ["amazonia", "caatinga", "cerrado", "mata-atlantica", "pampa", "pantanal"], NOME = ["Amazônia", "Caatinga", "Cerrado", "Mata Atlântica", "Pampa", "Pantanal"];
+  const PRAZOS = [["Acima de 15 módulos fiscais", "2027-01-04"], ["De 4 a 15 módulos", "2027-07-01"], ["Até 4 módulos", "2028-01-03"], ["Assentamentos e comunidades", "2028-01-03"]];
+  const TEMAS = [
+    ["Terra indígena", 7, "A regra veda o crédito em terra homologada, regularizada ou reserva, salvo para quem é da comunidade."],
+    ["Unidade de conservação", 5, "A regra veda o crédito, salvo se a atividade respeita o plano de manejo da unidade."],
+    ["Território quilombola", 8, "A regra veda o crédito em território titulado, salvo para quem é do grupo."],
+    ["Área embargada", 10, "A regra veda o crédito quando o embargo é por desmatamento ilegal e está na lista do Ibama. Há exceções para recuperar a área."],
+    ["Terras da União", 14, "Se for floresta pública ainda sem destinação, a regra veda o crédito. Há exceções, como o imóvel registrado em cartório."]];
+  const dia = d => d.split("-").reverse().join("/"), ha = m2 => { const h = m2 / 1e4; return h.toLocaleString("pt-BR", { maximumFractionDigits: h < 10 ? 2 : h < 100 ? 1 : 0 }) + " ha" };
+  const lerLista = t => [...new Set(t.toUpperCase().replace(/([0-9A-F])\.(?=[0-9A-F])/g, "$1").match(/[A-Z]{2}-\d{7}-[0-9A-F]{32}/g) || [])];
+
+  /* Procura um código no arquivo do município. null = não está na base. */
+  function achar(arq, cod) {
+    const alvo = cod.slice(11, 11 + arq.k); let a = 0, b = arq.cod.length / arq.k - 1;
+    while (a <= b) {
+      const m = a + b >> 1, v = arq.cod.substr(m * arq.k, arq.k);
+      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0]; return { codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
+      v < alvo ? a = m + 1 : b = m - 1;
+    }
+    return null;
+  }
+
+  /* Tudo o que o banco olharia neste imóvel. quando: "agora" ou a data em que a regra passa a valer. */
+  function pontos(r) {
+    const p = [];
+    if (r.sit === "CA" || r.sit === "SU") p.push({ item: 3, quando: "agora", titulo: r.sit === "CA" ? "Cadastro cancelado" : "Cadastro suspenso", texto: "A regra veda o crédito enquanto o cadastro estiver assim." });
+    r.temas.forEach((v, i) => v > 0 && p.push({ item: TEMAS[i][1], quando: "agora", titulo: `${TEMAS[i][0]}: ${ha(v)}`, texto: TEMAS[i][2] + (v < 1000 ? " Aqui o toque é menor que 0,1 ha e pode ser só encontro de limites." : ""), m2: v }));
+    if (r.acima || r.oficial) {
+      const somas = r.prodes.map(([b, ...a]) => [b, a.reduce((s, x) => s + x[1], 0)]).filter(([b, v]) => v > LIMITE[BIOMAS[b]]), v = Math.max(r.oficial, r.prodes.reduce((s, [, ...a]) => s + a.reduce((t, x) => t + x[1], 0), 0)), anos = r.prodes.flatMap(([, ...a]) => a.map(x => x[0]));
+      p.push({ item: 17, quando: PRAZOS[r.porte][1], m2: v, titulo: `Vegetação derrubada depois de julho de 2019: ${ha(v)}`,
+        texto: `${somas.length ? `Passa do limite de ${ha(LIMITE[BIOMAS[somas[0][0]]])} (${NOME[somas[0][0]]}). ` : ""}${r.oficial ? "Está na lista oficial do INPE. " : ""}A partir de ${dia(PRAZOS[r.porte][1])}, para este tamanho de imóvel, o banco pede um documento: autorização de supressão, projeto de recuperação ou adesão ao PRA, termo de compromisso, TAC ou laudo que mostre o contrário.${anos.length ? ` O satélite viu em ${[...new Set(anos)].sort().join(", ")}.` : ""}` });
+    } else if (r.prodes.length) {
+      const v = r.prodes.reduce((s, [, ...a]) => s + a.reduce((t, x) => t + x[1], 0), 0);
+      p.push({ item: 17, quando: null, m2: v, titulo: `Vegetação derrubada depois de julho de 2019: ${ha(v)}`, texto: "Fica abaixo do limite que faz o banco pedir documento." });
+    }
+    return p;
+  }
+  const grupo = r => { if (!r) return "fora"; const p = pontos(r); return p.some(x => x.quando === "agora") ? "agora" : p.some(x => x.quando) ? "documento" : "nada" };
+  const csv = itens => ["codigo;resultado;itens_do_MCR_2-9;detalhes;exigido_a_partir_de"].concat(itens.map(({ codigo, r }) => {
+    const p = r ? pontos(r).filter(x => x.quando) : [], d = p.filter(x => x.quando !== "agora")[0];
+    return [codigo, { fora: "não está na base", agora: "conferir agora", documento: "vai precisar de documento", nada: "nada consta" }[grupo(r)], p.map(x => x.item).join(", "), p.map(x => x.titulo).join(" | "), d ? dia(d.quando) : ""].join(";");
+  })).join("\r\n");
+  return { LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, grupo, csv, ha, dia };
+})();
+if (typeof module !== "undefined") module.exports = Credito;

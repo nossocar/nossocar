@@ -31,6 +31,9 @@ def leitor(origem):
     ordem, guardado = {}, {}
 
     def ler(p):
+        if p.startswith("credito/"):
+            i = [m[0] for m in json.loads(cru("credito.json"))["municipios"]].index(p[8:15])
+            return gzip.decompress(cru(f"c/{i}.json.gz"))
         ibge = p.split("/")[1][:7] if re.match(r"(imoveis|municipios|mapas|historico|contornos|cruzamentos)/\d{7}", p) else None
         if not ibge:
             return gzip.decompress(cru(p + ".gz")) if p.endswith("-arquivos.json") else cru(p)
@@ -126,6 +129,14 @@ def verificar(origem, amostra=None):
             erros.append(f"{p}: conteúdo diferente do publicado")
     for m in falta.values():
         registros(m)
+    try:
+        c = json.loads(ler("credito.json"))
+    except OSError:
+        c = None
+    if c and c["raiz"] == man["raiz"]:          # o cruzamento com o crédito rural, se foi feito sobre esta publicação
+        for i, h, _ in c["municipios"]:
+            if i in escolhidos and sha(ler(f"credito/{i}.json")) != h:
+                erros.append(f"credito/{i}.json: conteúdo diferente do publicado")
     return erros, {"execucoes": len(linhas), "publicacao": atual["publicacao"], "ultima_execucao": atual["ultima_execucao"],
                    "arquivos": n_arq, "registros": n_reg}
 

@@ -1,0 +1,285 @@
+"""Crédito rural: os fatos públicos que o banco precisa olhar em cada imóvel, segundo o Manual de Crédito Rural (MCR 2-9).
+
+    python -m nossocar credito publico --prodes SC.gz --temas temas.gz --lista mcr-inpe.csv.gz
+
+- Cruzamentos que o próprio Sicar calcula (terra indígena, unidade de conservação, quilombo, embargo, terras da União).
+- Item 17: vegetação nativa derrubada depois de 31/07/2019, medida pelo PRODES (INPE) dentro do contorno de cada imóvel.
+  O INPE publica essa lista para imóveis acima de 15 módulos fiscais. Aqui a mesma conta é feita para todos os tamanhos, e a
+  lista oficial serve de prova: `conferencia` diz em quantos imóveis os dois resultados concordam.
+
+Mostra fatos e a data em que a regra passa a valer. Não decide se o crédito sai, e sobreposição não prova irregularidade."""
+import csv
+import gzip
+import hashlib
+import json
+import math
+import os
+import shutil
+from concurrent.futures import ProcessPoolExecutor
+
+from . import geo
+from .modelo import GEOM, MOD, SIT, TIPO, sha
+from .prodes import ORDEM
+from .publicar import LISTA_SIT, gravar, ler_particoes
+
+DEPOIS = "2019-07-31"
+LIMITE = {"amazonia": 62500, "cerrado": 50000, "pantanal": 50000, "mata-atlantica": 20000, "pampa": 20000, "caatinga": 20000}      # m²
+FAIXA = 60.0            # m: desmatamento que só encosta na borda, por dentro, não conta (nota técnica do INPE)
+TEMAS = ["area_indigena", "unidade_conservacao", "quilombo", "area_embargada", "terras_da_uniao"]
+PRAZOS = [["acima de 15 módulos", "2027-01-04"], ["de 4 a 15 módulos", "2027-07-01"], ["até 4 módulos", "2028-01-03"],
+          ["assentamento ou comunidade", "2028-01-03"]]
+CELULA = 0.02
+csv.field_size_limit(10 ** 8)     # a lista traz os códigos de todos os polígonos numa coluna só
+_ind = _pol = _temas = _lista = _ate = None
+
+
+def classe(tipo, mod):
+    """Posição em PRAZOS: quando o item 17 passa a valer para este imóvel."""
+    return 3 if tipo in ("AST", "PCT") else 0 if (mod or 0) > 150000 else 1 if (mod or 0) > 40000 else 2
+
+
+def ler_temas(caminho, uf):
+    """Leitura dos cruzamentos do Sicar: a ficha na primeira linha, depois cada resposta como veio. Devolve {código: [m² por tema]}."""
+    r = {}
+    with gzip.open(caminho, "rb") as f:
+        ficha = json.loads(f.readline())
+        for nome, n, h in ficha["lotes"]:
+            linha = f.readline()
+            if hashlib.sha256(linha).hexdigest() != h:
+                raise ValueError(f"cruzamentos do Sicar: a resposta de {nome} foi alterada")
+            t = nome.split(":")[1]
+            for x in json.loads(linha)["features"]:
+                p = x["properties"]
+                c = p["cod_imovel"]
+                if c[:2] == uf:
+                    r.setdefault(c, [0] * len(TEMAS))[TEMAS.index(t)] = round((p["sobreposicao_" + t] or 0) * 1e4)
+    return r, ficha["data"]
+
+
+def ler_lista(caminho, uf):
+    """Lista oficial do INPE para imóveis acima de 15 módulos: {código: {bioma: {ano: m²}}}."""
+    r, quando = {}, ""
+    with gzip.open(caminho, "rt", encoding="utf-8-sig", newline="") as f:
+        for x in csv.DictReader(f, delimiter=";"):
+            x = {k.strip(): (v or "").strip() for k, v in x.items() if k}
+            quando = max(quando, x["data_processamento"][:10])
+            if x["cod_imovel"][:2] == uf:
+                b = x["bioma"].lower().replace("ô", "o").replace("â", "a").replace(" ", "-")
+                r.setdefault(x["cod_imovel"], {})[b] = {int(k[7:11]): round(float(v.replace(",", ".")) * 1e4)
+                                                       for k, v in x.items() if k.startswith("prodes_") and v and float(v.replace(",", "."))}
+    return r, quando
+
+
+def abrir(prodes, temas, lista):
+    """Prepara cada processo: polígonos do PRODES depois do marco, por quadrado do mapa."""
+    global _ind, _pol, _temas, _lista, _ate
+    _ind, _pol, _temas, _lista, _ate = {}, [], temas, lista, {}
+    with gzip.open(prodes, "rt", encoding="utf-8") as f:
+        for linha in f:
+            ano, dia, desenho, bioma = json.loads(linha)
+            if not ano or ano < 2019 or (dia or f"{ano}-01-01") <= DEPOIS:
+                continue
+            _ate[ORDEM[bioma]] = max(_ate.get(ORDEM[bioma], 0), ano)      # até que ano o serviço público já publicou
+            p = geo.decodificar(desenho, 5)
+            cx = geo.limites(p)
+            for i in range(math.floor(cx[0] / CELULA), math.floor(cx[2] / CELULA) + 1):
+                for j in range(math.floor(cx[1] / CELULA), math.floor(cx[3] / CELULA) + 1):
+                    _ind.setdefault((i, j), []).append(len(_pol))
+            _pol.append((ano, bioma, cx, [a for q in p for a in q]))
+
+
+def _linhas(aneis, y0, passo, n):
+    """Onde cada linha horizontal cruza os contornos, já em pares de entrada e saída."""
+    r = [[] for _ in range(n)]
+    for anel in aneis:
+        xa, ya = anel[0]
+        for xb, yb in anel[1:]:
+            if ya != yb:
+                (x1, y1, x2, y2) = (xa, ya, xb, yb) if ya < yb else (xb, yb, xa, ya)
+                a, b = max(0, math.ceil((y1 - y0) / passo - .5)), min(n, math.ceil((y2 - y0) / passo - .5))
+                if a < b:
+                    m = (x2 - x1) / (y2 - y1)
+                    x = x1 + (y0 + (a + .5) * passo - y1) * m
+                    for k in range(a, b):
+                        r[k].append(x)
+                        x += m * passo
+            xa, ya = xb, yb
+    for v in r:
+        v.sort()
+    return r
+
+
+def _metros(y):
+    """Metros por grau de longitude e de latitude, no elipsoide."""
+    s = math.sin(math.radians(y))
+    w = 1 - geo._E2 * s * s
+    return math.radians(1) * geo._A / math.sqrt(w) * math.cos(math.radians(y)), math.radians(1) * geo._A * (1 - geo._E2) / w ** 1.5
+
+
+def _fundo(aneis, pontos, kx, ky):
+    """Algum destes pontos está a mais de 60 m da borda do imóvel?"""
+    for x, y in pontos:
+        perto = False
+        for anel in aneis:
+            xa, ya = (anel[0][0] - x) * kx, (anel[0][1] - y) * ky
+            for xb, yb in anel[1:]:
+                xb, yb = (xb - x) * kx, (yb - y) * ky
+                if not (min(xa, xb) > FAIXA or max(xa, xb) < -FAIXA or min(ya, yb) > FAIXA or max(ya, yb) < -FAIXA):
+                    dx, dy = xb - xa, yb - ya
+                    d = dx * dx + dy * dy
+                    t = 0 if not d else max(0, min(1, -(xa * dx + ya * dy) / d))
+                    if (xa + t * dx) ** 2 + (ya + t * dy) ** 2 <= FAIXA * FAIXA:
+                        perto = True
+                        break
+                xa, ya = xb, yb
+            if perto:
+                break
+        if not perto:
+            return True
+    return False
+
+
+def comum(imovel, cx, pol, cp):
+    """Área em m² do desmatamento dentro do imóvel; 0 se só encosta na borda."""
+    y0, y1 = max(cx[1], cp[1]), min(cx[3], cp[3])
+    if y1 <= y0:
+        return 0
+    n = max(24, min(240, math.ceil((y1 - y0) * 111000 / 6)))
+    passo = (y1 - y0) / n
+    a, d = _linhas(imovel, y0, passo, n), _linhas(pol, y0, passo, n)
+    soma, trechos = 0.0, []
+    for k in range(n):
+        u, v = a[k], d[k]
+        if not u or not v:
+            continue
+        i = j = 0
+        larg = 0.0
+        while i + 1 < len(u) and j + 1 < len(v):
+            e, s = max(u[i], v[j]), min(u[i + 1], v[j + 1])
+            if e < s:
+                larg += s - e
+                trechos.append((s - e, e, y0 + (k + .5) * passo))
+            if u[i + 1] < v[j + 1]:
+                i += 2
+            else:
+                j += 2
+        if larg:
+            kx, ky = _metros(y0 + (k + .5) * passo)
+            soma += larg * kx * ky * passo
+    if soma < 1:
+        return 0
+    kx, ky = _metros((y0 + y1) / 2)
+    trechos.sort(reverse=True)
+    passa = max(1, len(trechos) // 40)
+    for larg, e, y in trechos[:8] + trechos[8::passa]:
+        m = max(1, min(12, int(larg * kx / 40)))
+        if _fundo(imovel, [(e + larg * (q + .5) / m, y) for q in range(m)], kx, ky):
+            return soma
+    return 0
+
+
+def imovel(r):
+    """Desmatamento depois do marco dentro de um imóvel: {bioma: {ano: m²}}."""
+    p = geo.decodificar(r[GEOM]) if r[GEOM] else None
+    if not p:
+        return {}
+    cx, perto = geo.limites(p), set()       # contorno que se cruza também é medido, como faz o INPE
+    if cx[0] < geo.BRASIL[0] or cx[1] < geo.BRASIL[1] or cx[2] > geo.BRASIL[2] or cx[3] > geo.BRASIL[3]:
+        return {}
+    for i in range(math.floor(cx[0] / CELULA), math.floor(cx[2] / CELULA) + 1):
+        for j in range(math.floor(cx[1] / CELULA), math.floor(cx[3] / CELULA) + 1):
+            perto.update(_ind.get((i, j), ()))
+    if not perto:
+        return {}
+    aneis, soma = [a for q in p for a in q], {}
+    for k in sorted(perto):
+        ano, bioma, cp, pol = _pol[k]
+        if cp[0] < cx[2] and cp[2] > cx[0] and cp[1] < cx[3] and cp[3] > cx[1]:
+            m = comum(aneis, cx, pol, cp)
+            if m:
+                b = soma.setdefault(bioma, {})
+                b[ano] = b.get(ano, 0) + m
+    return {b: {a: round(v) for a, v in sorted(x.items())} for b, x in sorted(soma.items())}
+
+
+def acima(soma):
+    """O desmatamento passa do limite que faz o banco pedir documento, em algum bioma?"""
+    return any(sum(a.values()) > LIMITE[ORDEM[b]] for b, a in soma.items())
+
+
+def municipio(tarefa):
+    """Um arquivo por município, com todos os imóveis: quem não tem nada também aparece, para a resposta "nada consta" ter prova.
+    Cada código entra só com o começo (`k` letras, o bastante para não se repetir no município): o arquivo fica pequeno."""
+    ibge, v1 = tarefa
+    regs = sorted(ler_particoes(os.path.join(v1, "imoveis", ibge)).items())
+    n = 10
+    while len({c[11:11 + n] for c, _ in regs}) < len(regs):
+        n += 2
+    x, sit, cls = {}, [], []
+    t = {"temas": [0] * len(TEMAS), "acima": [0] * 4, "acima_m2": [0] * 4, "situacao": 0, "conferencia": [0] * 4, "fora": [], "ha": [], "ex": {}}
+    for c, r in regs:
+        q, tema, vale = classe(r[TIPO], r[MOD]), _temas.get(c), r[SIT] != "CA"
+        s = imovel(r) if vale else {}
+        lim, lista = acima(s), _lista.get(c, {})
+        nosso, oficial = sum(sum(a.values()) for a in s.values()), sum(sum(a.values()) for a in lista.values())
+        sit.append(str(LISTA_SIT.index(r[SIT])))
+        cls.append(str(q))
+        t["situacao"] += r[SIT] in ("CA", "SU")     # item 3: sem crédito enquanto o cadastro estiver cancelado ou suspenso
+        if q == 0 and vale and r[TIPO] == "IRU" and (lim or oficial):    # a mesma população da lista do INPE, e os mesmos anos
+            iguais = {b: sum(v for a, v in x.items() if a <= _ate.get(b, 0)) for b, x in lista.items()}
+            deles = any(v > LIMITE[b] for b, v in iguais.items())
+            k = 0 if lim and deles else 1 if deles else 2 if lim else 3
+            t["conferencia"][k] += 1
+            if k == 0:
+                t["ha"].append([nosso, sum(iguais.values())])
+            elif k < 3 and len(t["fora"]) < 20:
+                t["fora"].append([c, nosso, sum(iguais.values())])
+        if tema or s or oficial:
+            x[c[11:11 + n]] = [tema or 0, [[b, *[[a, v] for a, v in y.items()]] for b, y in s.items()] or 0, int(lim), oficial]
+        for i, v in enumerate(tema or ()):
+            t["temas"][i] += v > 0
+        tipo = "3" if r[SIT] in ("CA", "SU") else f"t{max(range(5), key=lambda i: tema[i])}" if tema and max(tema) >= 1000 else f"d{q}" if lim or oficial else "nada"
+        t["ex"].setdefault(tipo, c)
+        if lim or oficial and vale:
+            t["acima"][q] += 1
+            t["acima_m2"][q] += max(nosso, oficial)
+    txt = json.dumps({"ibge": ibge, "k": n, "cod": "".join(c[11:11 + n] for c, _ in regs), "sit": "".join(sit), "porte": "".join(cls), "x": x},
+                     ensure_ascii=False, separators=(",", ":")) + "\n"
+    gravar(os.path.join(v1, "credito", ibge + ".json"), txt)
+    return ibge, sha(txt), t
+
+
+def exemplos(res, ordem):
+    """Até dois imóveis de cada caso, de municípios diferentes, para quem quiser experimentar sem ter uma lista."""
+    r, usados = {}, set()
+    for i in ordem[len(ordem) // 3:] + ordem[:len(ordem) // 3]:
+        for tipo, c in sorted(res[i][1]["ex"].items()):
+            if len(r.setdefault(tipo, [])) < 2 and i not in usados:
+                r[tipo].append(c)
+                usados.add(i)
+    return [c for t in sorted(r) for c in r[t]]
+
+
+def cruzar(pasta, prodes, temas, lista, processos=None):
+    v1 = os.path.join(pasta, "v1")
+    atual = json.load(open(os.path.join(v1, "atual.json"), encoding="utf-8"))
+    man = json.load(open(os.path.join(v1, f"publicacoes/{atual['publicacao']:06d}.json"), encoding="utf-8"))
+    dt, dia_temas = ler_temas(temas, man["uf"])
+    dl, dia_lista = ler_lista(lista, man["uf"])
+    shutil.rmtree(os.path.join(v1, "credito"), ignore_errors=True)
+    ordem = [m["ibge"] for m in man["municipios"]]
+    with ProcessPoolExecutor(processos, initializer=abrir, initargs=(prodes, dt, dl)) as ex:
+        res = {i: (h, t) for i, h, t in ex.map(municipio, [(i, v1) for i in sorted(ordem, key=lambda i: -next(m["n"] for m in man["municipios"] if m["ibge"] == i))])}
+    soma = lambda c: [sum(v) for v in zip(*(res[i][1][c] for i in ordem))]
+    digest = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
+    erro = sorted(abs(a - b) / b for i in ordem for a, b in res[i][1]["ha"])
+    c = {"formato": 1, "uf": man["uf"], "publicacao": man["publicacao"], "data": man["data"], "raiz": man["raiz"], "temas": TEMAS, "biomas": ORDEM,
+         "limites_m2": LIMITE, "prazos": PRAZOS, "depois_de": DEPOIS,
+         "fontes": {"prodes": digest(prodes), "sicar": [dia_temas, digest(temas)], "lista_inpe": [dia_lista, digest(lista)]},
+         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}},
+         "conferencia": {**dict(zip(("iguais", "so_inpe", "so_nossocar", "ano_que_falta"), soma("conferencia"))), "diferenca_mediana": round(erro[len(erro) // 2], 5) if erro else None},
+         "divergencias": [x for i in ordem for x in res[i][1]["fora"]][:200],
+         "exemplos": exemplos(res, ordem),
+         "municipios": [[i, res[i][0], sum(res[i][1]["acima"])] for i in ordem]}
+    gravar(os.path.join(v1, "credito.json"), json.dumps(c, ensure_ascii=False, separators=(",", ":")) + "\n")
+    return c

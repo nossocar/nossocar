@@ -1,8 +1,8 @@
 /* Depois da primeira visita, o site abre sem internet com a última publicação vista. */
-const CASCA = "casca-4";
+const CASCA = "casca-5";
 /* Cada base (v1/ solta ou um estado de um site de região) tem a própria gaveta. */
 const gaveta = p => { const m = /\/(dados-[a-z-]+\/[a-z]{2}|v1)\/(.+)$/.exec(p); return m && ["base:" + m[1], m[2]] };
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CASCA).then(c => c.addAll(["./", "nucleo.js", "qr.js", "pergunta.js", "mapa3d.js", "app.js", "desempenho.json", "app.webmanifest", "icone.svg"]))) });
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CASCA).then(c => c.addAll(["./", "nucleo.js", "qr.js", "pergunta.js", "mapa3d.js", "credito.js", "app.js", "desempenho.json", "app.webmanifest", "icone.svg"]))) });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CASCA && !n.startsWith("base:")).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 const guarda = async (nome, req, res) => { if (res.ok) await (await caches.open(nome)).put(req, res.clone()); return res };
 const rede = (nome, req) => fetch(req, { cache: "no-store" }).then(r => guarda(nome, req, r)).catch(async () => (await caches.match(req)) || Response.error());
@@ -16,7 +16,7 @@ self.addEventListener("fetch", e => {
       return guarda(g[0], e.request, r);
     } catch { return (await caches.match(e.request)) || Response.error() }
   })());
-  else if (g && g[1] === "diario.txt" || u.pathname.endsWith("/indice.json")) e.respondWith(rede(g ? g[0] : CASCA, e.request));
+  else if (g && /^(?:diario\.txt|credito\.json)$/.test(g[1]) || u.pathname.endsWith("/indice.json")) e.respondWith(rede(g ? g[0] : CASCA, e.request));
   else if (g) e.respondWith((async () => (await caches.match(e.request)) || guarda(g[0], e.request, await fetch(e.request)))());
   else e.respondWith(fetch(e.request).then(r => guarda(CASCA, e.request, r)).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === "navigate" ? caches.match("./") : Response.error())));
 });
