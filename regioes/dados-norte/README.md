@@ -1,10 +1,9 @@
-# NossoCAR: dados da região Norte
+# NossoCAR: Norte
 
-Base pública do Cadastro Ambiental Rural dos estados AC, AM, AP, PA, RO, RR e TO, lida do Sicar todo dia por um processo automático.
+Arquivos gerados automaticamente pelo projeto [NossoCAR](https://github.com/nossocar/nossocar).
 
 - `diarios/`: o diário de cada estado. Cada linha carrega a impressão digital da anterior, e o histórico do Git é uma segunda testemunha.
 - [Bases publicadas](../../releases/tag/estado): a publicação completa de cada estado, com as provas.
-- Site de dados: lido pelo [portal do NossoCAR](https://nossocar.github.io/nossocar/).
 
-O código, as regras e a documentação ficam em [nossocar/nossocar](https://github.com/nossocar/nossocar).
-Os dados são do Sicar, publicados pelo órgão oficial. O NossoCAR não representa o governo nem altera os registros.
+Os dados são públicos e pertencem aos órgãos que os publicam. As fontes e os créditos estão na [documentação](https://github.com/nossocar/nossocar/blob/main/docs/VISAO.md).
+O NossoCAR não representa o governo nem altera os registros.
