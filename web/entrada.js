@@ -184,7 +184,7 @@ mundo.addEventListener("pointerleave", e => { if (!puxa && e.pointerType === "mo
 addEventListener("pointermove", e => corpo.classList.toggle("cursor-fino", e.pointerType === "mouse"), { passive: true });
 
 /* ---------- para onde ir ---------- */
-let pilha = [], vez = 0, listaAtual = null, pontosLista = [];
+let pilha = [], vez = 0, listaAtual = null, listaNoPonto = false, pontosLista = [];
 const endereco = d => !d || d.tipo === "casa" ? "" : d.tipo === "imovel" ? d.cod : d.tipo === "municipio" ? `${d.uf}-${d.ibge}` : d.tipo === "estado" ? d.uf : "lista";
 const ler = () => { const h = decodeURIComponent(location.hash.slice(1)), c = N.lerLista(h)[0], m = /^([a-z]{2})(?:-(\d{7}))?$/i.exec(h), uf = m?.[1].toLowerCase(); return c ? { tipo: "imovel", cod: c } : m && NOME_UF[uf] ? m[2] ? { tipo: "municipio", uf, ibge: m[2] } : { tipo: "estado", uf } : h === "lista" && listaAtual ? { tipo: "lista", cods: listaAtual } : { tipo: "casa" } };
 /* O endereço muda junto: dá para voltar com o botão do navegador e mandar o link. Uma lista nunca vai para o endereço. */
@@ -288,8 +288,8 @@ async function irEstado({ uf }, eu) {
 }
 
 /* ---------- uma lista de códigos: a situação de todos ao mesmo tempo, sem mandar a lista a ninguém ---------- */
-async function irLista({ cods }, eu) {
-  listaAtual = cods; cena = null; corte = 0; guia(); poeModo("viajando"); falar(`Conferindo ${num(cods.length)} imóveis`, true); globo?.marcar(null); if (globo && modo !== "lista") voar({ ...casa(), torre: .35, ox: (livre()[0] + livre()[2]) / 2 - W / 2, oy: (livre()[1] + livre()[3]) / 2 - H / 2 + 10 }, { ms: 1500 });
+async function irLista({ cods, ponto = cods === listaAtual && listaNoPonto }, eu) {
+  listaAtual = cods; listaNoPonto = ponto; cena = null; corte = 0; guia(); poeModo("viajando"); falar(`Conferindo ${num(cods.length)} imóveis`, true); globo?.marcar(null); if (globo && modo !== "lista") voar({ ...casa(), torre: .35, ox: (livre()[0] + livre()[2]) / 2 - W / 2, oy: (livre()[1] + livre()[3]) / 2 - H / 2 + 10 }, { ms: 1500 });
   const fora = {}; for (const e of await indices().catch(() => [])) for (const c of e.fora || []) fora[c] = e.uf;
   const grupos = new Map(); for (const c of cods) { const uf = fora[c] || c.slice(0, 2).toLowerCase(), k = uf + c.slice(3, 10); if (!grupos.has(k)) grupos.set(k, { uf, ibge: c.slice(3, 10), itens: [] }); grupos.get(k).itens.push({ codigo: c, r: null }) }
   let falhou = 0; const fila = [...grupos.values()], um = async () => { for (let g; g = fila.shift();) { if (eu()) return; try { const E = NOME_UF[g.uf] && await estado(g.uf), m = E && E.man.municipios.find(x => x.ibge === g.ibge); if (!m) continue; Object.assign(g, { nome: m.nome, lo: m.x, la: m.y }); const c = await creditoDe(E, g.ibge); for (const t of g.itens) t.r = c && C.achar(c, t.codigo) } catch { falhou += g.itens.length } } };
@@ -298,11 +298,11 @@ async function irLista({ cods }, eu) {
   const alvo = () => { const xs = pontosLista.map(p => p.lo), ys = pontosLista.map(p => p.la); return pontosLista.length ? { ...enquadra([Math.min(...xs) - .8, Math.min(...ys) - .8, Math.max(...xs) + .8, Math.max(...ys) + .8], .78, 1450), inc: 12, torre: .2 } : { ...casa(), torre: .2 } }; ultimoAlvo = alvo;
   const mostra = () => {
     if (eu()) return; poeModo("lista"); const ordem = { brasa: 0, sol: 1, nao: 2, ok: 3 }; itens.sort((a, b) => ordem[a.cor] - ordem[b.cor] || pos.get(a.codigo) - pos.get(b.codigo)); const lig = { brasa: true, sol: true, ok: true, nao: true };
-    abrirFolha("neutro", `<p id="onde">${plural(gs.length, "município", "municípios")}. A lista não saiu deste aparelho.</p><h2 id="veredito" tabindex="-1">${n.brasa + n.sol ? `${num(n.brasa + n.sol)} de ${num(cods.length)}\nprecisam de atenção` : "Nada para conferir\nna sua lista"}</h2>${falhou ? `<p id="resumo">${plural(falhou, "código não pôde", "códigos não puderam")} ser lido agora. Confira a internet e tente de novo.</p>` : ""}
-    ${faixa(n)}${contas(n, true)}<ul class="linhas" id="l-itens"></ul>${opcoesDeBaixar("Os imóveis à mostra, na ordem da sua lista. O arquivo é montado neste aparelho.")}<p class="nota">São fatos públicos, não uma decisão de crédito. No mapa, cada ponto é um município da lista.</p>`);
+    abrirFolha("neutro", `<p id="onde">${ponto ? gs.filter(g => g.nome).map(g => `${esc(g.nome)} (${g.uf.toUpperCase()})`).join(" e ") : `${plural(gs.length, "município", "municípios")}. A lista não saiu deste aparelho.`}</p><h2 id="veredito" tabindex="-1">${ponto ? `${num(cods.length)} imóveis\nno mesmo ponto` : n.brasa + n.sol ? `${num(n.brasa + n.sol)} de ${num(cods.length)}\nprecisam de atenção` : "Nada para conferir\nna sua lista"}</h2>${ponto ? `<p id="resumo">Os desenhos destes cadastros se cruzam aqui. Toque em um para ver.</p>` : ""}${falhou ? `<p id="resumo">${plural(falhou, "código não pôde", "códigos não puderam")} ser lido agora. Confira a internet e tente de novo.</p>` : ""}
+    ${faixa(n)}${contas(n, true)}<ul class="linhas" id="l-itens"></ul>${opcoesDeBaixar(ponto ? "Os imóveis à mostra, com o desenho. O arquivo é montado neste aparelho." : "Os imóveis à mostra, na ordem da sua lista. O arquivo é montado neste aparelho.")}<p class="nota">São fatos públicos, não uma decisão de crédito.${ponto ? "" : " No mapa, cada ponto é um município da lista."}</p>`);
     const refaz = () => listar($("#l-itens"), itens.filter(t => lig[t.cor]), t => { const [cor, x] = R.curta(t.r); return `<li><button type="button"><i class="${cor}" aria-hidden="true"></i><div><b>${esc(x)}</b><span>${esc(t.g.nome || "Município fora da base")} (${t.g.uf.toUpperCase()}), final ${t.codigo.slice(-6)}</span></div><em></em></button></li>` }, t => t.r && ir({ tipo: "imovel", cod: t.codigo })); refaz();
     for (const b of document.querySelectorAll("#corpo [data-g]")) b.onclick = () => { const g = b.dataset.g; lig[g] = !lig[g]; b.setAttribute("aria-pressed", lig[g]); refaz() };
-    ligarBaixar("nossocar-minha-lista", async diz => { const v = itens.filter(t => lig[t.cor] && t.r).sort((a, b) => pos.get(a.codigo) - pos.get(b.codigo)), por = new Map(), feito = new Map(); for (const t of v) (por.get(t.g) || por.set(t.g, []).get(t.g)).push(t); let k = 0; for (const [g, l] of por) { diz(`Buscando os desenhos: ${++k} de ${plural(por.size, "município", "municípios")}`); const M = await municipio(g.uf, g.ibge), regs = registros(M); for (const t of l) if (regs.has(t.codigo)) feito.set(t, paraArquivo(M, regs.get(t.codigo), t.r)) } return v.map(t => feito.get(t)).filter(Boolean) });
+    ligarBaixar(ponto ? "nossocar-no-ponto" : "nossocar-minha-lista", async diz => { const v = itens.filter(t => lig[t.cor] && t.r).sort((a, b) => pos.get(a.codigo) - pos.get(b.codigo)), por = new Map(), feito = new Map(); for (const t of v) (por.get(t.g) || por.set(t.g, []).get(t.g)).push(t); let k = 0; for (const [g, l] of por) { diz(`Buscando os desenhos: ${++k} de ${plural(por.size, "município", "municípios")}`); const M = await municipio(g.uf, g.ibge), regs = registros(M); for (const t of l) if (regs.has(t.codigo)) feito.set(t, paraArquivo(M, regs.get(t.codigo), t.r)) } return v.map(t => feito.get(t)).filter(Boolean) });
   };
   if (globo) voar(alvo(), { ms: 1700, fim: mostra }); else mostra();
 }
@@ -330,7 +330,7 @@ let pontos = 0;
 async function irPonto([x, y], aqui) {
   const diz = t => $("#recado").textContent = t, eu = ++pontos; diz(aqui ? "Procurando o imóvel onde você está…" : "Procurando neste ponto…");
   try {
-    const { cobre, vizinho } = await noPonto(x, y); if (eu !== pontos || modo !== "casa") return; if (cobre.length) return ir(cobre.length > 1 ? { tipo: "lista", cods: cobre } : { tipo: "imovel", cod: cobre[0] });
+    const { cobre, vizinho } = await noPonto(x, y); if (eu !== pontos || modo !== "casa" && modo !== "abrindo") return; if (cobre.length) return ir(cobre.length > 1 ? { tipo: "lista", cods: cobre, ponto: true } : { tipo: "imovel", cod: cobre[0] });
     diz("Nenhum imóvel do CAR cobre este ponto. "); if (vizinho) { const b = document.createElement("button"); b.type = "button"; b.className = "link"; b.textContent = `Ver o mais próximo, a ${vizinho[0] < 1000 ? plural(Math.max(1, vizinho[0]), "metro", "metros") : (vizinho[0] / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km"}`; b.onclick = () => ir({ tipo: "imovel", cod: vizinho[1] }); $("#recado").append(b) }
   } catch (e) { console.error(e); if (eu === pontos) diz("Não deu para procurar agora. Confira a internet e tente de novo.") }
 }
