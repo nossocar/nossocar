@@ -1,8 +1,9 @@
 """Crédito rural: os fatos públicos que o banco precisa olhar em cada imóvel, segundo o Manual de Crédito Rural (MCR 2-9).
 
-    python -m nossocar credito publico --prodes SC.gz --temas temas.gz --lista mcr-inpe.csv.gz
+    python -m nossocar credito publico --prodes SC.gz --temas temas.gz --lista mcr-inpe.csv.gz --restricoes pasta
 
 - Cruzamentos que o próprio Sicar calcula (terra indígena, unidade de conservação, quilombo, embargo, terras da União).
+- Itens 10 e 14: lista de embargos do Ibama e florestas públicas sem destinação, medidas aqui contra o contorno (ver restricoes.py).
 - Item 17: vegetação nativa derrubada depois de 31/07/2019, medida pelo PRODES (INPE) dentro do contorno de cada imóvel.
   O INPE publica essa lista para imóveis acima de 15 módulos fiscais. Aqui a mesma conta é feita para todos os tamanhos, e a
   lista oficial serve de prova: `conferencia` diz em quantos imóveis os dois resultados concordam.
@@ -18,8 +19,9 @@ import shutil
 from concurrent.futures import ProcessPoolExecutor
 
 from . import geo
-from .modelo import GEOM, MOD, SIT, TIPO, sha
+from .modelo import AREA, GEOM, MOD, SIT, TIPO, sha
 from .prodes import ORDEM
+from .restricoes import fatiar
 from .publicar import LISTA_SIT, gravar, ler_particoes
 
 DEPOIS = "2019-07-31"
@@ -30,7 +32,9 @@ PRAZOS = [["acima de 15 módulos", "2027-01-04"], ["de 4 a 15 módulos", "2027-0
           ["assentamento ou comunidade", "2028-01-03"]]
 CELULA = 0.02
 csv.field_size_limit(10 ** 8)     # a lista traz os códigos de todos os polígonos numa coluna só
-_ind = _pol = _temas = _lista = _ate = None
+LADO = 0.05             # grau: quadrados do índice de embargos e florestas
+MINIMO = 1000           # m²: abaixo de 0,1 ha pode ser só encontro de limites, e não entra na conta (ver relevante)
+_ind = _pol = _temas = _lista = _ate = _emb = _flo = _termo = None
 
 
 def classe(tipo, mod):
@@ -85,8 +89,9 @@ def _linhas_do_prodes(prodes, extra, uf):
                     yield x[:4]
 
 
-def abrir(prodes, extra, uf, temas, lista):
+def abrir(prodes, extra, uf, temas, lista, restricoes=None, caixa=None):
     """Prepara cada processo: polígonos do PRODES depois do marco, por quadrado do mapa."""
+    abrir_restricoes(restricoes, caixa)
     global _ind, _pol, _temas, _lista, _ate
     _ind, _pol, _temas, _lista, _ate = {}, [], temas, lista, {}
     for ano, dia, desenho, bioma in _linhas_do_prodes(prodes, extra, uf):
@@ -99,6 +104,132 @@ def abrir(prodes, extra, uf, temas, lista):
             for j in range(math.floor(cx[1] / CELULA), math.floor(cx[3] / CELULA) + 1):
                 _ind.setdefault((i, j), []).append(len(_pol))
         _pol.append((ano, bioma, cx, [a for q in p for a in q]))
+
+
+def _guarda(ind, chave, aneis):
+    cx = geo.limites([aneis])
+    peca = (chave, cx, aneis)
+    for i in range(math.floor(cx[0] / LADO), math.floor(cx[2] / LADO) + 1):
+        for j in range(math.floor(cx[1] / LADO), math.floor(cx[3] / LADO) + 1):
+            ind.setdefault((i, j), []).append(peca)
+
+
+def abrir_restricoes(pasta, caixa=None):
+    """Embargos vigentes com desenho e florestas públicas sem destinação, por quadrado. Só o que passa perto da caixa."""
+    global _emb, _flo, _termo
+    _emb, _flo, _termo = {}, {}, []
+    if not pasta:
+        return
+    x0, y0, x1, y1 = caixa or geo.BRASIL
+    perto = lambda c: c[0] < x1 and c[2] > x0 and c[1] < y1 and c[3] > y0
+    with gzip.open(os.path.join(pasta, "embargos.gz"), "rt", encoding="utf-8") as f:
+        for linha in f:
+            termo, dia, tipo, _, desenho = json.loads(linha)
+            pols = geo.decodificar(desenho, 5)
+            if perto(geo.limites(pols)):
+                _termo.append((termo, dia, tipo, geo.area(pols)))
+                for p in pols:
+                    for q in fatiar(p):
+                        _guarda(_emb, len(_termo) - 1, q)
+    with gzip.open(os.path.join(pasta, "florestas.gz"), "rt", encoding="utf-8") as f:
+        for linha in f:
+            k, desenho = json.loads(linha)
+            p = geo.decodificar(desenho, 5)[0]
+            if perto(geo.limites([p])):
+                _guarda(_flo, k, p)
+
+
+def coberto(aneis, cx, ind):
+    """Quanto do imóvel cai nas peças do índice: {chave: [m², trechos mais largos]} e o m² sem contar duas vezes o que se repete."""
+    pecas = {}
+    for i in range(math.floor(cx[0] / LADO), math.floor(cx[2] / LADO) + 1):
+        for j in range(math.floor(cx[1] / LADO), math.floor(cx[3] / LADO) + 1):
+            for p in ind.get((i, j), ()):
+                c = p[1]
+                if c[0] < cx[2] and c[2] > cx[0] and c[1] < cx[3] and c[3] > cx[1]:
+                    pecas[id(p)] = p
+    if not pecas or cx[3] <= cx[1]:
+        return {}, 0
+    n = max(24, min(240, math.ceil((cx[3] - cx[1]) * 111000 / 12)))
+    passo = (cx[3] - cx[1]) / n
+    imovel = _linhas(aneis, cx[1], passo, n)
+    por, total, trechos = {}, 0.0, [[] for _ in range(n)]
+    largura = [0.0] * n
+    for chave, _, p in pecas.values():
+        m, largos = 0.0, []
+        for k, d in enumerate(_linhas(p, cx[1], passo, n)):
+            u = imovel[k]
+            if not d or not u:
+                continue
+            i = j = 0
+            while i + 1 < len(u) and j + 1 < len(d):
+                e, s = max(u[i], d[j]), min(u[i + 1], d[j + 1])
+                if e < s:
+                    kx, ky = largura[k] or _metros(cx[1] + (k + .5) * passo)
+                    largura[k] = (kx, ky)
+                    m += (s - e) * kx * ky * passo
+                    trechos[k].append((e, s))
+                    largos.append((s - e, e, cx[1] + (k + .5) * passo))
+                if u[i + 1] < d[j + 1]:
+                    i += 2
+                else:
+                    j += 2
+        if m:
+            x = por.setdefault(chave, [0, []])
+            x[0] += m
+            x[1] = sorted(x[1] + largos, reverse=True)[:12]
+    for k, t in enumerate(trechos):
+        t.sort()
+        fim = -999.0
+        soma = 0.0
+        for e, s in t:
+            if s > fim:
+                soma += s - max(e, fim)
+                fim = s
+        if soma:
+            total += soma * largura[k][0] * largura[k][1] * passo
+    return por, total
+
+
+def relevante(area_imovel):
+    """O menor toque que conta: 1% do imóvel, nunca menos de 0,1 ha nem mais de 1 ha."""
+    return max(MINIMO, min(10 * MINIMO, area_imovel / 100))
+
+
+def entra(aneis, m2, area_imovel, area_dele, largos, cy):
+    """A área cai mesmo dentro do imóvel, ou os dois mapas só não coincidem na linha da divisa?
+    Conta se metade dela, ou metade do imóvel, está na sobreposição; se não, precisa passar do corte e entrar mais de 60 m, como na conta do INPE."""
+    if m2 >= 100 and area_dele and m2 >= area_dele / 2 or m2 >= max(MINIMO, area_imovel / 2):
+        return True
+    if m2 < relevante(area_imovel):
+        return False
+    kx, ky = _metros(cy)
+    for larg, e, y in largos:
+        k = max(1, min(12, int(larg * kx / 40)))
+        if _fundo(aneis, [(e + larg * (q + .5) / k, y) for q in range(k)], kx, ky):
+            return True
+    return False
+
+
+def restringe(r):
+    """[m² embargado, [[termo, data, tipo, m²], ...], m² em floresta pública sem destinação, quantos termos], ou None; e se algum embargo toca."""
+    p = geo.decodificar(r[GEOM]) if r[GEOM] else None
+    if not p or not (_emb or _flo):
+        return None, False
+    cx = geo.limites(p)
+    if cx[0] < geo.BRASIL[0] or cx[1] < geo.BRASIL[1] or cx[2] > geo.BRASIL[2] or cx[3] > geo.BRASIL[3]:
+        return None, False
+    aneis = [a for q in p for a in q]
+    cy = (cx[1] + cx[3]) / 2
+    por, emb = coberto(aneis, cx, _emb)
+    toca = bool(por)
+    por = {k: v for k, (v, largos) in por.items() if entra(aneis, v, r[AREA], _termo[k][3], largos, cy)}
+    glebas, flo = coberto(aneis, cx, _flo)
+    flo = round(flo) if entra(aneis, flo, r[AREA], 0, sorted((t for g in glebas.values() for t in g[1]), reverse=True)[:12], cy) else 0
+    if not por and not flo:
+        return None, toca
+    termos = sorted(([*_termo[k][:3], round(v)] for k, v in por.items()), key=lambda t: (t[2] != "d", -t[3], t[0]))
+    return [round(emb) if por else 0, termos[:12], flo, len(termos)], toca
 
 
 def _linhas(aneis, y0, passo, n):
@@ -229,10 +360,16 @@ def municipio(tarefa):
     while len({c[11:11 + n] for c, _ in regs}) < len(regs):
         n += 2
     x, sit, cls = {}, [], []
-    t = {"temas": [0] * len(TEMAS), "acima": [0] * 4, "acima_m2": [0] * 4, "situacao": 0, "conferencia": [0] * 4, "fora": [], "ha": [], "ex": {}}
+    t = {"temas": [0] * len(TEMAS), "acima": [0] * 4, "acima_m2": [0] * 4, "situacao": 0, "conferencia": [0] * 4, "fora": [], "ha": [], "ex": {},
+         "restricoes": [0] * 6}      # imóveis: embargo do Ibama, dos quais por desmatamento, floresta; embargo nas duas fontes, só Ibama, só Sicar
     for c, r in regs:
         q, tema, vale = classe(r[TIPO], r[MOD]), _temas.get(c), r[SIT] != "CA"
         s = imovel(r) if vale else {}
+        rest, toca = restringe(r) if vale else (None, False)
+        if (_emb or _flo) and vale:
+            ib, sic = bool(rest and rest[3]), bool(tema and tema[3] >= MINIMO)
+            for i, v in enumerate((ib, ib and any(x[2] == "d" for x in rest[1]), bool(rest and rest[2]), toca and sic, ib and not sic, sic and not toca)):
+                t["restricoes"][i] += v
         lim, lista = acima(s), _lista.get(c, {})
         nosso, oficial = sum(sum(a.values()) for a in s.values()), sum(sum(a.values()) for a in lista.values())
         sit.append(str(LISTA_SIT.index(r[SIT])))
@@ -247,11 +384,11 @@ def municipio(tarefa):
                 t["ha"].append([nosso, sum(iguais.values())])
             elif k < 3 and len(t["fora"]) < 20:
                 t["fora"].append([c, nosso, sum(iguais.values())])
-        if tema or s or oficial:
-            x[c[11:11 + n]] = [tema or 0, [[b, *[[a, v] for a, v in y.items()]] for b, y in s.items()] or 0, int(lim), oficial]
+        if tema or s or oficial or rest:
+            x[c[11:11 + n]] = [tema or 0, [[b, *[[a, v] for a, v in y.items()]] for b, y in s.items()] or 0, int(lim), oficial] + ([rest] if rest else [])
         for i, v in enumerate(tema or ()):
             t["temas"][i] += v > 0
-        tipo = "3" if r[SIT] in ("CA", "SU") else f"t{max(range(5), key=lambda i: tema[i])}" if tema and max(tema) >= 1000 else f"d{q}" if lim or oficial else "nada"
+        tipo = "3" if r[SIT] in ("CA", "SU") else "ibama" if rest and rest[3] and rest[1][0][2] == "d" else "floresta" if rest and rest[2] >= 1e5 else f"t{max(range(5), key=lambda i: tema[i])}" if tema and max(tema) >= 1000 else f"d{q}" if lim or oficial else "nada"
         t["ex"].setdefault(tipo, c)
         if lim or oficial and vale:
             t["acima"][q] += 1
@@ -315,7 +452,7 @@ def exemplos(res, ordem):
     return [c for t in sorted(r) for c in r[t]]
 
 
-def cruzar(pasta, prodes, temas, lista, processos=None, extra=None):
+def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=None):
     v1 = os.path.join(pasta, "v1")
     atual = json.load(open(os.path.join(v1, "atual.json"), encoding="utf-8"))
     man = json.load(open(os.path.join(v1, f"publicacoes/{atual['publicacao']:06d}.json"), encoding="utf-8"))
@@ -323,15 +460,20 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None):
     dl, dia_lista = ler_lista(lista, man["uf"])
     shutil.rmtree(os.path.join(v1, "credito"), ignore_errors=True)
     ordem = [m["ibge"] for m in man["municipios"]]
-    with ProcessPoolExecutor(processos, initializer=abrir, initargs=(prodes, extra, man["uf"], dt, dl)) as ex:
+    # Um município brasileiro não passa de 6 graus de ponta a ponta: folga para o imóvel que está longe do meio.
+    xs, ys = [m["x"] for m in man["municipios"] if m["x"]], [m["y"] for m in man["municipios"] if m["y"]]
+    caixa = (min(xs) - 6, min(ys) - 6, max(xs) + 6, max(ys) + 6) if xs else None
+    with ProcessPoolExecutor(processos, initializer=abrir, initargs=(prodes, extra, man["uf"], dt, dl, restricoes, caixa)) as ex:
         res = {i: (h, t) for i, h, t in ex.map(municipio, [(i, v1) for i in sorted(ordem, key=lambda i: -next(m["n"] for m in man["municipios"] if m["ibge"] == i))])}
     soma = lambda c: [sum(v) for v in zip(*(res[i][1][c] for i in ordem))]
     digest = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
+    fr = json.load(open(os.path.join(restricoes, "restricoes.json"), encoding="utf-8")) if restricoes else None
     erro = sorted(abs(a - b) / b for i in ordem for a, b in res[i][1]["ha"])
     c = {"formato": 1, "uf": man["uf"], "publicacao": man["publicacao"], "data": man["data"], "raiz": man["raiz"], "temas": TEMAS, "biomas": ORDEM,
          "limites_m2": LIMITE, "prazos": PRAZOS, "depois_de": DEPOIS,
-         "fontes": {"prodes": digest(prodes), "prodes_amazonia": digest(extra) if extra else None, "sicar": [dia_temas, digest(temas)], "lista_inpe": [dia_lista, digest(lista)]},
-         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}},
+         "fontes": {"prodes": digest(prodes), "prodes_amazonia": digest(extra) if extra else None, "sicar": [dia_temas, digest(temas)], "lista_inpe": [dia_lista, digest(lista)],
+                    **({"ibama": [fr["embargos"]["data"], fr["embargos"]["sha256"]], "florestas": [fr["florestas"]["versao"], fr["florestas"]["sha256"]]} if fr else {})},
+         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}, **({"restricoes": soma("restricoes"), "ibama_em": fr["embargos"]["data"]} if fr else {})},
          "conferencia": {**dict(zip(("iguais", "so_inpe", "so_nossocar", "ano_que_falta"), soma("conferencia"))), "diferenca_mediana": round(erro[len(erro) // 2], 5) if erro else None},
          "divergencias": [x for i in ordem for x in res[i][1]["fora"]][:200],
          "exemplos": exemplos(res, ordem),

@@ -85,18 +85,21 @@ jobs:
         run: python -m nossocar carimbar ../publico
       - name: Buscar o que o crédito rural consulta
         id: credito
-        if: steps.ciclo.outputs.codigo != '' || inputs.remontar
+        # Toda semana, mesmo sem leitura nova do Sicar: a lista do Ibama muda todo dia e a do INPE, toda semana.
+        if: steps.ciclo.outputs.codigo != '' || inputs.remontar || github.event_name == 'schedule'
         run: |
           junta() { : > "$2"; for i in 00 01 02 03 04 05; do curl -sfL "https://raw.githubusercontent.com/nossocar/nossocar/prodes/$1.$i" >> "$2" || break; done; test -s "$2" || rm -f "$2"; }
           junta mcr-inpe.csv.gz mcr.csv.gz; junta temas-sicar.gz temas.gz; junta amazonia-extra.gz extra.gz
+          mkdir -p restricoes; junta embargos.gz restricoes/embargos.gz; junta florestas.gz restricoes/florestas.gz
+          curl -sfL "https://raw.githubusercontent.com/nossocar/nossocar/prodes/restricoes.json" -o restricoes/restricoes.json || true
           test -s mcr.csv.gz && test -s temas.gz && test -s prodes.gz && ls publico/v1/publicacoes/*.json >/dev/null 2>&1 && echo "tem=1" >> "$GITHUB_OUTPUT" || true
       - name: Conferir cada imóvel com o Manual de Crédito Rural
         if: steps.credito.outputs.tem == '1'
         working-directory: codigo
-        run: python -m nossocar credito ../publico --prodes ../prodes.gz --temas ../temas.gz --lista ../mcr.csv.gz $(test -s ../extra.gz && echo --extra ../extra.gz)
+        run: python -m nossocar credito ../publico --prodes ../prodes.gz --temas ../temas.gz --lista ../mcr.csv.gz $(test -s ../extra.gz && echo --extra ../extra.gz) $(test -s ../restricoes/embargos.gz && test -s ../restricoes/florestas.gz && test -s ../restricoes/restricoes.json && echo --restricoes ../restricoes)
       - name: Auditar antes de pôr no ar
         id: auditoria
-        if: steps.ciclo.outputs.codigo != '' || inputs.remontar
+        if: steps.ciclo.outputs.codigo != '' || inputs.remontar || github.event_name == 'schedule'
         working-directory: codigo
         run: |
           if ls ../publico/v1/publicacoes/*.json >/dev/null 2>&1; then

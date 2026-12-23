@@ -13,7 +13,7 @@ import pytest
 
 from simulador.dados import MUNICIPIOS, base, semana
 from simulador.servidor import Servidor
-from nossocar import amostra, carimbo, credito, geo, merkle, modelo, qualidade
+from nossocar import amostra, carimbo, credito, geo, merkle, modelo, qualidade, restricoes
 from nossocar.carteira import acompanhar, ler_lista
 from nossocar.diferencas import comparar, merece_atencao
 from nossocar.fonte import FonteArquivo, FonteWFS
@@ -207,6 +207,59 @@ def test_manchas_guardam_so_o_que_veio_depois_do_marco(tmp_path):
     assert n == 3 and quadros == len(list((tmp_path / "desmate").glob("*.gz")))
     assert {tuple(x) for x in achados} == {(2019, d[1]), (2025, d[3]), (2025, d[1])}
     assert json.loads((tmp_path / "desmate" / "fonte.json").read_text())["depois_de"] == "2019-07-31"
+
+
+def _quadro(x, y, lado):
+    return [(x, y), (x + lado, y), (x + lado, y + lado), (x, y + lado), (x, y)]
+
+
+def test_embargos_saem_sem_dado_pessoal_e_so_os_vigentes(tmp_path):
+    w = "MULTIPOLYGON (((-50 -27, -49.99 -27, -49.99 -26.99, -50 -26.99, -50 -27), (-49.998 -26.998, -49.996 -26.998, -49.996 -26.996, -49.998 -26.998)))"
+    cab = ["SEQ_TAD", "NOME_EMBARGADO", "CPF_CNPJ_EMBARGADO", "DES_TAD", *restricoes.CAMPOS]
+    linha = lambda n, **k: ["1", "FULANO DE TAL", "12345678900", "texto com FULANO", *({"NUM_TAD": n, "SER_TAD": "E", "DAT_EMBARGO": "2020-01-02 00:00:00", "TIPO_AREA": "Desmatamento",
+             "QTD_AREA_EMBARGADA": "10", "GEOM_AREA_EMBARGADA": w, "SIT_CANCELADO": "N", "ULTIMA_ATUALIZACAO_RELATORIO": "2026-12-22 00:48:16", **k}.get(c, "") for c in restricoes.CAMPOS)]
+    with open(tmp_path / "e.csv", "w", encoding="utf-8-sig", newline="") as f:
+        import csv
+        csv.writer(f, delimiter=";").writerows([cab, linha("1"), linha("2", SIT_CANCELADO="S"), linha("3", SIT_DESEMBARGO="S"), linha("4", GEOM_AREA_EMBARGADA=""),
+                                                linha("5", TIPO_AREA="Atividade"), linha("6", TIPO_AREA=""), linha("7", DES_STATUS_FORMULARIO_AIE="Excluído")])
+    import gzip
+    r = restricoes.embargos(str(tmp_path / "e.csv"), str(tmp_path / "e.gz"))
+    txt = gzip.decompress((tmp_path / "e.gz").read_bytes()).decode()
+    assert "FULANO" not in txt and "12345678900" not in txt
+    assert [json.loads(x)[:3] for x in txt.splitlines()] == [["1-E", "2020-01-02", "d"], ["5-E", "2020-01-02", "o"], ["6-E", "2020-01-02", ""]]
+    assert (r["cancelados"], r["desembargados"], r["sem_desenho"], r["vigentes_com_desenho"], r["data"]) == (2, 1, 1, 3, "2026-12-22")
+
+
+def test_fatiar_nao_muda_a_area():
+    import math
+    anel = lambda r, n, s: [(-60 + r * math.cos(s * t * 2 * math.pi / n), -5 + r * math.sin(s * t * 2 * math.pi / n)) for t in range(n)] + [(-60 + r, -5.0)]
+    g = [anel(1, 900, 1), anel(.2, 60, -1)]
+    pedacos = restricoes.fatiar(g)
+    soma = lambda q: abs(sum(geo.area_anel(a) for a in q))
+    assert len(pedacos) > 50 and abs(sum(map(soma, pedacos)) / soma(g) - 1) < 1e-6
+    assert restricoes.wkt("POINT (1 2)") is None
+
+
+def test_embargo_e_floresta_dentro_do_imovel(tmp_path):
+    import gzip
+    grava = lambda n, ls: (tmp_path / n).write_bytes(gzip.compress("\n".join(json.dumps(x) for x in ls).encode() + b"\n"))
+    x, y = -60.0, -5.0
+    grava("embargos.gz", [["A", "2020-01-01", "d", None, geo.codificar([[_quadro(x, y, .02)]], 5)],          # um quarto do imóvel
+                          ["B", "2021-01-01", "", None, geo.codificar([[_quadro(x + .01, y, .02)]], 5)],      # metade repete o A
+                          ["C", "2022-01-01", "d", None, geo.codificar([[_quadro(x + .03, y + .03, .0003)]], 5)],    # 0,1 ha, mas inteiro lá dentro
+                          ["D", "2022-01-01", "d", None, geo.codificar([[_quadro(x - .05, y, .05005)]], 5)]])         # vizinho que só encosta
+    grava("florestas.gz", [[0, geo.codificar([_q], 5)] for _q in restricoes.fatiar([_quadro(x + .02, y + .02, .3)])])
+    credito.abrir_restricoes(str(tmp_path))
+    c = [[_quadro(x, y, .04)]]
+    m2 = geo.area(c)
+    reg = ["AM-1300029-" + "A" * 32, "AT", "IRU", None, None, None, m2, 1, geo.codificar(c), m2, "", 0]
+    (emb, termos, flo, n), toca = credito.restringe(reg)
+    assert [t[0] for t in termos] == ["A", "C", "B"] and n == 3 and toca
+    assert abs(termos[0][3] / m2 - .25) < .01 and abs(termos[2][3] / m2 - .25) < .01 and abs(emb / m2 - .375) < .02 and abs(flo / m2 - .25) < .01
+    longe = reg[:8] + [geo.codificar([[_quadro(x + 5, y, .04)]])] + reg[9:]
+    assert credito.restringe(longe) == (None, False)
+    assert [credito.relevante(a) for a in (5e4, 5e5, 1e9)] == [1000, 5000, 10000]
+    credito.abrir_restricoes(None)
 
 
 def test_porte_segue_a_lei():

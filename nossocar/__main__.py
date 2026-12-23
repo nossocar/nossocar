@@ -63,6 +63,7 @@ def main():
     a.add_argument("--temas", required=True, help="leitura dos cruzamentos que o Sicar calcula")
     a.add_argument("--lista", required=True, help="lista oficial do INPE, em CSV comprimido")
     a.add_argument("--extra", help="arquivo do comando prodes-extra, para os estados da Amazônia")
+    a.add_argument("--restricoes", help="pasta do comando restricoes: embargos do Ibama e florestas públicas")
     a = s.add_parser("restricoes", help="prepara os embargos do Ibama e as florestas públicas, sem dado pessoal")
     a.add_argument("embargos")
     a.add_argument("florestas")
@@ -145,7 +146,7 @@ def main():
         print({f"{t} {a}": n for (t, a), n in sorted(prodes.extras(o.destino, o.arquivos).items())})
         return 0
     if o.cmd == "credito":
-        c = credito.cruzar(o.origem, o.prodes, o.temas, o.lista, extra=o.extra)
+        c = credito.cruzar(o.origem, o.prodes, o.temas, o.lista, extra=o.extra, restricoes=o.restricoes)
         print(json.dumps({"uf": c["uf"], **c["total"], "conferencia": c["conferencia"]}, ensure_ascii=False))
         return 0
     if o.cmd == "restricoes":
