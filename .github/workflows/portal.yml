@@ -1,9 +1,12 @@
-# O site principal: só a página. Os dados vêm dos sites das regiões.
+# O site principal: a página e as manchas de desmatamento que a ficha desenha. Os outros dados vêm dos sites das regiões.
 name: Portal
 on:
   push:
     branches: [main]
-    paths: [web/**, nossocar/empacotar.py, .github/workflows/portal.yml]
+    paths: [web/**, nossocar/empacotar.py, nossocar/credito.py, .github/workflows/portal.yml]
+  workflow_run:                   # o INPE atualizou: as manchas precisam acompanhar
+    workflows: [PRODES]
+    types: [completed]
   workflow_dispatch:
 concurrency: portal
 permissions:
@@ -20,7 +23,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: python -m nossocar portal /tmp/site
+      - name: Buscar o desmatamento medido pelo INPE
+        run: |
+          git clone -q --depth 1 -b prodes "https://github.com/${{ github.repository }}" /tmp/prodes
+          cat /tmp/prodes/amazonia-extra.gz.* > /tmp/prodes/amazonia-extra.gz
+      - run: python -m nossocar portal /tmp/site --prodes /tmp/prodes
       - uses: actions/upload-pages-artifact@v3
         with: { path: /tmp/site }
       - run: sleep 10               # dá tempo de o pacote aparecer para a publicação

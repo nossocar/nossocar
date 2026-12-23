@@ -13,7 +13,7 @@ import pytest
 
 from simulador.dados import MUNICIPIOS, base, semana
 from simulador.servidor import Servidor
-from nossocar import amostra, carimbo, geo, merkle, modelo, qualidade
+from nossocar import amostra, carimbo, credito, geo, merkle, modelo, qualidade
 from nossocar.carteira import acompanhar, ler_lista
 from nossocar.diferencas import comparar, merece_atencao
 from nossocar.fonte import FonteArquivo, FonteWFS
@@ -181,6 +181,32 @@ def test_regras_encontram_os_defeitos_plantados():
     inf[rs[7][0]] = "Garuva"
     qualidade.avaliar(rs, inf, "Joinville", set(), "2026-12-22")
     assert [r[10] for r in rs] == ["", "R3", "R4", "R5", "R6", "R7", "R7", "R1"]
+
+
+def test_assentamento_informa_o_lote_medio_e_nao_vira_alerta():
+    """Boa Vista (RR), 22/12/2026: assentamento de 43.559,57 ha com 0,9558 módulo; o módulo fiscal do município é de 80 ha."""
+    def reg(i, area, mod, tipo="IRU"):
+        c = [[(x + .1 * i, y) for x, y in QUAD]]
+        return [f"RR-1400100-{i:032X}", "AT", tipo, None, "2015-01-01", None, round(area * 1e4), round(mod * 1e4), geo.codificar([c]), None, "", 0]
+    ha = geo.area([[QUAD]]) / 1e4
+    rs = [reg(i, ha, ha / 80) for i in range(5)] + [reg(6, ha, .003, "AST"), reg(7, ha, .003, "PCT"), reg(8, ha, .003), reg(9, ha, ha / 20, "AST")]
+    _, mf = qualidade.avaliar(rs, {r[0]: "Boa Vista" for r in rs}, "Boa Vista", set(), "2026-12-22")
+    assert round(mf) == 80
+    assert ["R6" in r[10] for r in rs[5:]] == [False, False, True, True]      # módulos demais para a área continuam sendo alerta
+
+
+def test_manchas_guardam_so_o_que_veio_depois_do_marco(tmp_path):
+    import gzip
+    ramo, d = tmp_path / "ramo", [geo.codificar([[[(x + k, y) for x, y in QUAD]]], 5) for k in range(4)]
+    ramo.mkdir()
+    linhas = [[2019, "2019-07-31", d[0], 3], [2019, "2019-08-01", d[1], 3], [2018, "2018-08-01", d[2], 3], [2025, None, d[3], 3], [2025, "2025-09-01", d[1], 3]]
+    with gzip.open(ramo / "SC.gz", "wt", encoding="utf-8") as f:
+        f.writelines(json.dumps(x) + "\n" for x in linhas)
+    n, quadros = credito.manchas(str(ramo), str(tmp_path / "desmate"), 1)
+    achados = [x for a in (tmp_path / "desmate").glob("*.gz") for x in json.loads(gzip.decompress(a.read_bytes()))]
+    assert n == 3 and quadros == len(list((tmp_path / "desmate").glob("*.gz")))
+    assert {tuple(x) for x in achados} == {(2019, d[1]), (2025, d[3]), (2025, d[1])}
+    assert json.loads((tmp_path / "desmate" / "fonte.json").read_text())["depois_de"] == "2019-07-31"
 
 
 def test_porte_segue_a_lei():
@@ -446,7 +472,7 @@ def test_site_da_regiao(tmp_path):
     portal("web", str(tmp_path / "site"))
     pagina, casca = (tmp_path / "site/index.html").read_text(), (tmp_path / "site/sw.js").read_text()
     versoes = re.findall(r'<script src="([a-z0-9]+\.js)\?v=([0-9a-f]{10})">', pagina)
-    assert len(versoes) == 6 and all(hashlib.sha256((tmp_path / "site" / n).read_bytes()).hexdigest().startswith(v) for n, v in versoes)
+    assert len(versoes) == 7 and all(hashlib.sha256((tmp_path / "site" / n).read_bytes()).hexdigest().startswith(v) for n, v in versoes)
     assert re.search(r'const CASCA = "casca-[0-9a-f]{10}"', casca)
     assert "nossocar-brasil" in (tmp_path / "site/index.html").read_text()
 

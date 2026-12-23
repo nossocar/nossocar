@@ -262,6 +262,48 @@ def municipio(tarefa):
     return ibge, sha(txt), t
 
 
+QUADRO = 0.25       # grau: um arquivo por pedaço do mapa, para a ficha mostrar onde o satélite viu a derrubada
+
+
+def _manchas(tarefa):
+    uf, ramo, preparo = tarefa
+    q, n = {}, 0
+    extra = os.path.join(ramo, "amazonia-extra.gz")
+    for ano, dia, desenho, _ in _linhas_do_prodes(os.path.join(ramo, uf + ".gz"), extra if os.path.exists(extra) else None, uf):
+        if not ano or ano < 2019 or (dia or f"{ano}-01-01") <= DEPOIS:
+            continue
+        cx, n = geo.limites(geo.decodificar(desenho, 5)), n + 1
+        for i in range(math.floor(cx[0] / QUADRO), math.floor(cx[2] / QUADRO) + 1):
+            for j in range(math.floor(cx[1] / QUADRO), math.floor(cx[3] / QUADRO) + 1):
+                q.setdefault((i, j), []).append([ano, desenho])
+    for (i, j), v in q.items():
+        with open(os.path.join(preparo, f"{i}_{j}.{uf}"), "w", encoding="utf-8") as f:
+            json.dump(v, f, separators=(",", ":"))
+    return n
+
+
+def manchas(ramo, destino, processos=None):
+    """Os mesmos polígonos que entram na conta, em quadrados de 0,25 grau: destino/{i}_{j}.json.gz com [[ano, desenho], ...]."""
+    ufs = sorted(f[:2] for f in os.listdir(ramo) if len(f) == 5 and f.endswith(".gz"))
+    preparo = destino.rstrip("/") + ".preparo"
+    for d in (preparo, destino):
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+    with ProcessPoolExecutor(processos) as ex:
+        n = sum(ex.map(_manchas, [(u, ramo, preparo) for u in ufs]))
+    partes = {}
+    for f in sorted(os.listdir(preparo)):
+        partes.setdefault(f[:-3], []).append(f)
+    for nome, fs in partes.items():
+        v = [x for f in fs for x in json.load(open(os.path.join(preparo, f), encoding="utf-8"))]
+        with open(os.path.join(destino, nome + ".json.gz"), "wb") as f:
+            f.write(gzip.compress(json.dumps(v, separators=(",", ":")).encode(), 9, mtime=0))
+    shutil.rmtree(preparo)
+    gravar(os.path.join(destino, "fonte.json"), json.dumps({"depois_de": DEPOIS, "grau": QUADRO, "poligonos": n, "fontes":
+           {f: hashlib.sha256(open(os.path.join(ramo, f), "rb").read()).hexdigest() for f in [u + ".gz" for u in ufs] + ["amazonia-extra.gz"] if os.path.exists(os.path.join(ramo, f))}}, separators=(",", ":")) + "\n")
+    return n, len(partes)
+
+
 def exemplos(res, ordem):
     """Até dois imóveis de cada caso, de municípios diferentes, para quem quiser experimentar sem ter uma lista."""
     r, usados = {}, set()

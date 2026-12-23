@@ -64,6 +64,26 @@ de corte da película, quanto da terra que saiu ou entrou em cada contorno tem d
 julho, então 2009 começa logo depois de 22/07/2008, o marco do Código Florestal. Menos de 0,1 ha é ignorado. O resultado vai para
 `cruzamentos/{ibge}.json`, entra na lista de impressões digitais, e o manifesto guarda o SHA-256 do arquivo do INPE usado.
 
+## A ficha sobre a foto de satélite
+
+`web/satelite.js` desenha o contorno sobre dois mosaicos Sentinel-2 sem nuvens da EOX, com 10 m por ponto: 2018 (imagens de 2017 e 2018,
+antes do marco de 31/07/2019) e 2025. Os mosaicos têm licença CC BY-NC-SA 4.0: uso sem fins comerciais, com o crédito na tela. Quem for usar
+o código em um produto pago precisa trocar a fonte, que fica em uma linha só (`FOTO` e `ladrilho`).
+
+As manchas em laranja não vêm de um serviço de mapas: são os mesmos polígonos do PRODES que entram na conta do crédito rural.
+`python -m nossocar portal DESTINO --prodes PASTA` separa os 1,5 milhão de polígonos posteriores ao marco em quadrados de 0,25 grau
+(`desmate/{i}_{j}.json.gz`, 9.803 arquivos, 6 KB no caso típico), e a ficha baixa só os que o imóvel toca. `desmate/fonte.json` guarda o SHA-256
+de cada arquivo do INPE usado. O portal é refeito quando a rotina mensal do PRODES termina.
+
+O servidor da foto fica sabendo que área a pessoa olhou. Por isso, quando a ficha é aberta pela Carteira, a foto só é pedida se a pessoa tocar no botão.
+
+## Módulos fiscais em assentamentos
+
+Em assentamentos e territórios tradicionais, o Sicar costuma informar os módulos do lote médio de uma família, não os da área toda. Um assentamento
+de 43.560 ha em Boa Vista (RR) consta com 0,96 módulo. Até a publicação de 22/12/2026 a regra R6 tratava isso como dado que não bate. Era falso
+alarme, e foi corrigido: `qualidade.por_familia` tira o alerta quando o número é menor do que a área pediria. O alerta faz parte do registro
+selado, então as publicações antigas continuam como saíram e os totais mudam na próxima; até lá, a ficha e as listas já não mostram esse alerta.
+
 ## Memória das datas
 
 No arquivo oficial, a data de criação de um cadastro retificado é a da última retificação, o que encurta a espera aparente. A data

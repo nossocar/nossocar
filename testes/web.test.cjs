@@ -121,3 +121,25 @@ test("crédito rural: acha o imóvel, explica cada ponto e diz a partir de quand
   assert.equal(C.lerLista("pa-1505064-" + "a".repeat(32) + "; lixo").length, 1);
   assert.equal(C.csv([{ codigo: cod("AAAAAAAAAA"), r: x }]).split("\r\n")[1].split(";")[4], "04/01/2027");
 });
+
+test("crédito rural: a lista do que foi conferido mostra também o que deu não, e o assentamento tem o motivo certo", () => {
+  const C = require("../web/credito.js"), r = { codigo: "RR", sit: "AT", porte: 3, temas: [0, 0, 0, 39600, 800], prodes: [[0, [2020, 90000]]], acima: true, oficial: 0 }, l = C.conferidos(r);
+  assert.deepEqual(l.map(x => x[2]), [true, true, true, true, false, null, false]); assert.equal(l[1][1], "Não"); assert.equal(l[4][1], "3,96 ha");
+  assert.match(C.pontos(r).at(-1).texto, /03\/01\/2028, por ser assentamento ou comunidade/); assert.match(C.pontos({ ...r, porte: 2 }).at(-1).texto, /para este tamanho de imóvel/);
+  assert.deepEqual(C.conferidos({ ...r, sit: "CA" }).at(-1).slice(1), ["Não medimos", null]);
+  assert.match(C.conferidos({ ...r, acima: false, prodes: [[0, [2020, 9000]]] }).at(-1)[1], /abaixo do limite/);
+});
+
+test("módulos de assentamento: média por família só quando o número é pequeno demais para a área", () => {
+  assert.equal(N.porFamilia("AST", 435595737, 9558, 80), true); assert.equal(N.porFamilia("IRU", 435595737, 9558, 80), false);
+  assert.equal(N.porFamilia("AST", 627793, 7847, 80), false); assert.equal(N.porFamilia("PCT", 435595737, null, 80), false);
+});
+
+test("satélite: enquadra o imóvel, cobre a tela e pede só os quadrados que ele toca", () => {
+  const S = require("../web/satelite.js"), cx = [-60.98531, 2.89824, -60.77508, 3.14234], v = S.enquadrar(cx, 1360, 910, [0, 60]), e = 256 * 2 ** v.z;
+  for (const [lon, lat] of [[cx[0], cx[1]], [cx[2], cx[3]]]) { const x = (S.X(lon) - v.x) * e + 680, y = (S.Y(lat) - v.y) * e + 455; assert.ok(x > 40 && x < 1320 && y > 30 && y < 850, `${x} ${y}`) }
+  const l = S.ladrilhos(v, 1360, 910), n = 2 ** l[0][0], xs = l.map(t => t[1]), ys = l.map(t => t[2]);
+  assert.ok(Math.min(...xs) / n <= v.x - 680 / e && (Math.max(...xs) + 1) / n >= v.x + 680 / e && Math.min(...ys) / n <= v.y - 455 / e && (Math.max(...ys) + 1) / n >= v.y + 455 / e); assert.ok(l.length < 80);
+  assert.deepEqual(S.quadros(cx), ["-244_11", "-244_12"]); assert.equal(S.FOTO[0].ano, 2018);
+  const p = S.enquadrar([-60.8, 3, -60.7999, 3.0001], 800, 600); assert.ok(p.z < 16);      /* imóvel minúsculo: não passa do que a foto mostra */
+});

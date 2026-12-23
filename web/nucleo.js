@@ -73,6 +73,9 @@ const Nucleo = (() => {
       return r;
     }));
   }
+  /* Assentamento e território tradicional: o Sicar costuma informar os módulos do lote médio de uma família, não os da área toda.
+     Ver por_familia em nossocar/qualidade.py. As publicações até 22/12/2026 ainda trazem o alerta R6 nesses casos. */
+  const porFamilia = (tipo, area, mod, mf) => tipo !== "IRU" && !!mod && !!mf && area / mod > mf * 1.05;
   const porte = m => m == null || m < 1e4 ? 0 : m <= 4e4 ? 1 : m <= 15e4 ? 2 : 3;
 
   /* Filtro sobre o resumo de um município. Devolve os índices que atendem. */
@@ -149,6 +152,6 @@ const Nucleo = (() => {
     return { formato: "nossocar/carteira/1", simulado: man.simulado, publicacao: man.publicacao, data: man.data, raiz: man.raiz, manifesto: atual.manifesto, desde, blocos: blocos.length, menor_bloco: blocos.length ? Math.min(...blocos) : 0, imoveis_nos_blocos: blocos.reduce((a, b) => a + b, 0), pedidos, itens };
   }
 
-  return { codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, filtrar, soManifesto, contaMatriz };
+  return { codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
 })();
 if (typeof module !== "undefined") module.exports = Nucleo;

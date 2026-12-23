@@ -66,6 +66,7 @@ def main():
     a = s.add_parser("portal", help="monta o site principal, que lê os sites das regiões")
     a.add_argument("destino")
     a.add_argument("--web", default="web")
+    a.add_argument("--prodes", help="pasta com os arquivos do comando prodes: a ficha passa a mostrar onde o satélite viu a derrubada")
     a = s.add_parser("regiao", help="monta o site de dados de uma região a partir das publicações de vários estados")
     a.add_argument("destino")
     a.add_argument("origens", nargs="*", help="publicações a incluir ou renovar; sem nenhuma, só refaz o índice")
@@ -145,6 +146,8 @@ def main():
         return 0
     if o.cmd == "portal":
         portal(o.web, o.destino)
+        if o.prodes:
+            print("%d polígonos em %d quadrados" % credito.manchas(o.prodes, os.path.join(o.destino, "desmate")))
         return 0
     if o.cmd == "regiao":
         for x in o.origens:

@@ -12,7 +12,7 @@ REGRAS = {
     "R3": ["Área não bate com o desenho", "A área declarada difere mais de 10% da área calculada pelo desenho."],
     "R4": ["Desenho ausente ou inválido", "O contorno não foi enviado, está aberto, se cruza ou cai fora do Brasil."],
     "R5": ["Data estranha", "Falta a data de cadastro, ela está no futuro ou é anterior à criação do CAR (2012)."],
-    "R6": ["Módulos fiscais não batem", "O número de módulos fiscais não combina com a área e o município."],
+    "R6": ["Módulos fiscais não batem", "O número de módulos fiscais não combina com a área e o município."],     # ver por_familia
     "R7": ["Sobreposição grande", "Metade ou mais deste imóvel cai dentro de outros imóveis particulares cadastrados."],
 }
 
@@ -53,10 +53,10 @@ def avaliar(registros, municipio_informado, nome, repetidos, hoje):
             a.add("R4")
         if not r[CRI] or not "2012-05-01" <= r[CRI] <= hoje:
             a.add("R5")
-    razoes = [r[AREA] / r[MOD] for r in registros if r[MOD]]
+    razoes = [r[AREA] / r[MOD] for r in registros if r[MOD] and r[TIPO] == "IRU"] or [r[AREA] / r[MOD] for r in registros if r[MOD]]
     mf = median(razoes) if razoes else None
     for r in registros:
-        if mf and (not r[MOD] or abs(r[AREA] / r[MOD] - mf) > 0.05 * mf + 1 / r[MOD] * mf):
+        if mf and (not r[MOD] or abs(r[AREA] / r[MOD] - mf) > 0.05 * mf + 1 / r[MOD] * mf) and not por_familia(r, mf):
             alertas[r[COD]].add("R6")
     for c in _longe(pols):
         alertas[c].add("R1")
@@ -64,6 +64,13 @@ def avaliar(registros, municipio_informado, nome, repetidos, hoje):
     for r in registros:
         r[ALERTAS] = " ".join(sorted(alertas[r[COD]]))
     return pols, (mf or 0)
+
+
+def por_familia(r, mf):
+    """Assentamento ou território tradicional: o Sicar costuma informar os módulos do lote médio de uma família, não os da área toda.
+    Achado real: um assentamento de 43.560 ha em Boa Vista (RR) aparece com 0,96 módulo. A média por família é a "fração ideal média"
+    do art. 54 da Instrução Normativa MMA 2/2014. Só vale quando o número é menor do que a área pediria."""
+    return r[TIPO] in ("AST", "PCT") and bool(r[MOD]) and r[AREA] / r[MOD] > mf
 
 
 def _longe(pols, minimo=10, piso=50.0):

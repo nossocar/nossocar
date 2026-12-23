@@ -33,18 +33,26 @@ const Credito = (() => {
     if (r.acima || r.oficial) {
       const somas = r.prodes.map(([b, ...a]) => [b, a.reduce((s, x) => s + x[1], 0)]).filter(([b, v]) => v > LIMITE[BIOMAS[b]]), v = Math.max(r.oficial, r.prodes.reduce((s, [, ...a]) => s + a.reduce((t, x) => t + x[1], 0), 0)), anos = r.prodes.flatMap(([, ...a]) => a.map(x => x[0]));
       p.push({ item: 17, quando: PRAZOS[r.porte][1], m2: v, titulo: `Vegetação derrubada depois de julho de 2019: ${ha(v)}`,
-        texto: `${somas.length ? `Passa do limite de ${ha(LIMITE[BIOMAS[somas[0][0]]])} (${NOME[somas[0][0]]}). ` : ""}${r.oficial ? "Está na lista oficial do INPE. " : ""}A partir de ${dia(PRAZOS[r.porte][1])}, para este tamanho de imóvel, o banco pede um documento: autorização de supressão, projeto de recuperação ou adesão ao PRA, termo de compromisso, TAC ou laudo que mostre o contrário.${anos.length ? ` O satélite viu em ${[...new Set(anos)].sort().join(", ")}.` : ""}` });
+        texto: `${somas.length ? `Passa do limite de ${ha(LIMITE[BIOMAS[somas[0][0]]])} (${NOME[somas[0][0]]}). ` : ""}${r.oficial ? "Está na lista oficial do INPE. " : ""}A partir de ${dia(PRAZOS[r.porte][1])}, ${r.porte === 3 ? "por ser assentamento ou comunidade" : "para este tamanho de imóvel"}, o banco pede um documento: autorização de supressão, projeto de recuperação ou adesão ao PRA, termo de compromisso, TAC ou laudo que mostre o contrário.${anos.length ? ` O satélite viu em ${[...new Set(anos)].sort().join(", ")}.` : ""}` });
     } else if (r.prodes.length) {
       const v = r.prodes.reduce((s, [, ...a]) => s + a.reduce((t, x) => t + x[1], 0), 0);
       p.push({ item: 17, quando: null, m2: v, titulo: `Vegetação derrubada depois de julho de 2019: ${ha(v)}`, texto: "Fica abaixo do limite que faz o banco pedir documento." });
     }
     return p;
   }
+  /* Tudo o que foi conferido, inclusive o que deu "não": quem lê sabe o que foi olhado. ok: true, false ou null (não se aplica). */
+  function conferidos(r) {
+    const s = v => v > 0 ? ha(v) : "Não", l = [["Cadastro valendo", r.sit === "CA" ? "Não, cancelado" : r.sit === "SU" ? "Não, suspenso" : "Sim", r.sit !== "CA" && r.sit !== "SU"]];
+    TEMAS.forEach(([n], i) => l.push([n + (i === 3 ? ", no Sicar" : ""), s(r.temas[i]), !(r.temas[i] > 0) || i === 4 && null]));
+    const v = Math.max(r.oficial || 0, r.prodes.reduce((t, [, ...a]) => t + a.reduce((u, x) => u + x[1], 0), 0));
+    l.push(["Derrubada depois de julho de 2019", r.sit === "CA" ? "Não medimos" : v ? ha(v) + (r.acima || r.oficial ? "" : ", abaixo do limite") : "Não", r.sit === "CA" ? null : !(r.acima || r.oficial)]);
+    return l;
+  }
   const grupo = r => { if (!r) return "fora"; const p = pontos(r); return p.some(x => x.quando === "agora") ? "agora" : p.some(x => /^\d/.test(x.quando)) ? "documento" : p.some(x => x.quando) ? "saber" : "nada" };
   const csv = itens => ["codigo;resultado;itens_do_MCR_2-9;detalhes;exigido_a_partir_de"].concat(itens.map(({ codigo, r }) => {
     const p = r ? pontos(r).filter(x => x.quando) : [], d = p.find(x => /^\d/.test(x.quando));
     return [codigo, { fora: "não está na base", agora: "conferir agora", documento: "vai precisar de documento", saber: "bom saber", nada: "nada consta" }[grupo(r)], p.map(x => x.item).join(", "), p.map(x => x.titulo).join(" | "), d ? dia(d.quando) : ""].join(";");
   })).join("\r\n");
-  return { LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, grupo, csv, ha, dia };
+  return { LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, conferidos, grupo, csv, ha, dia };
 })();
 if (typeof module !== "undefined") module.exports = Credito;
