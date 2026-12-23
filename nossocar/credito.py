@@ -142,7 +142,8 @@ def ler_recompor(caminho, uf):
 
 
 def protege(r):
-    """Áreas protegidas dentro do imóvel, medidas aqui: m² de cada tema e [[área, m²], ...], a maior primeiro. None se não há desenho para medir."""
+    """Áreas protegidas dentro do imóvel, medidas aqui: m² de cada tema, [[área, m²], ...] com a maior primeiro, e os temas em que alguma área
+    entra de verdade, sem contar o que só encosta na divisa. None se não há desenho para medir."""
     p = desenho_de(r)
     if not p:
         return None
@@ -152,12 +153,15 @@ def protege(r):
     aneis = [a for q in p for a in q]
     por, _ = coberto(aneis, cx, _prot)
     if not por:
-        return [0, 0, 0], []
+        return [0, 0, 0], [], set()
     # Duas áreas do mesmo tipo podem se sobrepor: a soma nunca passa do tamanho do imóvel.
-    m, teto = [0.0, 0.0, 0.0], geo.area(p)
-    for k, (v, _) in por.items():
-        m[SIGLAS.index(_area[k][0])] += v
-    return [round(min(v, teto)) for v in m], sorted(([k, round(v)] for k, (v, _) in por.items() if v >= 1), key=lambda t: (-t[1], t[0]))[:6]
+    m, teto, cy, dentro = [0.0, 0.0, 0.0], geo.area(p), (cx[1] + cx[3]) / 2, set()
+    for k, (v, largos) in por.items():
+        i = SIGLAS.index(_area[k][0])
+        m[i] += v
+        if i not in dentro and entra(aneis, v, teto, _area[k][4], largos, cy):
+            dentro.add(i)
+    return [round(min(v, teto)) for v in m], sorted(([k, round(v)] for k, (v, _) in por.items() if v >= 1), key=lambda t: (-t[1], t[0]))[:6], dentro
 
 
 def abrir(prodes, extra, uf, temas, lista, restricoes=None, caixa=None, depois=frozenset(), protegidas=None, carga="", recompor=None):
@@ -442,7 +446,7 @@ def municipio(tarefa):
          # com todos os embargos de 2017 em diante, e quantos destes o Sicar também marca
          "restricoes": [0] * 8,
          # nossa medida contra a do Sicar, por tema: os dois acham, só o Sicar, só nós; e quantos valem pela nossa medida
-         "prova": [[0] * 3 for _ in SIGLAS], "divergem": [], "nossa": 0, "recompor": [0, 0], "onde": set()}
+         "prova": [[0] * 3 for _ in SIGLAS], "divergem": [], "nossa": 0, "alem": [0, 0, 0], "recompor": [0, 0], "onde": set()}
     # Quem entrou na base ou mudou de contorno depois da recarga dos cruzamentos do Sicar ainda não foi conferido por ele.
     ph = os.path.join(v1, "historico", ibge + ".json")
     hist = json.load(open(ph, encoding="utf-8")) if _depois and os.path.exists(ph) else []
@@ -450,7 +454,7 @@ def municipio(tarefa):
     novos, onde, areas = [], {}, []
     for c, r in regs:
         q, tema, vale = classe(r[TIPO], r[MOD]), _temas.get(c), r[SIT] != "CA"
-        fresco, prot, recompor = c in mexeu or bool(_carga) and max(r[ATU] or "", r[CRI] or "") >= _carga, [], _rec.get(c, 0)
+        alem, fresco, prot, recompor = 0, c in mexeu or bool(_carga) and max(r[ATU] or "", r[CRI] or "") >= _carga, [], _rec.get(c, 0)
         medida = protege(r) if vale and _prot else None
         p = desenho_de(r) if vale else None
         if p:
@@ -471,6 +475,12 @@ def municipio(tarefa):
                     t["prova"][i][k] += 1
                     if k and len(t["divergem"]) < 20:
                         t["divergem"].append([c, SIGLAS[i], dele, v])
+            for i in medida[2]:             # está no mapa oficial e o Sicar mostra zero: entra na resposta, com a origem à vista
+                if not tema or tema[i] < 100:
+                    tema = [*(tema or (0,) * 5)]
+                    tema[i] = medida[0][i]
+                    alem |= 1 << i
+                    t["alem"][i] += 1
         if medida and medida[1]:
             for k, v in medida[1]:
                 if tema and tema[SIGLAS.index(_area[k][0])] > 0:
@@ -503,7 +513,7 @@ def municipio(tarefa):
             elif k < 3 and len(t["fora"]) < 20:
                 t["fora"].append([c, nosso, sum(iguais.values())])
         if tema or s or oficial or rest or recompor:
-            linha = [tema or 0, [[b, *[[a, v] for a, v in y.items()]] for b, y in s.items()] or 0, int(lim), oficial, rest or 0, prot or 0, recompor]
+            linha = [tema or 0, [[b, *[[a, v] for a, v in y.items()]] for b, y in s.items()] or 0, int(lim), oficial, rest or 0, prot or 0, recompor, alem]
             while len(linha) > 4 and not linha[-1]:
                 linha.pop()
             x[c[11:11 + n]] = linha
@@ -627,7 +637,7 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=N
                     **({"ibama": [fr["embargos"]["data"], fr["embargos"]["sha256"]], "florestas": [fr["florestas"]["versao"], fr["florestas"]["sha256"]]} if fr else {}),
                     **({"protegidas": digest(protegidas)} if protegidas else {}), **({"recompor": digest(recompor)} if recompor else {})},
          "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), "sem_temas": sum(res[i][1]["sem_temas"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}, **({"restricoes": soma("restricoes"), "ibama_em": fr["embargos"]["data"]} if fr else {}),
-                   **({"medido": True, "nossa": sum(res[i][1]["nossa"] for i in ordem)} if protegidas else {}), **({"recompor": soma("recompor")} if recompor else {}), "carga": dia_temas},
+                   **({"medido": True, "nossa": sum(res[i][1]["nossa"] for i in ordem), "alem": soma("alem")} if protegidas else {}), **({"recompor": soma("recompor")} if recompor else {}), "carga": dia_temas},
          **({"prova_areas": {k: dict(zip(("iguais", "so_sicar", "so_nossocar"), [sum(res[i][1]["prova"][j][n] for i in ordem) for n in range(3)])) for j, k in enumerate(SIGLAS)},
              "divergem_areas": [x for i in ordem for x in res[i][1]["divergem"]][:200]} if protegidas else {}),
          "conferencia": {**dict(zip(("iguais", "so_inpe", "so_nossocar", "ano_que_falta"), soma("conferencia"))), "diferenca_mediana": round(erro[len(erro) // 2], 5) if erro else None},

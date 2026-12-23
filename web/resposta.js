@@ -39,7 +39,7 @@ const Resposta = (() => {
       achados.push(["ponto", c ? "Cadastro cancelado" : "Cadastro suspenso", reg[3] && !/^aguardando an/i.test(reg[3]) ? reg[3] : ""]);
     }
     if (r) for (const i of [0, 2, 1]) if (r.temas[i] > 0) {
-      const pouco = r.temas[i] < 1000, nome = C.nomes(r, i); casos.push({ fraco: pouco, titulo: pouco ? "Confira a divisa" : TEMA[i][0], resumo: pouco ? `Um pedaço bem pequeno, de ${hec(r.temas[i])}, encosta em ${TEMA[i][1]}${nome ? ` (${nome})` : ""}. Pode ser só diferença entre dois mapas.` : `${r.medimos ? "Pelo mapa oficial" : "Pelo cadastro do CAR"}, ${parte(r.temas[i], area)} ${r.temas[i] < area * .5 ? "ficam" : "fica"} em ${TEMA[i][1]}${nome ? `: ${nome}` : ""}.`, muda: pouco ? "O banco pode perguntar. " + TEMA[i][2] : TEMA[i][2], quem: TEMA[i][3] });
+      const pouco = r.temas[i] < 1000, nome = C.nomes(r, i); casos.push({ fraco: pouco, titulo: pouco ? "Confira a divisa" : TEMA[i][0], resumo: pouco ? `Um pedaço bem pequeno, de ${hec(r.temas[i])}, encosta em ${TEMA[i][1]}${nome ? ` (${nome})` : ""}. Pode ser só diferença entre dois mapas.` : `${r.medimos || r.alem >> i & 1 ? "Pelo mapa oficial" : "Pelo cadastro do CAR"}, ${parte(r.temas[i], area)} ${r.temas[i] < area * .5 ? "ficam" : "fica"} em ${TEMA[i][1]}${nome ? `: ${nome}` : ""}.${r.alem >> i & 1 ? " O Sicar ainda não mostra isso neste cadastro." : ""}`, muda: pouco ? "O banco pode perguntar. " + TEMA[i][2] : TEMA[i][2], quem: TEMA[i][3] });
       achados.push(["ponto", TEMA[i][1][0].toUpperCase() + TEMA[i][1].slice(1), hec(r.temas[i]) + (nome ? `, ${nome}` : "")]);
     }
     if (r?.floresta) {

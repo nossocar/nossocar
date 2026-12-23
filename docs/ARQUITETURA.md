@@ -169,6 +169,9 @@ Imóvel criado ou alterado depois da carga ainda não tem cruzamento no Sicar. P
 diz de quem é a conta. A mesma medida é feita em imóveis que o Sicar já cruzou, só para comparar: o resultado fica em `credito.json`, em `prova_areas`,
 com exemplos do que diverge em `divergem_areas`.
 
+Quando o mapa oficial mostra uma área dentro do imóvel e o Sicar mostra zero, a área entra na resposta com essa frase ao lado. Só conta o que passa do corte
+usado nos embargos: metade do imóvel ou da área, ou mais de 60 m para dentro da divisa. O total por estado fica em `total.alem`.
+
 ## Do ponto ao imóvel
 
 `onde.json` divide o estado em quadrados de um décimo de grau e diz que municípios têm imóvel em cada um. Um ponto abre só os municípios do quadrado dele, passa
