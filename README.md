@@ -6,8 +6,8 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 > **O país inteiro está no ar: [nossocar.github.io/nossocar](https://nossocar.github.io/nossocar/).** 8.606.908 imóveis dos 26 estados e do Distrito Federal,
 > em 5.564 municípios, lidos do Sicar em 22/12/2026, conferidos, carimbados e publicados no mesmo dia.
 > Santa Catarina tem três datas (02/08, 17/12 e 22/12/2026) e já mostra o que mudou. Os outros estados ganham a película na próxima leitura.
-> O Sicar responde a partir do Brasil (10 mil imóveis em cerca de 3 segundos) e não respondeu às máquinas do GitHub, que ficam fora do país.
-> Por isso a leitura é feita por um coletor no Brasil.
+> O Sicar respondeu a um computador no Brasil (10 mil imóveis em cerca de 3 segundos) e não respondeu às máquinas do GitHub, fora do país.
+> Por isso a leitura é feita por um coletor.
 > `python -m simulador.demo` gera uma demonstração separada, com imóveis inventados.
 
 ## O que ele faz
@@ -21,7 +21,9 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 2. **Crédito rural.** Diz o que o banco vai olhar em cada imóvel, item por item do Manual de Crédito Rural (MCR 2-9): cadastro suspenso, terra
    indígena, unidade de conservação, quilombo, embargo e, a partir de 04/01/2027, desmatamento depois de julho de 2019. O INPE publica essa última
    lista para imóveis acima de 15 módulos fiscais. Aqui a mesma conta é feita para todos os tamanhos, porque os médios entram em julho de 2027
-   e os pequenos em janeiro de 2028. A lista oficial serve de prova: a concordância está em `credito.json`, em cada estado.
+   e os pequenos em janeiro de 2028. No país, 398.109 imóveis passam do limite: 33.221 acima de 15 módulos,
+   61.499 de 4 a 15, 294.308 até 4 e 9.081 em assentamentos e comunidades. A lista oficial serve de prova: nos imóveis acima de 15 módulos,
+   97,6% dos resultados coincidem (32.427 iguais, 196 só no INPE, 594 só aqui). As divergências estão em `credito.json`, em cada estado.
 3. **Comprovante com QR.** O produtor leva uma folha; quem recebe aponta o celular e descobre se ela bate com a base.
 4. **Carteira confidencial.** Um banco ou órgão acompanha a lista de imóveis que lhe interessa sem enviar a lista a ninguém.
 5. **Amostra que ninguém escolhe.** O sorteio nasce da impressão digital da publicação. Qualquer pessoa refaz e chega à mesma lista.

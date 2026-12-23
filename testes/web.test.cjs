@@ -116,6 +116,7 @@ test("crédito rural: acha o imóvel, explica cada ponto e diz a partir de quand
   assert.deepEqual(p.map(y => [y.item, y.quando]), [[7, "agora"], [17, "2027-01-04"]]); assert.match(p[1].titulo, /7 ha/); assert.match(p[1].texto, /6,25 ha \(Amazônia\)/);
   assert.deepEqual(C.pontos(C.achar(a, cod("BBBBBBBBBB"))).map(y => y.item), [3]);
   assert.equal(C.grupo(C.achar(a, cod("CCCCCCCCCC"))), "nada"); assert.equal(C.pontos(C.achar(a, cod("CCCCCCCCCC")))[0].quando, null);
+  const u = { ...x, temas: [0, 0, 0, 0, 90000], prodes: [], acima: false }; assert.equal(C.grupo(u), "saber"); assert.equal(C.csv([{ codigo: u.codigo, r: u }]).split("\r\n")[1].split(";")[1], "bom saber");
   assert.equal(C.achar(a, cod("DDDDDDDDDD")), null); assert.equal(C.grupo(null), "fora");
   assert.equal(C.lerLista("pa-1505064-" + "a".repeat(32) + "; lixo").length, 1);
   assert.equal(C.csv([{ codigo: cod("AAAAAAAAAA"), r: x }]).split("\r\n")[1].split(";")[4], "04/01/2027");

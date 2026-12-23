@@ -1,5 +1,5 @@
 /* Depois da primeira visita, o site abre sem internet com a última publicação vista. */
-const CASCA = "casca-5";
+const CASCA = "casca-6";
 /* Cada base (v1/ solta ou um estado de um site de região) tem a própria gaveta. */
 const gaveta = p => { const m = /\/(dados-[a-z-]+\/[a-z]{2}|v1)\/(.+)$/.exec(p); return m && ["base:" + m[1], m[2]] };
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CASCA).then(c => c.addAll(["./", "nucleo.js", "qr.js", "pergunta.js", "mapa3d.js", "credito.js", "app.js", "desempenho.json", "app.webmanifest", "icone.svg"]))) });
