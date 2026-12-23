@@ -92,8 +92,8 @@ python -m nossocar credito publico --prodes SC.gz --temas temas-sicar.gz --lista
 ```
 
 O método é o da nota técnica do INPE: polígonos do PRODES com imagem depois de 31/07/2019 dentro do contorno, sem os que só encostam numa faixa
-de 60 m na borda, com o limite de cada bioma (6,25 ha na Amazônia, 5 ha no Cerrado e no Pantanal, 2 ha nos outros). As três fontes ficam no ramo
-`prodes` deste repositório: o PRODES, a lista oficial como veio e os cruzamentos que o Sicar calcula, com a impressão digital de cada resposta.
+de 60 m na borda, com o limite de cada bioma (6,25 ha na Amazônia, 5 ha no Cerrado e no Pantanal, 2 ha nos outros). As fontes ficam no ramo
+`prodes` deste repositório: o PRODES, a vegetação não florestal da Amazônia, a lista oficial como veio e os cruzamentos que o Sicar calcula, com a impressão digital de cada resposta.
 
 ## Conferir por conta própria
 
@@ -151,7 +151,8 @@ Preços consultados em 22/12/2026: [Lightsail](https://docs.aws.amazon.com/light
 - **Autorização.** Uma leitura semanal completa deve ser combinada com quem opera o Sicar. O ideal é receber só as mudanças.
 - **Reserva Legal e APP ainda não entram.** A consulta pública do CAR também oferece esses desenhos. O NossoCAR lê dela só os cruzamentos.
 - **Crédito rural mostra fatos, não decide.** Cada item tem exceções. Ficam de fora a lista de trabalho escravo, que é por pessoa, e o cadastro de
-  florestas públicas. Na Amazônia, o serviço público do PRODES ainda não traz 2026; a lista oficial, sim, e por isso ela prevalece acima de 15 módulos.
+  florestas públicas. Na Amazônia, 2026 cobre só as áreas prioritárias que o
+  INPE já publicou. Acima de 15 módulos, a lista oficial prevalece.
 - **Tamanho.** O GitHub Pages aceita até 1 GB por site e cerca de 100 GB de tráfego por mês. Por isso o país fica dividido
   em cinco sites de dados. Uso oficial com muito acesso pede armazenamento de objetos com CDN; os arquivos são os mesmos.
 - **Sobreposição (R7) é estimada.** Usa até 25 pontos dentro do imóvel e alerta quando metade ou mais cai em outros imóveis
