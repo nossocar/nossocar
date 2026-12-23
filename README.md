@@ -24,6 +24,9 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
    e os pequenos em janeiro de 2028. No país, 398.109 imóveis passam do limite: 33.221 acima de 15 módulos,
    61.499 de 4 a 15, 294.308 até 4 e 9.081 em assentamentos e comunidades. A lista oficial serve de prova: nos imóveis acima de 15 módulos,
    97,6% dos resultados coincidem (32.427 iguais, 196 só no INPE, 594 só aqui). As divergências estão em `credito.json`, em cada estado.
+   **Vai além do Sicar.** Mede também a lista de embargos do Ibama (52 mil termos vigentes com desenho, lida toda semana sem nenhum nome ou CPF)
+   e as florestas públicas sem destinação, do Serviço Florestal. Com isso cobre sete dos oito impedimentos da regra; o oitavo, a lista de
+   trabalho escravo, é por pessoa.
    **Mostra onde.** A ficha abre o imóvel sobre a foto de satélite de 2018 e a de 2025, com os polígonos do INPE por cima, e lista
    tudo o que foi conferido, inclusive o que deu "não".
 3. **Comprovante com QR.** O produtor leva uma folha; quem recebe aponta o celular e descobre se ela bate com a base.

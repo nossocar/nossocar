@@ -25,7 +25,7 @@ const Satelite = (() => {
   function quadros([a, b, c, d]) { const r = []; for (let i = Math.floor(a / QUADRO); i <= Math.floor(c / QUADRO); i++) for (let j = Math.floor(b / QUADRO); j <= Math.floor(d / QUADRO); j++) r.push(`${i}_${j}`); return r }
   const cruza = (p, q) => p[0] < q[2] && p[2] > q[0] && p[1] < q[3] && p[3] > q[1];
 
-  /* Desmatamento depois do marco perto do imóvel. Um quadrado sem arquivo é um lugar sem registro. */
+  /* Desenhos perto do imóvel: [rótulo, polígonos]. desmate/ tem o ano, embargos/ o termo e florestas/ nada. Um quadrado sem arquivo é um lugar sem registro. */
   async function manchas(pols, decodificar, base = "desmate/") {
     const cx = limites(pols), q = quadros(cx); if (q.length > 60) return [];
     const partes = await Promise.all(q.map(async n => { const r = await fetch(`${base}${n}.json.gz`); if (r.status === 404) return []; if (!r.ok) throw Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text()) }));
@@ -38,9 +38,9 @@ const Satelite = (() => {
   function montar(el, pols, op) {
     const cx = limites(pols), ox = X((cx[0] + cx[2]) / 2), oy = Y((cx[1] + cx[3]) / 2), E = 2 ** 24, via = ps => ps.map(p => p.map(a => "M" + a.map(([x, y]) => `${((X(x) - ox) * E).toFixed(1)} ${((Y(y) - oy) * E).toFixed(1)}`).join("L") + "Z").join("")).join("");
     const d = via(pols), id = "s" + (montar.vez = (montar.vez || 0) + 1);
-    el.classList.remove("com-foto", "com-mancha", "so-traco"); el.innerHTML = `<div class="s-fotos" aria-hidden="true"></div><svg class="s-traco" role="img" aria-label="${op.rotulo || "Contorno do imóvel"}"><defs><clipPath id="${id}"><path d="${d}" clip-rule="evenodd"/></clipPath></defs><g><path class="s-fora" fill-rule="evenodd"/><path class="s-dentro" d="${d}" fill-rule="evenodd" style="fill:${op.cor}"/><g clip-path="url(#${id})" class="s-manchas"></g><path class="s-sombra" d="${d}"/><path class="s-linha" d="${d}"/></g></svg>
+    el.classList.remove("com-foto"); el.innerHTML = `<div class="s-fotos" aria-hidden="true"></div><svg class="s-traco" role="img" aria-label="${op.rotulo || "Contorno do imóvel"}"><defs><clipPath id="${id}"><path d="${d}" clip-rule="evenodd"/></clipPath></defs><g><path class="s-fora" fill-rule="evenodd"/><path class="s-dentro" d="${d}" fill-rule="evenodd" style="fill:${op.cor}"/><g clip-path="url(#${id})" class="s-manchas"></g><path class="s-sombra" d="${d}"/><path class="s-linha" d="${d}"/></g></svg>
     <div class="s-zoom"><button data-z="1" aria-label="Aproximar">+</button><button data-z="-1" aria-label="Afastar">−</button></div>
-    <button class="s-legenda" aria-pressed="true" hidden><i></i><span></span></button>
+    <div class="s-legendas"></div>
     <div class="s-base"><div class="s-anos" role="group" aria-label="Data da foto"></div><p class="s-aviso" role="status" hidden></p><div class="s-pe"><span class="s-escala"><i></i><b></b></span><span class="s-credito"></span></div></div>`;
     const Q = s => el.querySelector(s), fotos = Q(".s-fotos"), g = Q("svg>g"), camadas = {}; let w = 1, h = 1, v, ano = null, pedido = 0, erros = 0, certos = 0;
     const folga = () => w < 700 ? [46, 92] : [0, 60];
@@ -80,8 +80,13 @@ const Satelite = (() => {
     medir(); v = enquadrar(cx, w, h, folga()); botoes(); pintar(); if (op.auto) foto(FOTO.at(-1).ano); else if (op.nota) avisar(op.nota);
     const olho = new ResizeObserver(() => { if (!el.isConnected || !el.clientWidth) return; const antes = [w, h]; medir(); if (antes[0] !== w || antes[1] !== h) { v = enquadrar(cx, w, h, folga()); pedir() } }); olho.observe(el);
     return {
-      foto, manchas(lista) {
-        if (!lista.length) return; const anos = [...new Set(lista.map(x => x[0]))].sort(); Q(".s-manchas").innerHTML = anos.map(a => `<path class="s-mancha" fill-rule="evenodd" d="${lista.filter(x => x[0] === a).map(([, p]) => via(p)).join("")}"/>`).join(""); const l = Q(".s-legenda"); l.hidden = false; l.lastElementChild.textContent = "Derrubada depois de julho de 2019, segundo o INPE"; l.title = "Mostrar ou esconder"; l.onclick = () => { const v = el.classList.toggle("so-traco"); l.setAttribute("aria-pressed", !v) }; el.classList.add("com-mancha");
+      foto,
+      /* tipo: desmate, embargo ou floresta. Cada camada tem a própria legenda, que também a reduz a contorno para deixar ver a foto. */
+      camada(tipo, lista, texto) {
+        if (!lista.length || Q(`.s-${tipo}`)) return; const g = document.createElementNS("http://www.w3.org/2000/svg", "g"), grupos = tipo === "desmate" ? [...new Set(lista.map(x => x[0]))].sort() : [null]; g.setAttribute("class", `s-camada s-${tipo}`);
+        g.innerHTML = grupos.map(a => `<path fill-rule="${tipo === "desmate" ? "evenodd" : "nonzero"}" d="${lista.filter(x => a == null || x[0] === a).map(([, p]) => via(p)).join("")}"/>`).join("");
+        const ordem = ["floresta", "desmate", "embargo"], caixa = Q(".s-manchas"), depois = [...caixa.children].find(c => ordem.findIndex(o => c.classList.contains("s-" + o)) > ordem.indexOf(tipo)); caixa.insertBefore(g, depois || null);
+        const b = document.createElement("button"); b.className = `s-legenda s-l-${tipo}`; b.setAttribute("aria-pressed", true); b.title = "Mostrar ou esconder"; b.innerHTML = `<i></i><span>${texto}</span>`; b.onclick = () => { b.setAttribute("aria-pressed", !g.classList.toggle("so-traco")) }; Q(".s-legendas").append(b);
       }, fechar() { olho.disconnect() },
     };
   }

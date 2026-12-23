@@ -156,6 +156,8 @@ def main():
         portal(o.web, o.destino)
         if o.prodes:
             print("%d polígonos em %d quadrados" % credito.manchas(o.prodes, os.path.join(o.destino, "desmate")))
+            if os.path.exists(os.path.join(o.prodes, "embargos.gz")):
+                print("quadrados:", credito.quadros_restricoes(o.prodes, o.destino))
         return 0
     if o.cmd == "regiao":
         for x in o.origens:

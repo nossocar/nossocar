@@ -441,6 +441,29 @@ def manchas(ramo, destino, processos=None):
     return n, len(partes)
 
 
+def quadros_restricoes(pasta, destino):
+    """Os desenhos dos embargos e das florestas, nos mesmos quadrados das manchas: destino/embargos e destino/florestas."""
+    n = {}
+    for nome, le in (("embargos", lambda x: (x[0], x[4])), ("florestas", lambda x: (0, x[1]))):
+        q = {}
+        with gzip.open(os.path.join(pasta, nome + ".gz"), "rt", encoding="utf-8") as f:
+            for linha in f:
+                chave, desenho = le(json.loads(linha))
+                cx = geo.limites(geo.decodificar(desenho, 5))
+                for i in range(math.floor(cx[0] / QUADRO), math.floor(cx[2] / QUADRO) + 1):
+                    for j in range(math.floor(cx[1] / QUADRO), math.floor(cx[3] / QUADRO) + 1):
+                        q.setdefault((i, j), []).append([chave, desenho])
+        d = os.path.join(destino, nome)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        for (i, j), v in q.items():
+            with open(os.path.join(d, f"{i}_{j}.json.gz"), "wb") as f:
+                f.write(gzip.compress(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0))
+        n[nome] = len(q)
+    shutil.copyfile(os.path.join(pasta, "restricoes.json"), os.path.join(destino, "embargos", "fonte.json"))
+    return n
+
+
 def exemplos(res, ordem):
     """Até dois imóveis de cada caso, de municípios diferentes, para quem quiser experimentar sem ter uma lista."""
     r, usados = {}, set()

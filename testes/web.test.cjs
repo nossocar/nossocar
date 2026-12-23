@@ -143,3 +143,16 @@ test("satélite: enquadra o imóvel, cobre a tela e pede só os quadrados que el
   assert.deepEqual(S.quadros(cx), ["-244_11", "-244_12"]); assert.equal(S.FOTO[0].ano, 2018);
   const p = S.enquadrar([-60.8, 3, -60.7999, 3.0001], 800, 600); assert.ok(p.z < 16);      /* imóvel minúsculo: não passa do que a foto mostra */
 });
+
+test("crédito rural: lista do Ibama e floresta pública, com o que muda quando só o Sicar marca o embargo", () => {
+  const C = require("../web/credito.js"), cod = i => `RR-1400100-${i}${"0".repeat(32 - i.length)}`;
+  const a = { ibama: "2026-12-23", k: 10, cod: "AAAAAAAAAA" + "BBBBBBBBBB" + "CCCCCCCCCC" + "DDDDDDDDDD", sit: "0000", porte: "3022", x: {
+    AAAAAAAAAA: [[0, 0, 0, 39626, 0], 0, 0, 0, [130086, [["4970-E", "2015-07-21", "d", 44174], ["CP511Y3Y", "2022-09-28", "", 81786]], 0, 2]],
+    BBBBBBBBBB: [[0, 0, 0, 0, 90000], 0, 0, 0, [0, [], 1210000, 0]], CCCCCCCCCC: [[0, 0, 0, 5000, 700], 0, 0, 0], DDDDDDDDDD: [0, 0, 0, 0, [20000, [["7-E", null, "o", 20000]], 0, 1]] } };
+  const p = i => C.pontos(C.achar(a, cod(i)));
+  assert.deepEqual(p("AAAAAAAAAA").map(x => [x.item, x.quando]), [[10, "agora"]]); assert.match(p("AAAAAAAAAA")[0].texto, /Termo 4970-E, de 21\/07\/2015, por desmatamento: 4,42 ha\..*sem motivo informado/);
+  assert.deepEqual(p("BBBBBBBBBB").map(x => [x.item, x.quando]), [[14, "agora"], [14, "saber"]]); assert.doesNotMatch(p("BBBBBBBBBB")[0].texto, /15 módulos/); assert.match(p("BBBBBBBBBB")[1].texto, /outro ponto desta lista/);
+  assert.match(p("CCCCCCCCCC")[0].titulo, /só no Sicar/); assert.match(p("CCCCCCCCCC")[1].texto, /não cai em nenhuma.*encontro de limites/);
+  assert.equal(C.grupo(C.achar(a, cod("DDDDDDDDDD"))), "saber"); assert.equal(C.conferidos(C.achar(a, cod("AAAAAAAAAA"))).length, 9);
+  delete a.ibama; assert.match(p("CCCCCCCCCC")[0].titulo, /^Área embargada: /);      /* base ainda sem a lista do Ibama: vale o texto antigo */
+});

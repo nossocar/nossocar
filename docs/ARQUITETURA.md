@@ -77,6 +77,22 @@ de cada arquivo do INPE usado. O portal é refeito quando a rotina mensal do PRO
 
 O servidor da foto fica sabendo que área a pessoa olhou. Por isso, quando a ficha é aberta pela Carteira, a foto só é pedida se a pessoa tocar no botão.
 
+## Embargos do Ibama e florestas públicas
+
+O Sicar marca embargos, mas pode estar atrás da lista que a regra do crédito cita, a do Ibama. Por isso `restricoes.py` lê as fontes diretas:
+
+- **Termos de embargo**, dados abertos do Ibama, renovados todo dia. O arquivo tem nome e CPF: o programa lê só onze colunas, nenhuma delas pessoal,
+  numa máquina temporária do GitHub que é apagada em seguida. Saem os termos cancelados, os substituídos e os desembargados.
+  Dos 92.360 vigentes em 23/12/2026, 40.253 não têm desenho e não podem ser cruzados. A página avisa disso.
+- **Cadastro Nacional de Florestas Públicas 2025/2**, do Serviço Florestal Brasileiro: só o tipo B, sem destinação.
+
+A rotina roda aos domingos e às quartas e guarda o resultado no ramo `prodes`. Cada região refaz a conferência de crédito toda semana, mesmo sem
+leitura nova do Sicar.
+
+Dois mapas feitos por órgãos diferentes não coincidem na linha da divisa. Uma sobreposição só conta se passar de 1% do imóvel (nunca menos de
+0,1 ha nem mais de 1 ha) e entrar mais de 60 m, a mesma faixa da nota técnica do INPE. Conta sempre se metade do embargo, ou metade do imóvel,
+estiver na sobreposição. Quando dois termos cobrem o mesmo lugar, a área é somada uma vez só.
+
 ## Módulos fiscais em assentamentos
 
 Em assentamentos, o Sicar costuma informar os módulos do lote médio de uma família, não os da área toda: um de 43.560 ha em Boa Vista (RR) consta

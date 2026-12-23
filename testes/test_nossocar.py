@@ -260,6 +260,9 @@ def test_embargo_e_floresta_dentro_do_imovel(tmp_path):
     assert credito.restringe(longe) == (None, False)
     assert [credito.relevante(a) for a in (5e4, 5e5, 1e9)] == [1000, 5000, 10000]
     credito.abrir_restricoes(None)
+    (tmp_path / "restricoes.json").write_text("{}")
+    n = credito.quadros_restricoes(str(tmp_path), str(tmp_path / "site"))
+    assert n["embargos"] >= 1 and json.loads(gzip.decompress((tmp_path / "site/embargos/-240_-20.json.gz").read_bytes()))[0][0] == "A"
 
 
 def test_porte_segue_a_lei():

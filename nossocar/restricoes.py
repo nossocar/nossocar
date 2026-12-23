@@ -109,18 +109,19 @@ def embargos(origem, destino):
 
 def florestas(origem, destino):
     n = pedacos = 0
-    m2 = 0
+    m2, deles = 0, 0.0
     with gzip.open(destino, "wt", encoding="utf-8", compresslevel=9) as s:
-        for _, g in FonteArquivo(origem)._shp(origem, lambda d: (d.get("tipo") or "").upper() == "TIPO B"):
+        for d, g in FonteArquivo(origem)._shp(origem, lambda d: (d.get("tipo") or "").upper() == "TIPO B"):
             if not g:           # registro sem desenho
                 continue
             m2 += geo.area(g["coordinates"])
+            deles += float(d.get("area_ha") or 0)
             for q in g["coordinates"]:
                 for p in fatiar([[tuple(v) for v in a] for a in q]):
                     s.write(json.dumps([n, geo.codificar([p], 5)], separators=(",", ":")) + "\n")
                     pedacos += 1
             n += 1
-    return {"glebas": n, "pedacos": pedacos, "area_ha": round(m2 / 1e4)}
+    return {"glebas": n, "pedacos": pedacos, "area_ha": round(m2 / 1e4), "area_informada_ha": round(deles)}
 
 
 def preparar(arquivo_embargos, arquivo_florestas, pasta, versao_florestas="2025/2"):

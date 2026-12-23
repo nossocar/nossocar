@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: [web/**, nossocar/empacotar.py, nossocar/credito.py, .github/workflows/portal.yml]
   workflow_run:                   # o INPE atualizou: as manchas precisam acompanhar
-    workflows: [PRODES]
+    workflows: [PRODES, Embargos e florestas]
     types: [completed]
   workflow_dispatch:
 concurrency: portal
@@ -26,7 +26,7 @@ jobs:
       - name: Buscar o desmatamento medido pelo INPE
         run: |
           git clone -q --depth 1 -b prodes "https://github.com/${{ github.repository }}" /tmp/prodes
-          cat /tmp/prodes/amazonia-extra.gz.* > /tmp/prodes/amazonia-extra.gz
+          for a in amazonia-extra embargos florestas; do cat /tmp/prodes/$a.gz.* > /tmp/prodes/$a.gz; done
       - run: python -m nossocar portal /tmp/site --prodes /tmp/prodes
       - uses: actions/upload-pages-artifact@v3
         with: { path: /tmp/site }
