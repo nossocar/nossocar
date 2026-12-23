@@ -998,7 +998,7 @@ def test_area_protegida_medida_aqui_vale_para_quem_mudou_depois_da_recarga(tmp_p
     a, y = le(novo)
     m2 = geo.area(geo.decodificar(novo[GEOM]))
     assert y[0][0] == pytest.approx(m2, rel=.02) and y[0][4] == 70000 and a["areas"][y[5][0][0]][1] == "Terra A" and novo[0][11:11 + a["k"]] in a["novos"]
-    assert c["total"]["medido"] and c["total"]["recompor"] == [1, 500] and c["total"]["nossa"] >= 1 and c["total"]["carga"] == carga
+    assert c["total"]["medido"] and c["total"]["recompor_parcial"] == [1, 500] and "recompor" not in c["total"] and c["total"]["nossa"] >= 1 and c["total"]["carga"] == carga
     assert c["prova_areas"]["uc"]["iguais"] + c["prova_areas"]["uc"]["so_nossocar"] >= 1
 
 
