@@ -530,7 +530,7 @@ def test_site_da_regiao(tmp_path):
     assert any("diferente do publicado" in e for e in verificar(str(pasta))[0])
     portal("web", str(tmp_path / "site"))
     casca = (tmp_path / "site/sw.js").read_text()
-    for nome, quantos in (("index.html", 9), ("painel.html", 7)):
+    for nome, quantos in (("index.html", 11), ("painel.html", 9), ("dados.html", 4)):
         pagina = (tmp_path / "site" / nome).read_text()
         versoes = re.findall(r'<script src="([a-z0-9]+\.js)\?v=([0-9a-f]{10})"(?: defer)?>', pagina)
         assert len(versoes) == quantos == len(re.findall(r"<script src=", pagina)) and "nossocar-brasil" in pagina
@@ -915,7 +915,7 @@ class ConsultaDeMentira:
         cod = lambda i: f"SC-4200051-{i:032X}"
         self.cruzados = {"iru": [f"{cod(i)};0;{i};0;0;0" for i in range(1, 24001)], "ast": [], "pct": [f"{cod(99999)};5;0;7;0;0"]}
         q = lambda x, y, t: {"type": "MultiPolygon", "coordinates": [[[[x, y], [x + t, y], [x + t, y + t], [x, y + t], [x, y]]]]}
-        self.mapas = {"terra_indigena": [{"id": f"t{i}", "properties": {"nome": f"TI  {i}", "uf": "SC"}, "geometry": q(-50 + i, -27, .3)} for i in range(3)],
+        self.mapas = {"terra_indigena": [{"id": f"t{i}", "properties": {"nome": f"Terra  {i}", "uf": "SC"}, "geometry": q(-50 + i, -27, .3)} for i in range(3)],
                       "unidade_conservacao": [{"id": f"u{i}", "properties": {"nome": f"UC {i}", "uf": "SC", "categoria": "Parque"}, "geometry": q(-50, -28 + i, .1)} for i in range(25)],
                       "quilombo": [{"id": "q", "properties": {"nm_tq": "Quilombo", "sg_uf": "SC", "status": "TITULADO"}, "geometry": q(-49, -28, .02)}]}
 
@@ -949,7 +949,7 @@ def test_consulta_publica_so_e_lida_quando_o_governo_recarrega(tmp_path):
     with gzip.open(tmp_path / "protegidas.gz") as g:
         ficha = json.loads(g.readline())
         ped = [json.loads(x) for x in g]
-    assert [a[0] for a in ficha["areas"]] == ["ti"] * 3 + ["uc"] * 25 + ["qui"] and ficha["areas"][0][1] == "TI 0" and ficha["areas"][-1][1:4] == ["Quilombo", "TITULADO", "SC"]
+    assert [a[0] for a in ficha["areas"]] == ["ti"] * 3 + ["uc"] * 25 + ["qui"] and ficha["areas"][0][1] == "Terra 0" and ficha["areas"][-1][1:4] == ["Quilombo", "TITULADO", "SC"]
     soma = sum(geo.area(geo.decodificar(d, 5)) for k, d in ped if k == 0)
     assert soma == pytest.approx(ficha["areas"][0][4], rel=1e-4)              # os pedaços somam a área inteira
     n = len(c.pedidos)
@@ -960,3 +960,53 @@ def test_consulta_publica_so_e_lida_quando_o_governo_recarrega(tmp_path):
     assert e["temas"]["carga"] == c.carga and e["mapas"]["carga"] == "2026-12-17 01:05:05"
     c.estraga, n = None, len(c.pedidos)
     assert consulta.rodada(c, str(tmp_path), avisa=lambda _: 0) == 0 and not any(p[0] == "cruzados" for p in c.pedidos[n:])            # continua de onde parou
+
+
+def test_nome_das_areas_protegidas():
+    from nossocar.consulta import nome_proprio as n
+    assert n("PARQUE ESTADUAL DA SERRA DO TABULEIRO") == "Parque Estadual da Serra do Tabuleiro"
+    assert n("RESERVA PARTICULAR DO PATRIMÔNIO NATURAL OLHO D'ÁGUA II") == "Reserva Particular do Patrimônio Natural Olho D'Água II"
+    assert n("Amaral/Tekoá  Kuriy") == "Amaral/Tekoá Kuriy" and n(None) == ""
+
+
+def test_area_protegida_medida_aqui_vale_para_quem_mudou_depois_da_recarga(tmp_path):
+    """O Sicar mediu numa data. Quem não mudou desde então fica com a medida dele; quem mudou, com a nossa, feita no contorno de hoje."""
+    import gzip
+    from nossocar import consulta, credito, geo
+    from nossocar.modelo import ATU, CRI, GEOM, SIT, sha
+    from nossocar.publicar import ler_particoes
+    shutil.copytree("publico/v1", tmp_path / "v1")
+    regs = [r for m in MUNICIPIOS for r in ler_particoes(f"publico/v1/imoveis/{m[0]}").values() if r[SIT] != "CA" and r[GEOM] and geo.valido(geo.decodificar(r[GEOM]))]
+    dia = lambda r: max(r[ATU] or "", r[CRI] or "")
+    carga = sorted(map(dia, regs))[len(regs) // 2]
+    atual = json.loads((tmp_path / "v1/atual.json").read_text())["publicacao"]
+    velho = next(r for r in regs if dia(r) < carga and not any(e[1] == r[0] for e in json.loads((tmp_path / f"v1/historico/{r[0][3:10]}.json").read_text())))
+    novo = next(r for r in regs if dia(r) >= carga and r[0][3:10] != velho[0][3:10])
+    cx = lambda r: geo.limites(geo.decodificar(r[GEOM]))
+    ret = lambda c: [[[c[0], c[1]], [c[2], c[1]], [c[2], c[3]], [c[0], c[3]], [c[0], c[1]]]]
+    with gzip.open(tmp_path / "prot.gz", "wt") as f:
+        f.write(json.dumps({"areas": [["ti", "Terra A", "", "SC", 1], ["uc", "Parque B", "Parque", "SC", 1]]}) + "\n")
+        f.write(json.dumps([0, geo.codificar([ret(cx(novo))], 5)]) + "\n" + json.dumps([1, geo.codificar([ret(cx(velho))], 5)]) + "\n")
+    grava = lambda nome, formato, itens: consulta._grava(str(tmp_path / nome), [l := consulta._linha(itens)] and [consulta._linha({"formato": formato, "carga": carga + " 01:00:00", "data": carga, "lotes": [["iru", len(itens), "x", sha(l)]]}), l])
+    grava("cruzados.gz", "nossocar/temas/2", [f"{velho[0]};0;5000;0;0;0", f"{novo[0]};0;0;0;0;70000"])
+    grava("rec.gz", "nossocar/recompor/1", [f"{velho[0]};300", f"{velho[0]};200"])
+    fontes = _fontes_credito(tmp_path, "SC", velho[0])
+    c = credito.cruzar(str(tmp_path), fontes[0], str(tmp_path / "cruzados.gz"), fontes[2], processos=2, protegidas=str(tmp_path / "prot.gz"), recompor=str(tmp_path / "rec.gz"))
+    le = lambda r: (lambda a: (a, a["x"][r[0][11:11 + a["k"]]]))(json.loads((tmp_path / f"v1/credito/{r[0][3:10]}.json").read_text()))
+    a, x = le(velho)
+    assert x[0] == [0, 5000, 0, 0, 0] and x[6] == 500 and a["areas"][x[5][0][0]][:2] == ["uc", "Parque B"]          # vale o número do Sicar, com o nome que achamos
+    a, y = le(novo)
+    m2 = geo.area(geo.decodificar(novo[GEOM]))
+    assert y[0][0] == pytest.approx(m2, rel=.02) and y[0][4] == 70000 and a["areas"][y[5][0][0]][1] == "Terra A" and novo[0][11:11 + a["k"]] in a["novos"]
+    assert c["total"]["medido"] and c["total"]["recompor"] == [1, 500] and c["total"]["nossa"] >= 1 and c["total"]["carga"] == carga
+    assert c["prova_areas"]["uc"]["iguais"] + c["prova_areas"]["uc"]["so_nossocar"] >= 1
+
+
+def test_funcionamento_nao_esconde_dia_que_falhou():
+    from nossocar.funcionamento import UFS, montar
+    le = lambda dia, ufs, tipo="dia": [{"uf": u, "tipo": tipo, "ate": f"{dia}T09:05:00Z", "dia": dia, "lidos": 10, "total": 1000} for u in ufs]
+    l = le("2026-12-23", UFS) + le("2026-12-24", UFS[:26]) + le("2026-12-26", UFS) + le("2026-12-26", ["SC"], "repasso") + le("2026-12-27", UFS) + le("2026-12-28", UFS[:3])
+    r = montar(l, {"SC": [{"resultado": "publicada", "data": "2026-12-26", "publicacao": 7}, {"resultado": "bloqueada", "data": "2026-12-27"}]}, "2026-12-28")
+    assert [d["completo"] for d in r["dias"]] == [True, False, False, True, True, False] and r["seguidos"] == 2 and r["completos"] == 3
+    assert r["dias"][2]["lidos"] == {} and r["dias"][3]["publicados"] == {"SC": 7} and r["dias"][3]["conferidos"] == {"SC": 1000} and r["dias"][0]["lidos"]["SC"] == "06:05" and r["dias"][0]["imoveis"] == 270
+    assert montar(l, {}, "2026-12-29")["seguidos"] == 0                       # o dia 28 terminou incompleto

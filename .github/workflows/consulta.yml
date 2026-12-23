@@ -3,8 +3,7 @@
 name: Consulta Pública
 on:
   schedule:
-    - cron: "17 6 * * *"          # 03:17 em Brasília
-    - cron: "17 12 * * *"         # segunda chance
+    - cron: "17 3,9,15,21 * * *"  # quatro chances: o GitHub atrasa ou pula agendamentos. Sem recarga nova, termina em segundos
   workflow_dispatch:
     inputs:
       forcar: { description: "Ler de novo mesmo sem recarga", type: boolean, required: false }

@@ -110,11 +110,14 @@ jobs:
           junta mcr-inpe.csv.gz mcr.csv.gz; junta temas-sicar.gz temas.gz; junta amazonia-extra.gz extra.gz
           mkdir -p restricoes; junta embargos.gz restricoes/embargos.gz; junta florestas.gz restricoes/florestas.gz
           curl -sfL "https://raw.githubusercontent.com/nossocar/nossocar/prodes/restricoes.json" -o restricoes/restricoes.json || true
+          # O que a Consulta Pública do CAR respondeu por último (consulta.yml). Se ainda não existir, vale a leitura guardada no ramo prodes.
+          mkdir -p consulta; for f in temas-sicar protegidas recompor; do curl -sfL --retry 3 "https://github.com/nossocar/nossocar/releases/download/consulta/$f.gz" -o "consulta/$f.gz" && gzip -t "consulta/$f.gz" || rm -f "consulta/$f.gz"; done
+          test ! -s consulta/temas-sicar.gz || cp consulta/temas-sicar.gz temas.gz
           test -s mcr.csv.gz && test -s temas.gz && test -s prodes.gz && ls publico/v1/publicacoes/*.json >/dev/null 2>&1 && echo "tem=1" >> "$GITHUB_OUTPUT" || true
       - name: Conferir cada imóvel com o Manual de Crédito Rural
         if: steps.credito.outputs.tem == '1'
         working-directory: codigo
-        run: python -m nossocar credito ../publico --prodes ../prodes.gz --temas ../temas.gz --lista ../mcr.csv.gz $(test -s ../extra.gz && echo --extra ../extra.gz) $(test -s ../restricoes/embargos.gz && test -s ../restricoes/florestas.gz && test -s ../restricoes/restricoes.json && echo --restricoes ../restricoes)
+        run: python -m nossocar credito ../publico --prodes ../prodes.gz --temas ../temas.gz --lista ../mcr.csv.gz $(test -s ../extra.gz && echo --extra ../extra.gz) $(test -s ../restricoes/embargos.gz && test -s ../restricoes/florestas.gz && test -s ../restricoes/restricoes.json && echo --restricoes ../restricoes) $(test -s ../consulta/protegidas.gz && echo --protegidas ../consulta/protegidas.gz) $(test -s ../consulta/recompor.gz && echo --recompor ../consulta/recompor.gz)
       - name: Auditar antes de pôr no ar
         id: auditoria
         if: steps.ciclo.outputs.codigo != '' || inputs.remontar || github.event_name == 'schedule'

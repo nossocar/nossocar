@@ -3,8 +3,9 @@
 name: Leitura do Sicar
 on:
   schedule:
-    - cron: "23 8 * * *"          # 05:23 em Brasília
-    - cron: "41 16 * * *"         # 13:41: segunda chance, só para o estado que não foi lido de manhã
+    # O GitHub atrasa ou pula agendamentos sem avisar (já vimos 7 horas). Por isso são seis chances por dia: a primeira que
+    # vier lê, e as outras só pegam o estado lido há mais de 18 horas.
+    - cron: "23 5,8,11,14,17,20 * * *"
   workflow_dispatch:
     inputs:
       ufs: { description: "Só estes estados na leitura do dia, separados por espaço", required: false }
@@ -35,7 +36,7 @@ jobs:
         env: { UFS: "${{ inputs.ufs }}" }
         run: |
           set -o pipefail
-          python -u -m nossocar acompanhar ramo $UFS --atraso ${{ github.event_name == 'schedule' && '9' || '0' }} | tee dia.txt || echo "falhou=1" >> "$GITHUB_OUTPUT"
+          python -u -m nossocar acompanhar ramo $UFS --atraso ${{ github.event_name == 'schedule' && '18' || '0' }} | tee dia.txt || echo "falhou=1" >> "$GITHUB_OUTPUT"
       - name: Guardar
         run: |
           cat > guardar.sh <<'F'

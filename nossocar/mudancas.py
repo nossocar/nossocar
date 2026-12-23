@@ -229,6 +229,14 @@ def anota(pasta, f):
     curta = {k: f[k] for k in ("de", "ate", "data", "anunciado", "lidos", "campo", "desde", "conferidos", "medida") if k in f}
     ind["ufs"].setdefault(f["uf"], {})[f["tipo"]] = curta
     ind["ate"] = f["ate"]
+    # Uma linha por leitura, para sempre: é o que a página de funcionamento mostra.
+    q, novas = os.path.join(pasta, "leituras.jsonl"), [f]
+    if not os.path.exists(q):
+        novas = [FonteLeitura(a, FORMATO).ficha for uf in sorted(ind["ufs"]) for a in arquivos(pasta, uf)]
+        novas = sorted([x for x in novas if x["ate"] != f["ate"] or x["uf"] != f["uf"]] + [f], key=lambda x: x["ate"])
+    with open(q, "a", encoding="utf-8") as s:
+        for x in novas:
+            s.write(json.dumps({"uf": x["uf"], "tipo": x["tipo"], "ate": x["ate"], "dia": x["data"], "lidos": x["lidos"], "total": x["anunciado"]}, separators=(",", ":")) + "\n")
     with open(p, "w", encoding="utf-8") as s:
         json.dump(ind, s, ensure_ascii=False, indent=1, sort_keys=True)
         s.write("\n")

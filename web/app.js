@@ -119,11 +119,25 @@ function pintar() {
   const a = $("acoes"); a.innerHTML = ""; const botao = (t, f) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => f(b); a.append(b) };
   if (itens ? itens.length > mostrar : mostrar === 30 && porMun.filter(x => x.n).length > 8) botao("Mostrar mais", () => { mostrar += 60; pintar() });
   if (total && !perdido) botao("Sortear amostra daqui", () => { qa = { ...vazio(), ...structuredClone(q), ignorado: [] }; location.hash = "amostra"; sincronizaAmostra(); sortear() });
-  if (itens?.length) { botao("Copiar em CSV", b => copiar(csv(), b)); if (self === top) botao("Baixar CSV", () => { const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob(["\ufeff" + csv()], { type: "text/csv" })); l.download = `nossocar-publicacao-${man.publicacao}.csv`; l.click() }) }
+  if (itens?.length) { botao("Copiar em CSV", b => copiar(csv(), b)); if (self === top) for (const [k, t] of [["gpkg", "Baixar GeoPackage"], ["shp", "Shapefile"], ["kml", "KML"], ["geojson", "GeoJSON"], ["csv", "Planilha"]]) botao(t, () => baixarMapa(k, itens)) }
   $("custo").textContent = (res.gasto ? `Esta consulta baixou ${kb(res.gasto)}.` : "Esta consulta não precisou baixar nada novo.") + ` A base publicada inteira tem ${kb(man.arquivos.bytes)}.`;
   $("b-estado").hidden = !q.municipio;
 }
 const topo = () => $("rolagem").scrollTop = 0;
+/* O resultado filtrado, com desenho e cruzamentos, montado no aparelho (ver formatos.js). Um pacote por município: por isso o limite. */
+async function baixarMapa(tipo, itens) {
+  const por = new Map(), c = $("custo"); for (const [r, i] of itens) por.has(r.ibge) ? por.get(r.ibge).push([r, i]) : por.set(r.ibge, [[r, i]]);
+  if (itens.length > 40000 || por.size > 60) { c.textContent = `São ${nf(itens.length)} imóveis em ${nf(por.size)} municípios. Um arquivo leva até 40 mil imóveis de até 60 municípios: filtre um pouco mais.`; return }
+  const bs = [...$("acoes").querySelectorAll("button")], pubs = N.recentes(linhas.map(l => l.trim()).join("\n"), man.data).pubs, feitos = [], uf = man.uf.toLowerCase(); let n = 0; bs.forEach(b => b.disabled = true);
+  try {
+    for (const [ibge, l] of por) {
+      c.textContent = `Buscando os desenhos: ${++n} de ${nf(por.size)} ${por.size === 1 ? "município" : "municípios"}…`; const m = mun(ibge), cr = await creditoMun(uf, ibge).catch(() => null), ana = Resposta.analisados(await pega(`historico/${ibge}.json`).catch(() => []), pubs), blocos = new Map();
+      for (const [r, i] of l) { const cod = N.codigo(ibge, r.cod[i]), k = N.particao(cod, r.particoes); if (!blocos.has(k)) blocos.set(k, new Map((await pega(`imoveis/${ibge}/${h3(k)}.json`)).map(x => [x[0], x]))); const reg = blocos.get(k).get(cod); feitos.push({ pols: reg[8] ? N.decodificar(reg[8]) : null, p: Resposta.linha(reg, cr && Credito.achar(cr, cod), { municipio: m.nome, uf, dia: man.data, analisado: ana.has(cod) }) }) }
+    }
+    const [nome, bytes, mime] = await Formatos.montar(tipo, feitos, Resposta.CAMPOS, `nossocar-${uf}-publicacao-${man.publicacao}`, "NossoCAR. Dados públicos do Sicar, do Ibama e do Inpe. Não é decisão de crédito."), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type: mime })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+    c.textContent = `Pronto: ${nf(feitos.length)} ${feitos.length === 1 ? "imóvel" : "imóveis"}, ${kb(bytes.length)}.`;
+  } catch (e) { console.error(e); c.textContent = "Não deu para montar o arquivo. Confira a internet e tente de novo." } finally { bs.forEach(b => b.disabled = false) }
+}
 const csv = () => ["cod_imovel;municipio;situacao;porte;area_ha;modulos_fiscais;condicao;alertas;publicacao"].concat(res.itens.map(([r, i]) => [N.codigo(r.ibge, r.cod[i]), r.nome, N.NOME_SIT[N.SIT[r.sit[i]]], N.PORTES[N.porte(r.mod_e4[i])], (r.area_m2[i] / 1e4).toFixed(4).replace(".", ","), r.mod_e4[i] == null ? "" : (r.mod_e4[i] / 1e4).toFixed(4).replace(".", ","), r.condicoes[r.cond[i]], REGRAS.filter((_, b) => naLista(r, i).mascara >> b & 1).join(" "), man.publicacao].map(v => /[;"\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v).join(";"))).join("\r\n");
 const perguntar = t => { $("q").value = t; q = Pergunta.entender(t, man.municipios); topo(); return consultar() };
 
@@ -375,7 +389,7 @@ const creditoUF = uf => junto(creditos, uf, async () => { const r = await fetch(
 const creditoMun = (uf, ibge) => junto(municipiosC, uf + ibge, async () => {
   const c = await creditoUF(uf), i = c ? c.municipios.findIndex(m => m[0] === ibge) : -1; if (i < 0) return null;
   const h = c.municipios[i][1], r = await fetch(SOLTO ? `${BASE}credito/${ibge}.json` : `${baseDe(uf)}c/${i}.json.gz?h=${h.slice(0, 12)}`); if (!r.ok) throw Error(r.status);
-  const t = SOLTO ? await r.text() : await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text(); if (N.sha256(t) !== h) throw Error("arquivo alterado"); return { ...JSON.parse(t), ibama: c.total.ibama_em };
+  const t = SOLTO ? await r.text() : await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text(); if (N.sha256(t) !== h) throw Error("arquivo alterado"); return { ...JSON.parse(t), ibama: c.total.ibama_em, medido: c.total.medido };
 });
 let credito = null;
 const listaPontos = p => p.map(x => `<li><span class="m ${x.quando === "agora" ? "ruim" : /^\d/.test(x.quando) ? "aviso" : "neutro"}">${x.quando && x.quando !== "saber" ? "!" : "·"}</span><span><b>${x.titulo}</b><br><span class="sub">${x.texto} <span style="white-space:nowrap">MCR 2-9, item ${x.item}.</span></span></span></li>`).join("");

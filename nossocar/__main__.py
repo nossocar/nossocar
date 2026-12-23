@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
-from . import coletor, consulta, credito, mudancas, prodes, restricoes
+from . import coletor, consulta, credito, funcionamento, mudancas, prodes, restricoes
 from .carimbo import carimbar
 from .carteira import acompanhar, ler_lista
 from .empacotar import empacotar, estado, portal, regiao
@@ -79,6 +79,8 @@ def main():
     a.add_argument("--lista", required=True, help="lista oficial do INPE, em CSV comprimido")
     a.add_argument("--extra", help="arquivo do comando prodes-extra, para os estados da Amazônia")
     a.add_argument("--restricoes", help="pasta do comando restricoes: embargos do Ibama e florestas públicas")
+    a.add_argument("--protegidas", help="mapas do comando consulta: terras indígenas, unidades de conservação e quilombos")
+    a.add_argument("--recompor", help="APP a recompor, do comando consulta")
     a = s.add_parser("restricoes", help="prepara os embargos do Ibama e as florestas públicas, sem dado pessoal")
     a.add_argument("embargos")
     a.add_argument("florestas")
@@ -88,6 +90,10 @@ def main():
     a.add_argument("--web", default="web")
     a.add_argument("--dados", help="endereço das regiões, por exemplo https://nossocar.github.io: a entrada acende com os números de hoje")
     a.add_argument("--prodes", help="pasta com os arquivos do comando prodes: a ficha passa a mostrar onde o satélite viu a derrubada")
+    a = s.add_parser("funcionamento", help="monta o calendário das leituras e publicações, para a página que mostra se tudo rodou")
+    a.add_argument("destino")
+    a.add_argument("--leituras", required=True, help="leituras.jsonl do ramo mudancas")
+    a.add_argument("--diarios", required=True, help="pasta com UF.txt, o diário de cada estado")
     a = s.add_parser("regiao", help="monta o site de dados de uma região a partir das publicações de vários estados")
     a.add_argument("destino")
     a.add_argument("origens", nargs="*", help="publicações a incluir ou renovar; sem nenhuma, só refaz o índice")
@@ -172,7 +178,7 @@ def main():
         print({f"{t} {a}": n for (t, a), n in sorted(prodes.extras(o.destino, o.arquivos).items())})
         return 0
     if o.cmd == "credito":
-        c = credito.cruzar(o.origem, o.prodes, o.temas, o.lista, extra=o.extra, restricoes=o.restricoes)
+        c = credito.cruzar(o.origem, o.prodes, o.temas, o.lista, extra=o.extra, restricoes=o.restricoes, protegidas=o.protegidas, recompor=o.recompor)
         print(json.dumps({"uf": c["uf"], **c["total"], "conferencia": c["conferencia"]}, ensure_ascii=False))
         return 0
     if o.cmd == "restricoes":
@@ -184,6 +190,10 @@ def main():
             print("%d polígonos em %d quadrados" % credito.manchas(o.prodes, os.path.join(o.destino, "desmate")))
             if os.path.exists(os.path.join(o.prodes, "embargos.gz")):
                 print("quadrados:", credito.quadros_restricoes(o.prodes, o.destino))
+        return 0
+    if o.cmd == "funcionamento":
+        r = funcionamento.gerar(o.destino, o.leituras, o.diarios)
+        print(f"{len(r['dias'])} dias, {r['completos']} completos, {r['seguidos']} seguidos")
         return 0
     if o.cmd == "regiao":
         for x in o.origens:

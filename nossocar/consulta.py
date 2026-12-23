@@ -14,6 +14,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 
 from . import geo
 from .fonte import FonteIndisponivel
@@ -88,6 +89,18 @@ def tabela(caminho):
     return ficha, itens()
 
 
+MIUDAS = {"de", "da", "do", "das", "dos", "e", "a", "o", "em"}
+
+
+def nome_proprio(s):
+    """PARQUE ESTADUAL DA SERRA DO TABULEIRO -> Parque Estadual da Serra do Tabuleiro. Nome que já vem com minúsculas fica como está."""
+    s = " ".join((s or "").split())
+    if s != s.upper():
+        return s
+    r = [w.lower() if i and w.lower() in MIUDAS else w if re.fullmatch(r"[IVXLCDM]+", w) else "-".join(q.capitalize() for q in w.split("-")) for i, w in enumerate(s.split(" "))]
+    return re.sub(r"(['’(/])(\w)", lambda m: m[1] + m[2].upper(), " ".join(r))
+
+
 def _mapa(leitor, camada, n, avisa):
     """Um mapa de referência inteiro: [(nome, categoria, uf, polígonos)]."""
     vistos, r, i, total, digest = set(), [], 0, None, hashlib.sha256()
@@ -113,7 +126,7 @@ def _mapa(leitor, camada, n, avisa):
             vistos.add(f["id"])
             p, g = f["properties"], geo.poligonos(f["geometry"])
             if g:
-                r.append((" ".join((p.get("nome") or p.get("nm_tq") or "").split()), p.get("categoria") or p.get("status") or "", p.get("uf") or p.get("sg_uf") or "", g))
+                r.append((nome_proprio(p.get("nome") or p.get("nm_tq")), p.get("categoria") or p.get("status") or "", p.get("uf") or p.get("sg_uf") or "", g))
         if i % (n * 20) < n:
             avisa(f"{camada}: {i} de {total}")
     if len(vistos) != total:

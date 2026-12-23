@@ -39,8 +39,8 @@ const Resposta = (() => {
       achados.push(["ponto", c ? "Cadastro cancelado" : "Cadastro suspenso", reg[3] && !/^aguardando an/i.test(reg[3]) ? reg[3] : ""]);
     }
     if (r) for (const i of [0, 2, 1]) if (r.temas[i] > 0) {
-      const pouco = r.temas[i] < 1000; casos.push({ fraco: pouco, titulo: pouco ? "Confira a divisa" : TEMA[i][0], resumo: pouco ? `Um pedaço bem pequeno, de ${hec(r.temas[i])}, encosta em ${TEMA[i][1]}. Pode ser só diferença entre dois mapas.` : `Pelo cadastro do CAR, ${parte(r.temas[i], area)} ${r.temas[i] < area * .5 ? "ficam" : "fica"} em ${TEMA[i][1]}.`, muda: pouco ? "O banco pode perguntar. " + TEMA[i][2] : TEMA[i][2], quem: TEMA[i][3] });
-      achados.push(["ponto", TEMA[i][1][0].toUpperCase() + TEMA[i][1].slice(1), hec(r.temas[i])]);
+      const pouco = r.temas[i] < 1000, nome = C.nomes(r, i); casos.push({ fraco: pouco, titulo: pouco ? "Confira a divisa" : TEMA[i][0], resumo: pouco ? `Um pedaço bem pequeno, de ${hec(r.temas[i])}, encosta em ${TEMA[i][1]}${nome ? ` (${nome})` : ""}. Pode ser só diferença entre dois mapas.` : `${r.medimos ? "Pelo mapa oficial" : "Pelo cadastro do CAR"}, ${parte(r.temas[i], area)} ${r.temas[i] < area * .5 ? "ficam" : "fica"} em ${TEMA[i][1]}${nome ? `: ${nome}` : ""}.`, muda: pouco ? "O banco pode perguntar. " + TEMA[i][2] : TEMA[i][2], quem: TEMA[i][3] });
+      achados.push(["ponto", TEMA[i][1][0].toUpperCase() + TEMA[i][1].slice(1), hec(r.temas[i]) + (nome ? `, ${nome}` : "")]);
     }
     if (r?.floresta) {
       casos.push({ titulo: "Atenção:\nfloresta pública", resumo: `${parte(r.floresta, area).replace(/^./, c => c.toUpperCase())} ${r.floresta < area * .5 ? "ficam" : "fica"} em floresta pública que o governo ainda não destinou.`, muda: `O banco não pode dar crédito rural nesta área. ${r.porte ? "Há exceção para quem tem título de propriedade e para imóvel de até 15 módulos, se o dinheiro for para fora da floresta." : "Há exceção para quem tem título de propriedade."}`, quem: "O dono: ter em mãos o título da propriedade, se houver." });
@@ -49,6 +49,7 @@ const Resposta = (() => {
     if (doc) casos.push({ depois: true, titulo: "Atenção:\nderrubada recente", resumo: `O satélite viu ${d.m2 >= area * .95 ? "a propriedade inteira perder" : `${dos(d.m2, area)} perderem`} a vegetação nativa${d.texto ? ` ${d.texto}` : " depois de julho de 2019"}. Pode ter sido autorizado: a foto não mostra a licença.`, muda: `A partir de ${longa(doc.quando)}, o banco vai pedir a autorização da derrubada antes de liberar crédito rural.`, quem: "O dono: separar a autorização do órgão ambiental." });
     if (d.m2) achados.push(["sol", "Vegetação derrubada", `${hec(d.m2)}${d.texto ? `, ${d.texto}` : ""}.${doc ? "" : " Fica abaixo do limite que faz o banco pedir documento."}`]);
     if (r?.temas[4] > 0) achados.push(["ponto", "Terra da União", `${hec(r.temas[4])}, segundo o cadastro do CAR. Sozinho, isso não impede o crédito.`]);
+    if (r?.recompor) achados.push(["mata", "Beira de rio ou nascente para recuperar", `${hec(r.recompor)}, segundo o cadastro do CAR. O dono precisa deixar a mata voltar ali. Sozinho, isso não impede o crédito.`]);
     if (r?.beira?.[0] || r?.beira?.[1]) achados.push(["ponto", r.beira[0] ? "Um embargo encosta na divisa" : "Uma floresta pública encosta na divisa", "É uma faixa estreita, que pode ser só diferença entre dois mapas."]);
 
     const dono = [["O órgão ambiental do estado, que ainda vai analisar o cadastro.", "O dono: responder ao que o órgão ambiental pediu.", "Ninguém, por enquanto.", "Ninguém, por enquanto.", "Ninguém, por enquanto."][passo]][0], casoForte = casos.find(c => !c.fraco) || casos[0]; let s;
@@ -70,6 +71,21 @@ const Resposta = (() => {
     const nome = x => ({ 3: r.sit === "CA" ? "Cadastro cancelado" : "Cadastro suspenso", 5: "Unidade de conservação", 7: "Terra indígena", 8: "Território quilombola", 10: x.quando === "saber" ? "Aviso de embargo" : r.embargo ? "Embargo do Ibama" : "Embargo no Sicar", 14: /Floresta|floresta/.test(x.titulo) ? x.quando === "saber" ? "Floresta pública na divisa" : "Floresta pública" : "Terra da União", 17: "Derrubada depois de 2019" })[x.item];
     const vale = g === "saber" ? p : p.filter(x => x.quando !== "saber"); return [{ agora: "brasa", documento: "sol", saber: "ok" }[g], [...new Set(vale.map(nome))].join(", ")];
   }
-  return { montar, curta, etapa, derrubada, hec, mes, longa };
+  /* Quem o órgão ambiental analisou nestas publicações (ver Nucleo.recentes): esperava e passou a ter um resultado. */
+  const analisados = (hist, pubs) => new Set((hist || []).filter(e => pubs.has(e[0]) && e[2] === "condicao" && etapa(e[3]) === 0 && [1, 2].includes(etapa(e[4]))).map(e => e[1]));
+
+  /* As colunas dos arquivos que a pessoa baixa e da resposta da API: nome, tipo e nome curto (o Shapefile só aceita 10 letras). */
+  const CAMPOS = [["codigo", "texto"], ["municipio", "texto"], ["uf", "texto"], ["situacao", "texto"], ["etapa", "texto"], ["tipo", "texto"], ["area_ha", "numero"], ["modulos_fiscais", "numero", "modulos"], ["enviado_em", "texto"], ["atualizado_em", "texto", "atualizado"], ["resultado", "texto"],
+    ["embargo_ibama_ha", "numero", "embargo_ha"], ["embargo_termos", "texto", "termos"], ["derrubada_apos_2019_ha", "numero", "derrub_ha"], ["derrubada_anos", "texto", "derrub_ano"], ["terra_indigena_ha", "numero", "indig_ha"], ["unidade_conservacao_ha", "numero", "conserv_ha"], ["quilombo_ha", "numero", "quilomb_ha"], ["area_protegida", "texto", "protegida"],
+    ["floresta_publica_ha", "numero", "floresta_h"], ["terra_da_uniao_ha", "numero", "uniao_ha"], ["app_a_recompor_ha", "numero", "recompor"], ["analisado_no_mes", "texto", "analisado"], ["publicado_em", "texto", "publicado"]];
+  const SITUACAO = { AT: "Ativo", PE: "Pendente", SU: "Suspenso", CA: "Cancelado" }, TIPO = { IRU: "Imóvel rural", AST: "Assentamento", PCT: "Território tradicional" };
+  /* reg: registro publicado. r: resposta de Credito.achar. onde: { municipio, uf, dia, analisado } */
+  function linha(reg, r, onde) {
+    const h = v => v == null ? null : Math.round(v) / 1e4, d = r ? derrubada(r) : null, t = r?.temas, falta = r?.semTemas;
+    return { codigo: reg[0], municipio: onde.municipio, uf: onde.uf.toUpperCase(), situacao: SITUACAO[reg[1]], etapa: reg[3], tipo: TIPO[reg[2]] || reg[2], area_ha: h(reg[6]), modulos_fiscais: h(reg[7]), enviado_em: reg[4], atualizado_em: reg[5], resultado: r ? curta(r)[1] : null,
+      embargo_ibama_ha: r ? h(r.embargo?.m2 || 0) : null, embargo_termos: r?.embargo ? r.embargo.termos.map(x => x.termo).join(", ") : null, derrubada_apos_2019_ha: d ? h(d.m2) : null, derrubada_anos: d?.anos.join(", ") || null, terra_indigena_ha: !r || falta && !t[0] ? null : h(t[0]), unidade_conservacao_ha: !r || falta && !t[1] ? null : h(t[1]), quilombo_ha: !r || falta && !t[2] ? null : h(t[2]),
+      area_protegida: r ? [0, 1, 2].map(i => C.nomes(r, i)).filter(Boolean).join("; ") || null : null, floresta_publica_ha: r ? h(r.floresta) : null, terra_da_uniao_ha: r ? h(t[4]) : null, app_a_recompor_ha: r ? h(r.recompor || 0) : null, analisado_no_mes: onde.analisado ? "sim" : null, publicado_em: onde.dia };
+  }
+  return { montar, curta, etapa, derrubada, analisados, CAMPOS, linha, hec, mes, longa };
 })();
-if (typeof module !== "undefined") module.exports = Resposta;
+if (typeof module !== "undefined") module.exports = Resposta; else if (typeof Deno !== "undefined") globalThis.Resposta = Resposta;

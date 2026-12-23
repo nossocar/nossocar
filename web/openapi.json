@@ -3,7 +3,7 @@
  "info": {
   "title": "NossoCAR, API de leitura",
   "version": "1",
-  "description": "Arquivos estáticos em JSON (UTF-8). Sem chave, sem cadastro e sem limite por usuário. Coordenadas em SIRGAS 2000 (EPSG:4674). Não contém dados pessoais.",
+  "description": "Duas formas de ler os mesmos dados. Consultas prontas: /imovel, /ponto e /municipio/{ibge} (sem extensão), no servidor indicado em cada uma. Base inteira: os arquivos estáticos terminados em .json e .txt. Sem chave e sem cadastro. Coordenadas em SIRGAS 2000 (EPSG:4674). Não contém dados pessoais.",
   "license": {
    "name": "MIT"
   }
@@ -14,6 +14,223 @@
   }
  ],
  "paths": {
+  "/imovel/{codigo}": {
+   "servers": [
+    {
+     "url": "https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/api"
+    }
+   ],
+   "get": {
+    "summary": "Tudo de um imóvel, com a resposta em palavras, o desenho e a prova da publicação",
+    "parameters": [
+     {
+      "name": "codigo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}-\\d{7}-[0-9A-F]{32}$"
+      }
+     },
+     {
+      "name": "formato",
+      "in": "query",
+      "description": "Formato da resposta",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "json",
+        "geojson",
+        "gpkg",
+        "shp",
+        "kml",
+        "csv"
+       ],
+       "default": "json"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Cadastro, achados, áreas protegidas, mudanças, desenho e fonte"
+     },
+     "400": {
+      "description": "Pedido fora do padrão; a mensagem diz como corrigir"
+     },
+     "404": {
+      "description": "Não está na base publicada"
+     },
+     "429": {
+      "description": "Mais de 60 pedidos em um minuto"
+     }
+    }
+   }
+  },
+  "/ponto": {
+   "servers": [
+    {
+     "url": "https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/api"
+    }
+   ],
+   "get": {
+    "summary": "Os imóveis que cobrem um ponto",
+    "parameters": [
+     {
+      "name": "lat",
+      "in": "query",
+      "description": "Latitude em graus decimais",
+      "schema": {
+       "type": "number"
+      },
+      "required": true
+     },
+     {
+      "name": "lon",
+      "in": "query",
+      "description": "Longitude em graus decimais",
+      "schema": {
+       "type": "number"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista, do menor para o maior"
+     },
+     "400": {
+      "description": "Pedido fora do padrão; a mensagem diz como corrigir"
+     },
+     "404": {
+      "description": "Não está na base publicada"
+     },
+     "429": {
+      "description": "Mais de 60 pedidos em um minuto"
+     }
+    }
+   }
+  },
+  "/municipio/{ibge}": {
+   "servers": [
+    {
+     "url": "https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/api"
+    }
+   ],
+   "get": {
+    "summary": "Os imóveis de um município, filtrados antes de sair",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/ibge"
+     },
+     {
+      "name": "com",
+      "in": "query",
+      "description": "O que o imóvel precisa ter; vários separados por vírgula: embargo, derrubada, terra_indigena, conservacao, quilombo, floresta_publica, recompor",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "analisados",
+      "in": "query",
+      "description": "1: analisados pelo órgão ambiental nos últimos 30 dias",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "resultado",
+      "in": "query",
+      "description": "conferir, documento, saber ou nada",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "situacao",
+      "in": "query",
+      "description": "ativo, pendente, suspenso ou cancelado",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "area_min",
+      "in": "query",
+      "description": "Hectares",
+      "schema": {
+       "type": "number"
+      }
+     },
+     {
+      "name": "area_max",
+      "in": "query",
+      "description": "Hectares",
+      "schema": {
+       "type": "number"
+      }
+     },
+     {
+      "name": "desenho",
+      "in": "query",
+      "description": "1: inclui o contorno no JSON",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "description": "Imóveis por página",
+      "schema": {
+       "type": "integer",
+       "maximum": 2000,
+       "default": 500
+      }
+     },
+     {
+      "name": "pagina",
+      "in": "query",
+      "description": "Página",
+      "schema": {
+       "type": "integer",
+       "default": 1
+      }
+     },
+     {
+      "name": "formato",
+      "in": "query",
+      "description": "Formato da resposta",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "json",
+        "geojson",
+        "gpkg",
+        "shp",
+        "kml",
+        "csv"
+       ],
+       "default": "json"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Total, página e imóveis"
+     },
+     "400": {
+      "description": "Pedido fora do padrão; a mensagem diz como corrigir"
+     },
+     "404": {
+      "description": "Não está na base publicada"
+     },
+     "429": {
+      "description": "Mais de 60 pedidos em um minuto"
+     }
+    }
+   }
+  },
   "/atual.json": {
    "get": {
     "summary": "Aponta para a publicação vigente",

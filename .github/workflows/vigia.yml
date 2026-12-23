@@ -2,7 +2,7 @@
 name: Vigia
 on:
   schedule:
-    - cron: "47 10 * * *"
+    - cron: "47 10,22 * * *"
   workflow_dispatch:
 permissions:
   contents: read

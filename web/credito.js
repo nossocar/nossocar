@@ -15,12 +15,18 @@ const Credito = (() => {
   const dia = d => d.split("-").reverse().join("/"), ha = m2 => { const h = m2 / 1e4; return h.toLocaleString("pt-BR", { maximumFractionDigits: h < 10 ? 2 : h < 100 ? 1 : 0 }) + " ha" };
   const lerLista = t => [...new Set(t.toUpperCase().replace(/([0-9A-F])\.(?=[0-9A-F])/g, "$1").match(/[A-Z]{2}-\d{7}-[0-9A-F]{32}/g) || [])];
 
+  /* O Sicar refaz os cruzamentos de tempos em tempos. Quem entrou ou mudou depois disso é medido aqui, no contorno de hoje e com os mesmos mapas
+     (medimos); sem os mapas, fica dito que falta conferir (semTemas). */
+  const SIGLAS = ["ti", "uc", "qui"], sicarViu = (arq, alvo) => { const novo = !!arq.novos?.includes(alvo); return { semTemas: novo && !arq.medido, medimos: novo && !!arq.medido } };
+  /* os nomes das áreas de um tema, como "Parque Estadual da Serra do Tabuleiro e mais 1" */
+  const nomes = (r, i) => { const l = [...new Set((r.areas || []).filter(a => a.tema === i && a.nome).map(a => a.nome))]; return l.length > 2 ? `${l[0]} e mais ${l.length - 1}` : l.join(" e ") };
+
   /* Procura um código no arquivo do município. null = não está na base. */
   function achar(arq, cod) {
     const alvo = cod.slice(11, 11 + arq.k); let a = 0, b = arq.cod.length / arq.k - 1;
     while (a <= b) {
       const m = a + b >> 1, v = arq.cod.substr(m * arq.k, arq.k);
-      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, semTemas: !!arq.novos?.includes(alvo), embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
+      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, ...sicarViu(arq, alvo), areas: (x[5] || []).map(([k, m2]) => ({ tema: SIGLAS.indexOf(arq.areas[k][0]), nome: arq.areas[k][1], tipo: arq.areas[k][2], m2 })), recompor: x[6] || 0, embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
       v < alvo ? a = m + 1 : b = m - 1;
     }
     return null;
@@ -39,7 +45,7 @@ const Credito = (() => {
     if (r.beira?.[1]) p.push({ item: 14, quando: "saber", m2: r.beira[1], titulo: `Uma floresta pública encosta na divisa: ${ha(r.beira[1])}`, texto: "É uma faixa estreita ou pequena, que pode ser só diferença entre dois mapas. O banco pode perguntar." });
     if (r.floresta) p.push({ item: 14, quando: "agora", m2: r.floresta, titulo: `Floresta pública sem destinação: ${ha(r.floresta)}`, texto: `A regra veda o crédito. Há exceção para imóvel com título de propriedade${r.porte ? " e para imóvel de até 15 módulos, se a área financiada ficar fora da floresta" : ""}, sempre com a vegetação mantida.` });
     r.temas.forEach((v, i) => { if (!(v > 0) || i !== 3 || !r.ibama) return; if (!r.embargo && !r.beira?.[0]) p.push({ item: 10, quando: "agora", m2: v, titulo: `Área embargada, só no Sicar: ${ha(v)}`, texto: "Não achamos este embargo entre os vigentes com desenho na lista do Ibama. Ele pode ser de outro órgão, já ter caído ou estar lá sem o desenho. Vale confirmar no Ibama." + pouco(v) }) });
-    r.temas.forEach((v, i) => v > 0 && !(i === 3 && r.ibama) && p.push({ item: TEMAS[i][1], quando: i === 4 ? "saber" : "agora", titulo: `${TEMAS[i][0]}: ${ha(v)}`, texto: (i === 4 && r.ibama ? `Sozinha, não impede o crédito. A regra só veda floresta pública sem destinação${r.floresta ? ", que aparece em outro ponto desta lista." : r.beira?.[1] ? ", e a mais próxima só encosta na divisa." : ", e este imóvel não cai em nenhuma."}` : TEMAS[i][2]) + pouco(v), m2: v }));
+    r.temas.forEach((v, i) => v > 0 && !(i === 3 && r.ibama) && p.push({ item: TEMAS[i][1], quando: i === 4 ? "saber" : "agora", titulo: `${TEMAS[i][0]}: ${ha(v)}`, texto: (i === 4 && r.ibama ? `Sozinha, não impede o crédito. A regra só veda floresta pública sem destinação${r.floresta ? ", que aparece em outro ponto desta lista." : r.beira?.[1] ? ", e a mais próxima só encosta na divisa." : ", e este imóvel não cai em nenhuma."}` : TEMAS[i][2]) + (i < 3 && nomes(r, i) ? ` É ${nomes(r, i)}.` : "") + (i < 3 && r.medimos ? " Medido pelo NossoCAR com o mapa oficial: o Sicar ainda não recalculou este imóvel." : "") + pouco(v), m2: v }));
     if (r.acima || r.oficial) {
       const somas = r.prodes.map(([b, ...a]) => [b, a.reduce((s, x) => s + x[1], 0)]).filter(([b, v]) => v > LIMITE[BIOMAS[b]]), v = Math.max(r.oficial, r.prodes.reduce((s, [, ...a]) => s + a.reduce((t, x) => t + x[1], 0), 0)), anos = r.prodes.flatMap(([, ...a]) => a.map(x => x[0]));
       p.push({ item: 17, quando: PRAZOS[r.porte][1], m2: v, titulo: `Vegetação derrubada depois de julho de 2019: ${ha(v)}`,
@@ -56,18 +62,19 @@ const Credito = (() => {
     TEMAS.forEach(([n], i) => {
       if (i === 3 && r.ibama) l.push(["Embargo na lista do Ibama", r.embargo ? `${r.embargo.n} ${r.embargo.n > 1 ? "termos" : "termo"}, ${ha(r.embargo.m2)}` : r.sit === "CA" ? "Não medimos" : r.beira?.[0] ? "Só encosta na divisa" : "Não", r.embargo ? false : r.sit === "CA" || r.beira?.[0] ? null : true]);
       const falta = r.semTemas && !(r.temas[i] > 0);         // entrou ou mudou depois da última leitura destes cruzamentos no Sicar
-      l.push([n + (i === 3 ? ", no Sicar" : ""), falta ? "Ainda não conferido" : s(r.temas[i]), falta ? null : !(r.temas[i] > 0) || i === 4 && null]);
+      l.push([n + (i === 3 ? ", no Sicar" : ""), falta ? "Ainda não conferido" : s(r.temas[i]) + (r.temas[i] > 0 && i < 3 && nomes(r, i) ? `, ${nomes(r, i)}` : ""), falta ? null : !(r.temas[i] > 0) || i === 4 && null]);
       if (i === 3 && r.ibama) l.push(["Floresta pública sem destinação", r.sit === "CA" ? "Não medimos" : r.beira?.[1] ? "Só encosta na divisa" : s(r.floresta), r.sit === "CA" || r.beira?.[1] ? null : !r.floresta]);
     });
     const v = Math.max(r.oficial || 0, r.prodes.reduce((t, [, ...a]) => t + a.reduce((u, x) => u + x[1], 0), 0));
     l.push(["Derrubada depois de julho de 2019", r.sit === "CA" ? "Não medimos" : v ? ha(v) + (r.acima || r.oficial ? "" : ", abaixo do limite") : "Não", r.sit === "CA" ? null : !(r.acima || r.oficial)]);
+    if (r.recompor) l.push(["Beira de rio ou nascente a recuperar", ha(r.recompor), null]);
     return l;
   }
   const grupo = r => { if (!r) return "fora"; const p = pontos(r); return p.some(x => x.quando === "agora") ? "agora" : p.some(x => /^\d/.test(x.quando)) ? "documento" : p.some(x => x.quando) ? "saber" : "nada" };
-  const csv = itens => ["codigo;resultado;itens_do_MCR_2-9;detalhes;exigido_a_partir_de"].concat(itens.map(({ codigo, r }) => {
+  const csv = itens => ["codigo;resultado;itens_do_MCR_2-9;detalhes;exigido_a_partir_de;app_a_recompor_ha"].concat(itens.map(({ codigo, r }) => {
     const p = r ? pontos(r).filter(x => x.quando) : [], d = p.find(x => /^\d/.test(x.quando));
-    return [codigo, { fora: "não está na base", agora: "conferir agora", documento: "vai precisar de documento", saber: "bom saber", nada: "nada consta" }[grupo(r)], p.map(x => x.item).join(", "), p.map(x => x.titulo).concat(r?.semTemas ? "Terra indígena, quilombo e unidade de conservação ainda não conferidos" : []).join(" | "), d ? dia(d.quando) : ""].join(";");
+    return [codigo, { fora: "não está na base", agora: "conferir agora", documento: "vai precisar de documento", saber: "bom saber", nada: "nada consta" }[grupo(r)], p.map(x => x.item).join(", "), p.map(x => x.titulo).concat(r?.semTemas ? "Terra indígena, quilombo e unidade de conservação ainda não conferidos" : []).join(" | "), d ? dia(d.quando) : "", r?.recompor ? (r.recompor / 1e4).toFixed(4).replace(".", ",") : ""].join(";");
   })).join("\r\n");
-  return { LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, conferidos, grupo, csv, ha, dia };
+  return { LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, conferidos, grupo, nomes, csv, ha, dia };
 })();
-if (typeof module !== "undefined") module.exports = Credito;
+if (typeof module !== "undefined") module.exports = Credito; else if (typeof Deno !== "undefined") globalThis.Credito = Credito;

@@ -2,7 +2,7 @@
 const CASCA = "casca-6";
 /* Cada base (v1/ solta ou um estado de um site de região) tem a própria gaveta. */
 const gaveta = p => { const m = /\/(dados-[a-z-]+\/[a-z]{2}|v1)\/(.+)$/.exec(p); return m && ["base:" + m[1], m[2]] };
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CASCA).then(c => c.addAll(["./", "painel.html", "nucleo.js", "qr.js", "pergunta.js", "mapa3d.js", "credito.js", "satelite.js", "app.js", "resposta.js", "chao.js", "tres.js", "globo.js", "entrada.js", "luzes.json", "contorno.json", "img/terra.jpg", "img/brasil.jpg", "fontes/titulo.woff", "fontes/texto.woff", "fontes/forte.woff", "desempenho.json", "app.webmanifest", "icone.svg"].map(x => new Request(x, /^(?:img|fontes)\//.test(x) ? {} : { cache: "reload" }))))) });
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CASCA).then(c => c.addAll(["./", "painel.html", "funcionamento.html", "dados.html", "nucleo.js", "qr.js", "pergunta.js", "mapa3d.js", "credito.js", "satelite.js", "app.js", "resposta.js", "lugar.js", "formatos.js", "dados.js", "chao.js", "tres.js", "globo.js", "entrada.js", "luzes.json", "contorno.json", "img/terra.jpg", "img/brasil.jpg", "fontes/titulo.woff", "fontes/texto.woff", "fontes/forte.woff", "desempenho.json", "app.webmanifest", "icone.svg"].map(x => new Request(x, /^(?:img|fontes)\//.test(x) ? {} : { cache: "reload" }))))) });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CASCA && !n.startsWith("base:")).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 const guarda = async (nome, req, res) => { if (res.ok) await (await caches.open(nome)).put(req, res.clone()); return res };
 const rede = (nome, req) => fetch(req, { cache: "no-store" }).then(r => guarda(nome, req, r)).catch(async () => (await caches.match(req)) || Response.error());
@@ -16,7 +16,7 @@ self.addEventListener("fetch", e => {
       return guarda(g[0], e.request, r);
     } catch { return (await caches.match(e.request)) || Response.error() }
   })());
-  else if (g && /^(?:diario\.txt|credito\.json|problemas\.json)$/.test(g[1]) || /\/(?:indice|luzes)\.json$/.test(u.pathname)) e.respondWith(rede(g ? g[0] : CASCA, e.request));
+  else if (g && /^(?:diario\.txt|credito\.json|problemas\.json|onde\.json)$/.test(g[1]) || /\/(?:indice|luzes|funcionamento)\.json$/.test(u.pathname)) e.respondWith(rede(g ? g[0] : CASCA, e.request));
   else if (g) e.respondWith((async () => (await caches.match(e.request)) || guarda(g[0], e.request, await fetch(e.request)))());
-  else e.respondWith(fetch(e.request, e.request.mode === "navigate" ? { cache: "no-cache" } : undefined).then(r => guarda(CASCA, e.request, r)).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === "navigate" ? caches.match(/painel\.html$/.test(u.pathname) ? "painel.html" : "./") : Response.error())));
+  else e.respondWith(fetch(e.request, e.request.mode === "navigate" ? { cache: "no-cache" } : undefined).then(r => guarda(CASCA, e.request, r)).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === "navigate" ? caches.match(/(painel|funcionamento|dados)\.html$/.exec(u.pathname)?.[0] || "./") : Response.error())));
 });

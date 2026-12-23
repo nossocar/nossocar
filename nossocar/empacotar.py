@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 
 from . import geo
 from .modelo import SIGLA, etapa, na_fila
@@ -85,7 +85,7 @@ def grupo(sit, x, ibama):
     """Em que grupo o imóvel cai, com as mesmas regras de web/credito.js: 0 impede ou precisa conferir já, 1 vai precisar de documento,
     2 bom saber, 3 nada consta. `x` é o registro do arquivo de crédito do município."""
     temas, _, lim, oficial = x[:4]
-    temas, e = temas or [0] * 5, (x[4] if len(x) > 4 else []) + [0] * 6
+    temas, e = temas or [0] * 5, ((x[4] if len(x) > 4 else 0) or []) + [0] * 6
     emb = e[3] and any(t[2] != "o" for t in e[1])
     so_sicar = temas[3] > 0 and (not ibama or not e[3] and not e[4])
     if sit in "23" or emb or e[2] or any(v > 0 for v in temas[:3]) or so_sicar:
@@ -93,10 +93,32 @@ def grupo(sit, x, ibama):
     return 1 if lim or oficial else 2 if e[3] or e[4] or e[5] or temas[4] > 0 else 3
 
 
+def recentes(v1, hoje, dias=30):
+    """As publicações que só trazem mudanças dos últimos `dias`: a leitura anterior a elas também precisa ser recente. Igual a recentes em web/nucleo.js.
+    Devolve os números e o dia da leitura mais antiga, a partir do qual dá para dizer o que mudou."""
+    corte = (date.fromisoformat(hoje) - timedelta(days=dias)).isoformat()
+    with open(os.path.join(v1, "diario.txt"), encoding="utf-8") as f:
+        linhas = [x for x in map(json.loads, f) if x["resultado"] in ("publicada", "sem_mudanca")]
+    r, antes, desde = set(), None, None
+    for x in linhas:
+        if x["resultado"] == "publicada" and antes and antes >= corte:
+            r.add(x["publicacao"])
+            desde = desde or antes
+        antes = x["data"]
+    return r, desde or max(corte, linhas[-1]["data"] if linhas else hoje)
+
+
+def analisados(hist, pubs):
+    """Os códigos que o órgão ambiental analisou nestas publicações: esperavam e passaram a ter um resultado."""
+    return {e[1] for e in hist if e[0] in pubs and e[2] == "condicao" and etapa(e[3]) == 0 and etapa(e[4]) in (1, 2)}
+
+
 def problemas(v1, c, muns):
-    """O estado de um lugar numa olhada: por município, quantos imóveis em cada grupo e quantos com embargo do Ibama.
+    """O estado de um lugar numa olhada: por município, quantos imóveis em cada grupo, com embargo do Ibama, com área a recompor e
+    quantos foram analisados no último mês.
     `luzes` são os quadrados de 0,25 grau com imóveis embargados que o Sicar ainda não marca (ver a entrada do site)."""
     ibama, linhas, luz, sem_marca = bool(c["total"].get("ibama_em")), [], {}, 0
+    pubs, desde = recentes(v1, c["data"])
     for i, m in enumerate(muns):
         le = lambda p: json.load(open(os.path.join(v1, p, m["ibge"] + ".json"), encoding="utf-8"))
         a, r, g, n = le("credito"), le("municipios"), [0] * 4, 0
@@ -105,7 +127,7 @@ def problemas(v1, c, muns):
             cod = a["cod"][k * a["k"]:(k + 1) * a["k"]]
             x = a["x"].get(cod) or [0, 0, 0, 0]
             g[grupo(s, x, ibama)] += 1
-            if len(x) < 5 or not x[4][3]:
+            if len(x) < 5 or not x[4] or not x[4][3]:
                 continue
             n += 1
             if not x[0] or x[0][3] < 1000:
@@ -114,8 +136,8 @@ def problemas(v1, c, muns):
                 if r["x"][j] is not None:
                     q = luz.setdefault((r["x"][j] // 25000, r["y"][j] // 25000), {})
                     q[i] = q.get(i, 0) + 1
-        linhas.append(g[:3] + [n])
-    return {"raiz": c["raiz"], "ibama": c["total"].get("ibama_em"), "municipios": linhas, "sem_marca": sem_marca,
+        linhas.append(g[:3] + [n, sum(len(x) > 6 and x[6] > 0 for x in a["x"].values()), len(analisados(le("historico") if os.path.exists(os.path.join(v1, "historico", m["ibge"] + ".json")) else [], pubs))])
+    return {"raiz": c["raiz"], "desde": desde, "ibama": c["total"].get("ibama_em"), "municipios": linhas, "sem_marca": sem_marca,
             "luzes": [[x, y, sum(q.values()), max(q, key=lambda i: (q[i], -i))] for (x, y), q in sorted(luz.items())]}
 
 
@@ -166,6 +188,10 @@ def estado(origem, destino):
     if c and c["raiz"] == r["raiz"]:            # só entra se foi calculado sobre esta mesma publicação
         os.makedirs(os.path.join(b, "c"))
         shutil.copyfile(p, os.path.join(b, "credito.json"))
+        cel = json.load(open(os.path.join(v1, "onde.json"), encoding="utf-8"))["cel"]
+        shutil.copyfile(os.path.join(v1, "onde.json"), os.path.join(b, "onde.json"))
+        if cel:             # a caixa do estado, em quadrados de 0,1 grau: diz se vale a pena procurar um ponto aqui
+            r["onde"] = [min(q[0] for q in cel), min(q[1] for q in cel), max(q[0] for q in cel), max(q[1] for q in cel)]
         for i, m in enumerate(c["municipios"]):
             with open(os.path.join(v1, "credito", m[0] + ".json"), encoding="utf-8") as f:
                 _grava(os.path.join(b, "c", f"{i}.json"), f.read(), True)
@@ -199,7 +225,7 @@ def _junta(v1, nomes):
     return "{\n" + ",\n".join(partes) + "\n}\n"
 
 
-PAGINAS = ("index.html", "painel.html")       # a entrada, para qualquer pessoa, e o painel com todas as funções
+PAGINAS = ("index.html", "painel.html", "funcionamento.html", "dados.html")       # a entrada, para qualquer pessoa; o painel com todas as funções; o calendário das leituras
 
 
 def _marcar(destino, marca):

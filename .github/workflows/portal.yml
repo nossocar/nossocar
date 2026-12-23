@@ -3,12 +3,12 @@ name: Portal
 on:
   push:
     branches: [main]
-    paths: [web/**, nossocar/empacotar.py, nossocar/credito.py, .github/workflows/portal.yml]
+    paths: [web/**, nossocar/empacotar.py, nossocar/funcionamento.py, nossocar/credito.py, .github/workflows/portal.yml]
   workflow_run:                   # o INPE atualizou: as manchas precisam acompanhar
     workflows: [PRODES, Embargos e florestas]
     types: [completed]
   schedule:
-    - cron: '35 11,15,21 * * *'         # todo dia, depois das regiões: as luzes da entrada acompanham os números delas
+    - cron: '35 */3 * * *'        # as luzes da entrada e a página de funcionamento acompanham as regiões
   workflow_dispatch:
 concurrency: portal
 permissions:
@@ -30,6 +30,14 @@ jobs:
           git clone -q --depth 1 -b prodes "https://github.com/${{ github.repository }}" /tmp/prodes
           for a in amazonia-extra embargos florestas; do cat /tmp/prodes/$a.gz.* > /tmp/prodes/$a.gz; done
       - run: python -m nossocar portal /tmp/site --prodes /tmp/prodes --dados https://${{ github.repository_owner }}.github.io
+      # A página que mostra, dia por dia e estado por estado, o que foi lido e publicado. Sem ela o site sai do mesmo jeito.
+      - name: Contar os dias
+        continue-on-error: true
+        run: |
+          curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/mudancas/leituras.jsonl" -o /tmp/leituras.jsonl
+          mkdir -p /tmp/diarios
+          while read -r r u; do curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository_owner }}/dados-$r/main/diarios/$u/diario.txt" -o "/tmp/diarios/$u.txt" || true; done < <(python -c "from nossocar.coletor import REGIOES; [print(r, u) for r, us in REGIOES.items() for u in us.split()]")
+          python -m nossocar funcionamento /tmp/site/funcionamento.json --leituras /tmp/leituras.jsonl --diarios /tmp/diarios
       - uses: actions/upload-pages-artifact@v3
         with: { path: /tmp/site }
       - run: sleep 10               # dá tempo de o pacote aparecer para a publicação

@@ -1,9 +1,10 @@
-# Roda sozinho, três vezes por dia. Só trabalha quando há leitura nova do Sicar: nas outras vezes, termina em segundos.
+# Roda sozinho, de duas em duas horas, porque o GitHub atrasa ou pula agendamentos. Só trabalha quando há leitura nova do Sicar:
+# nas outras vezes, termina em segundos.
 # A leitura é feita uma vez para o país inteiro, em nossocar/nossocar (leitura.yml).
 name: Atualizar
 on:
   schedule:
-    - cron: "7 9,13,19 * * *"
+    - cron: "7 */2 * * *"
   workflow_dispatch:
     inputs:
       ufs:

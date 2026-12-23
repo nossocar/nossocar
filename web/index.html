@@ -54,6 +54,8 @@ h1{font-size:clamp(46px,6.1vw,92px)}
 #cod::placeholder{color:#5f776f}
 .campo button{border:0;border-radius:7px;background:var(--tinta);color:#fff;font-weight:600;padding:0 22px;min-height:50px;transition:background .2s}
 .campo button:hover{background:#1c4338}
+.campo #aqui{background:none;color:var(--tinta2);padding:0 11px}.campo #aqui:hover{background:#dbe7e0;color:var(--tinta)}
+.link{border:0;background:none;padding:6px 0;min-height:36px;color:inherit;text-decoration:underline;text-underline-offset:3px}
 #opcoes{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:4;list-style:none;padding:6px;background:var(--papel);color:var(--tinta);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.5);max-height:320px;overflow-y:auto}
 #opcoes li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;min-height:44px;border-radius:7px;cursor:pointer}
 #opcoes li span{color:var(--tinta2)}
@@ -66,7 +68,7 @@ h1{font-size:clamp(46px,6.1vw,92px)}
 .contorno:hover{border-color:var(--luar);background:rgba(230,241,236,.1)}
 #contagem{width:min(470px,100%);color:var(--nevoa);opacity:0;transition:opacity .8s}
 .contando #contagem{opacity:1}
-#fresco{display:block;margin-top:6px;font-style:normal;color:var(--luar)}#fresco[hidden]{display:none}
+#fresco{display:block;width:max-content;margin-top:2px;padding:4px 0;color:var(--luar);text-decoration-color:rgba(230,241,236,.45);text-underline-offset:4px}#fresco:hover{text-decoration-color:currentColor}#fresco[hidden]{display:none}
 #contagem b{color:var(--lampada);font-weight:600;font-variant-numeric:tabular-nums}
 #dica{position:fixed;left:0;top:0;border:0;background:var(--papel);color:var(--tinta);padding:9px 13px;min-height:44px;border-radius:8px;font-size:15px;white-space:nowrap;text-align:left;line-height:1.35}
 #dica b{font-weight:600}#dica u{text-underline-offset:3px}
@@ -155,6 +157,11 @@ i.ok{background:var(--mata) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 .acoes button,.acoes a{display:inline-flex;align-items:center;border:1px solid #9bb0a8;background:none;border-radius:7px;padding:8px 14px;min-height:44px;text-decoration:none}
 .acoes button:hover,.acoes a:hover{border-color:var(--tinta)}
 
+.acoes button[aria-pressed=true]{background:#dbe7e0;border-color:var(--tinta)}
+.acoes button:disabled{opacity:.45;cursor:default}
+.acoes b{font-weight:600;margin-left:8px;font-variant-numeric:tabular-nums}
+#corpo .baixar .acoes{margin-top:2px}
+
 /* o estado de muitos lugares ao mesmo tempo */
 .faixa{display:flex;gap:2px;height:14px;margin:20px 0 6px;border-radius:4px;overflow:hidden}
 .faixa u{display:block;min-width:2px;text-decoration:none}
@@ -223,8 +230,8 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
   <div id="pergunta">
     <h1>Este imóvel rural tem problema?</h1>
     <form id="busca" autocomplete="off">
-      <label for="cod">Código do CAR, município, estado ou uma lista</label>
-      <div class="campo"><input id="cod" name="cod" placeholder="Cole ou escreva aqui" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="opcoes" aria-autocomplete="list"><button>Descobrir</button></div>
+      <label for="cod">Código do CAR, lugar, coordenada ou uma lista</label>
+      <div class="campo"><input id="cod" name="cod" placeholder="Cole ou escreva aqui" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="opcoes" aria-autocomplete="list"><button type="button" id="aqui" aria-label="Usar a minha localização" title="Usar a minha localização"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><circle cx="11" cy="11" r="1.6" fill="currentColor" stroke="none"/><path d="M11 1.8v3M11 17.2v3M1.8 11h3M17.2 11h3"/></svg></button><button>Descobrir</button></div>
       <ul id="opcoes" role="listbox" aria-label="Lugares" hidden></ul>
       <p id="recado" role="status"></p>
     </form>
@@ -233,7 +240,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
       <div><button type="button" class="contorno" data-ex="embargo">Embargo</button><button type="button" class="contorno" data-ex="derrubada">Derrubada</button><button type="button" class="contorno" data-ex="limpo">Sem problema</button><button type="button" class="contorno" data-ex="municipio">Um município inteiro</button><button type="button" class="contorno" data-ex="lista">Uma lista</button></div>
     </div>
   </div>
-  <p id="contagem"><b id="n">0</b> imóveis têm embargo do Ibama que ainda não aparece no cadastro. <span>Cada luz é um lugar com esses imóveis. Quanto mais alta, mais imóveis.</span><i id="fresco" hidden></i></p>
+  <p id="contagem"><b id="n">0</b> imóveis têm embargo do Ibama que ainda não aparece no cadastro. <span>Cada luz é um lugar com esses imóveis. Quanto mais alta, mais imóveis.</span><a id="fresco" href="funcionamento.html" hidden></a></p>
 </main>
 <button id="abre-menu" class="contorno" type="button">Ferramentas</button>
 <button id="dica" type="button" hidden></button>
@@ -265,6 +272,8 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
   <a data-uf=""><b>Mapa em três dimensões</b><span>Todos os imóveis, com filtros por situação, tamanho e alerta</span></a>
   <a data-uf="#mudancas"><b>Mudanças</b><span>O que mudou no cadastro e a terra que saiu do desenho</span></a>
   <a data-uf="#amostra"><b>Amostra</b><span>Um sorteio que ninguém escolhe e qualquer pessoa refaz</span></a>
+  <a href="funcionamento.html"><b>Funcionamento</b><span>O calendário de cada dia em que o país inteiro foi lido</span></a>
+  <a href="dados.html"><b>Dados e API</b><span>Baixar, consultar por programa e o que significa cada coluna</span></a>
   <a data-uf="#auditoria"><b>Auditoria</b><span>O diário de cada leitura e como conferir sem confiar no site</span></a>
   <input type="file" id="planilha" accept=".csv,.txt,text/*" hidden>
 </div></dialog>
@@ -274,6 +283,8 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
 <script src="credito.js" defer></script>
 <script src="satelite.js" defer></script>
 <script src="resposta.js" defer></script>
+<script src="lugar.js" defer></script>
+<script src="formatos.js" defer></script>
 <script src="chao.js" defer></script>
 <script src="tres.js" defer></script>
 <script src="globo.js" defer></script>

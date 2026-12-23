@@ -197,3 +197,35 @@ test("cadastro novo não ganha um 'não' que ninguém conferiu", () => {
   const r = R.montar(reg("BB"), novo); assert.equal(r.titulo, "Nenhum problema\naté agora"); assert.ok(!r.achados.some(a => /^Fora de terra/.test(a[1]))); assert.ok(r.achados.some(a => /^Falta conferir terra ind/.test(a[1])));
   assert.deepEqual(C.conferidos(novo).find(l => l[0] === "Terra indígena"), ["Terra indígena", "Ainda não conferido", null]); assert.equal(R.curta(novo)[1], "Nada até agora, falta uma lista"); assert.match(C.csv([{ codigo: "x", r: novo }]), /ainda não conferidos/);
 });
+
+test("coordenada em qualquer escrita vira o mesmo ponto, e texto comum não vira coordenada", () => {
+  const L = require("../web/lugar.js"), q = (t, la, lo) => { const r = L.entender(t); if (la === null) return assert.equal(r, null, t); assert.ok(r && Math.abs(r[1] - la) < 2e-3 && Math.abs(r[0] - lo) < 2e-3, `${t} → ${r}`) };
+  for (const t of ["-26.3045, -48.8487", "-26,3045 -48,8487", "-26,3045; -48,8487", "-48.8487 -26.3045", "26.3045 S 48.8487 W", "26° 18' 16,2\" S, 48° 50' 55,3\" O", "https://www.google.com/maps/@-26.3045,-48.8487,15z", "https://maps.google.com/?q=-26.3045,-48.8487"]) q(t, -26.3045, -48.8487);
+  q("2.82°N 60.67°W", 2.82, -60.67); for (const t of ["Santarém PA", "SC-4200606-1231035B6AF549D687DE7A1B9CF7774F", "48.85, 2.35", "15 30", "Km 26", ""]) q(t, null);
+  const furo = [[[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]]]; assert.ok(L.dentro(furo, 1, 1) && !L.dentro(furo, 5, 5) && !L.dentro(furo, 11, 5));
+  assert.deepEqual(L.municipios({ passo: .1, cel: [[-489, -264, 3, 5], [-488, -264, 7]] }, -48.85, -26.35), [3, 5]);
+});
+
+test("os arquivos de mapa abrem: GeoPackage é um SQLite válido, Shapefile e KML trazem os mesmos imóveis", async () => {
+  const F = require("../web/formatos.js"), campos = [["codigo", "texto"], ["area_ha", "numero"], ["unidade_conservacao_ha", "numero", "conserv_ha"]], quadrado = (x, y) => [[[[x, y], [x + .01, y], [x + .01, y + .01], [x, y + .01], [x, y]]]];
+  const itens = Array.from({ length: 700 }, (_, i) => ({ pols: i === 3 ? null : quadrado(-50 + i * .02, -20), p: { codigo: `SC-${i}-ção & <b>`, area_ha: i / 3, unidade_conservacao_ha: null } })), faz = async t => (await F.montar(t, itens, campos, "teste", "nota"))[1];
+  const g = Buffer.from(await faz("gpkg")); assert.equal(g.subarray(0, 15).toString(), "SQLite format 3"); assert.equal(g.length % 4096, 0);
+  try { const { DatabaseSync } = require("node:sqlite"), arq = path.join(require("os").tmpdir(), `t${process.pid}.gpkg`); fs.writeFileSync(arq, g); const db = new DatabaseSync(arq, { readOnly: true }); assert.equal(db.prepare("pragma integrity_check").get().integrity_check, "ok"); const { n, s } = db.prepare("select count(*) n, sum(area_ha) s from imoveis").get(); assert.equal(n, 700); assert.ok(Math.abs(s - 699 * 700 / 6) < 1e-6); db.close(); fs.unlinkSync(arq) } catch (e) { if (e.code !== "ERR_UNKNOWN_BUILTIN_MODULE") throw e }
+  const z = Buffer.from(await faz("shp")).toString("latin1"); for (const x of [".shp", ".shx", ".dbf", ".prj"]) assert.ok(z.includes("teste" + x) || z.includes(x), x);
+  const k = Buffer.from(await faz("kml")).toString(); assert.equal(k.match(/<Placemark/g).length, 700); assert.ok(k.includes("ção &#38; &#60;b&#62;") && !k.includes("<b>"));
+  const j = JSON.parse(Buffer.from(await faz("geojson"))); assert.equal(j.features.length, 700); assert.equal(j.features[3].geometry, null); assert.match(Buffer.from(await faz("csv")).toString(), /233/);
+});
+
+test("quem mudou depois da carga do Sicar é medido por nós, com o nome da área e a origem à vista", () => {
+  const C = require("../web/credito.js"), R = require("../web/resposta.js"), arq = { ibge: "4200606", k: 2, cod: "AABB", sit: "00", porte: "00", ibama: "2026-12-23", medido: "2026-12-17", areas: [["uc", "Parque Estadual da Serra", "PES"], ["ti", "Morro Alto", ""]], novos: ["BB"],
+    x: { AA: [[0, 25000, 0, 0, 0], 0, 0, 0, 0, [[0, 25000]], 12000], BB: [[0, 40000, 0, 0, 0], 0, 0, 0, 0, [[0, 40000]]] } }, cod = k => "SC-4200606-" + k + "0".repeat(30), a = C.achar(arq, cod("AA")), b = C.achar(arq, cod("BB"));
+  assert.deepEqual([a.semTemas, a.medimos, b.semTemas, b.medimos], [false, false, false, true]); assert.equal(C.nomes(a, 1), "Parque Estadual da Serra"); assert.equal(a.recompor, 12000);
+  assert.match(C.pontos(b).find(p => p.item === 5).texto, /Parque Estadual da Serra.*Medido pelo NossoCAR/); assert.doesNotMatch(C.pontos(a).find(p => p.item === 5).texto, /Medido pelo NossoCAR/);
+  const reg = [cod("AA"), "AT", "IRU", "Aguardando análise", "2020-01-01", null, 1e6, 1e5, null, null, "", null], l = R.linha(reg, a, { municipio: "Águas Mornas", uf: "sc", dia: "2026-12-23", analisado: true });
+  assert.deepEqual([l.unidade_conservacao_ha, l.area_protegida, l.app_a_recompor_ha, l.analisado_no_mes, l.uf], [2.5, "Parque Estadual da Serra", 1.2, "sim", "SC"]); assert.ok(R.CAMPOS.every(([c]) => c in l)); assert.equal(new Set(R.CAMPOS.map(([c, , curto]) => curto || c.slice(0, 10))).size, R.CAMPOS.length);
+});
+
+test("analisados: só conta a mudança publicada dentro da janela", () => {
+  const l = (publicacao, data, resultado = "publicada") => JSON.stringify({ publicacao, data, resultado }), d = [l(1, "2026-10-01"), l(2, "2026-12-01"), l(3, "2026-12-20"), l(3, "2026-12-21", "sem_mudanca")].join("\n"), r = N.recentes(d, "2026-12-23");
+  assert.ok(r.pubs.has(3) && !r.pubs.has(1) && !r.pubs.has(2)); assert.equal(r.desde, "2026-12-01");
+});

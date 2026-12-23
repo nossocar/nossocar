@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NossoCAR</title>
+<meta name="description" content="Dia por dia: quais estados foram lidos no Sicar e publicados pelo NossoCAR.">
+<meta name="theme-color" content="#eff4f0">
+<link rel="icon" href="icone.svg">
+<style>
+@font-face{font-family:"Titulo";src:url(fontes/titulo.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"Texto";src:url(fontes/texto.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Texto";src:url(fontes/forte.woff) format("woff");font-weight:600;font-display:swap}
+:root{--papel:#eff4f0;--tinta:#0e2620;--tinta2:#49615a;--fio:#cfdcd5;--brasa:#bb3118;--sol:#e59a1c;--mata:#17724a;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{font:400 17px/1.5 "Texto",system-ui,sans-serif;color:var(--tinta);background:var(--papel);-webkit-font-smoothing:antialiased}
+main{max-width:1080px;margin:0 auto;padding:28px clamp(20px,4.4vw,56px) 64px}
+a{color:inherit;text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sol);outline-offset:3px}
+.volta{display:inline-flex;align-items:center;min-height:44px;color:var(--tinta2);text-decoration:none}.volta:hover{color:var(--tinta)}
+h1,h2{font-family:"Titulo","Arial Narrow",sans-serif;font-weight:700;line-height:1;letter-spacing:-.012em;text-wrap:balance}
+h1{font-size:clamp(44px,7vw,84px);margin:20px 0 18px}
+#frase{font-size:20px;max-width:52ch}
+.par{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,5vw,72px);margin-top:44px;align-items:start}
+h2{font-size:30px;margin-bottom:14px}
+.mes+.mes{margin-top:36px}
+.semana,.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.semana{color:var(--tinta2);font-size:15px;margin-bottom:6px}.semana span{text-align:center}
+.dia{border:1px solid var(--fio);border-radius:8px;background:none;min-height:clamp(52px,7.4vw,76px);padding:6px 8px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;font-variant-numeric:tabular-nums;line-height:1.1}
+div.dia{color:#8fa39b;border-color:transparent}
+.dia.ok{background:var(--mata);border-color:var(--mata);color:#fff}
+.dia.parte{background:#f3cf86;border-color:var(--sol)}
+.dia.falta{border:2px solid var(--brasa);color:var(--brasa)}
+.dia svg{align-self:flex-end}
+.dia b{font-weight:600;font-size:15px;align-self:flex-end}
+.dia[aria-pressed=true]{outline:3px solid var(--tinta);outline-offset:2px}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:18px;color:var(--tinta2);font-size:16px}
+.legenda i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:7px;vertical-align:-2px}
+#ficha p{margin-bottom:10px}
+#ufs{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:0 16px;font-variant-numeric:tabular-nums}
+#ufs li{display:flex;justify-content:space-between;border-top:1px solid var(--fio);padding:6px 0}
+#ufs li b{font-weight:600}#ufs li.nao{color:var(--brasa)}
+section.conferir{margin-top:56px;border-top:1px solid var(--fio);padding-top:28px;max-width:68ch}
+section.conferir p+p{margin-top:12px}
+@media (max-width:820px){.par{grid-template-columns:1fr;margin-top:32px}.semana,.dias{gap:4px}.dia{padding:5px 6px}}
+</style>
+</head>
+<body>
+<main>
+  <a class="volta" href="./">Voltar ao NossoCAR</a>
+  <h1>Todo dia,<br>o país inteiro,<br>com prova.</h1>
+  <p id="frase" role="status">Carregando o registro das leituras…</p>
+  <div class="par" id="par" hidden>
+    <div><div id="meses"></div><p class="legenda"><span><i style="background:var(--mata)"></i>27 estados lidos</span><span><i style="background:#f3cf86;border:1px solid var(--sol)"></i>Faltou algum</span><span><i style="border:2px solid var(--brasa)"></i>Não rodou</span></p></div>
+    <div id="ficha" aria-live="polite"></div>
+  </div>
+  <section class="conferir">
+    <h2>Como conferir sem confiar nesta página</h2>
+    <p>O calendário não é preenchido à mão. Ele sai do <a href="https://github.com/nossocar/nossocar/commits/mudancas/leituras.jsonl" rel="noopener">registro das leituras</a>, em que cada linha fica guardada com a hora no histórico público do GitHub.</p>
+    <p>Cada estado também tem um diário em que uma linha carrega a impressão digital da anterior. Apagar ou trocar um dia quebra todas as linhas seguintes. Uma autoridade de fora carimba a hora de cada publicação. Dá para refazer essas contas na <a href="painel.html#auditoria">auditoria</a>.</p>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), num = n => n.toLocaleString("pt-BR"), MES = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split(" "), V = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4L16 6"/></svg>`;
+const longa = d => `${+d.slice(8) === 1 ? "1º" : +d.slice(8)} de ${MES[+d.slice(5, 7) - 1]}`, dias = n => `${num(n)} ${n === 1 ? "dia" : "dias"}`;
+function ficha(d, total) {
+  const l = Object.entries(d.lidos), h = l.map(x => x[1]).sort(), c = Object.values(d.conferidos).reduce((a, b) => a + b, 0), p = Object.keys(d.publicados).length;
+  $("#ficha").innerHTML = `<h2>${longa(d.dia)}</h2>` + (l.length ? `<p>${d.completo ? "Os 27 estados foram lidos" : `${l.length} de ${total.length} estados foram lidos`}, ${h[0] === h.at(-1) ? `às ${h[0]}` : `das ${h[0]} às ${h.at(-1)}`}. Vieram ${num(d.imoveis)} imóveis com data nova.</p>${p ? `<p>${p === 1 ? "Um estado ganhou" : `${p} estados ganharam`} publicação nova.</p>` : ""}${c ? `<p>Também foi refeita a conferência completa de ${num(c)} imóveis, um por um: ${Object.keys(d.conferidos).join(", ")}.</p>` : ""}` : "<p>Nenhum estado foi lido neste dia. O site ficou com a última versão boa, e a leitura seguinte recuperou o que mudou.</p>") + `<ul id="ufs">${total.map(u => d.lidos[u] ? `<li><b>${u}</b>${d.lidos[u]}</li>` : `<li class="nao"><b>${u}</b>não</li>`).join("")}</ul>`;
+}
+fetch("funcionamento.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : Promise.reject()).then(D => {
+  const por = new Map(D.dias.map(d => [d.dia, d])), ult = D.dias.at(-1), hoje = ult.dia, com = D.dias.filter(d => Object.keys(d.lidos).length), abre = ult.completo || !com.length ? ult : com.at(-1);
+  $("#frase").textContent = D.seguidos ? `O cadastro foi lido nos 27 estados por ${D.seguidos === 1 ? "1 dia" : `${num(D.seguidos)} dias seguidos`}. A rotina começa sozinha, de madrugada. O registro vem desde ${longa(D.dias[0].dia)} de ${D.dias[0].dia.slice(0, 4)}.` : `De ${dias(D.dias.length)} desde ${longa(D.dias[0].dia)}, ${D.completos} tiveram os 27 estados lidos.`;
+  const meses = [...new Set(D.dias.map(d => d.dia.slice(0, 7)))].reverse();
+  $("#meses").innerHTML = meses.map(m => { const [a, b] = m.split("-").map(Number), vazios = new Date(Date.UTC(a, b - 1, 1)).getUTCDay(), n = new Date(Date.UTC(a, b, 0)).getUTCDate(); return `<div class="mes"><h2>${MES[b - 1][0].toUpperCase() + MES[b - 1].slice(1)} de ${a}</h2><div class="semana" aria-hidden="true">${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map(x => `<span>${x}</span>`).join("")}</div><div class="dias">${"<div></div>".repeat(vazios)}${Array.from({ length: n }, (_, i) => { const k = `${m}-${String(i + 1).padStart(2, "0")}`, d = por.get(k); if (!d) return `<div class="dia">${i + 1}</div>`; const q = Object.keys(d.lidos).length, espera = k === hoje && !d.completo, c = d.completo ? "ok" : q ? "parte" : espera ? "" : "falta"; return `<button type="button" class="dia ${c}" data-d="${k}" aria-pressed="false" aria-label="${longa(k)}: ${d.completo ? "27 estados lidos" : q ? `${q} estados lidos` : espera ? "ainda não rodou hoje" : "não rodou"}">${i + 1}${d.completo ? V : q ? `<b>${q}</b>` : ""}</button>` }).join("")}</div></div>` }).join("");
+  const mostra = k => { for (const b of document.querySelectorAll("[data-d]")) b.setAttribute("aria-pressed", b.dataset.d === k); ficha(por.get(k), D.estados) }; for (const b of document.querySelectorAll("[data-d]")) b.onclick = () => { mostra(b.dataset.d); if (innerWidth <= 820) $("#ficha").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }) };
+  mostra(abre.dia); $("#par").hidden = false;
+}).catch(() => $("#frase").textContent = "O registro das leituras não carregou. Confira a internet e tente de novo.");
+</script>
+</body>
+</html>

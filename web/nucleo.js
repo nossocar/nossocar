@@ -158,6 +158,12 @@ const Nucleo = (() => {
     return { formato: "nossocar/carteira/1", simulado: man.simulado, publicacao: man.publicacao, data: man.data, raiz: man.raiz, manifesto: atual.manifesto, desde, blocos: blocos.length, menor_bloco: blocos.length ? Math.min(...blocos) : 0, imoveis_nos_blocos: blocos.reduce((a, b) => a + b, 0), pedidos, itens };
   }
 
-  return { codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, quando, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
+  /* As publicações que só trazem mudanças dos últimos dias, e desde quando. Igual a recentes em nossocar/empacotar.py. */
+  function recentes(diario, hoje, dias = 30) {
+    const corte = new Date(Date.parse(hoje) - dias * 864e5).toISOString().slice(0, 10), pubs = new Set(); let antes = null, desde = null, ultima = null;
+    for (const l of diario.split("\n")) { if (!l) continue; const x = JSON.parse(l); if (x.resultado !== "publicada" && x.resultado !== "sem_mudanca") continue; if (x.resultado === "publicada" && antes && antes >= corte) { pubs.add(x.publicacao); desde ||= antes } antes = ultima = x.data }
+    return { pubs, desde: desde || (ultima && ultima > corte ? ultima : corte) };
+  }
+  return { recentes, codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, quando, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
 })();
-if (typeof module !== "undefined") module.exports = Nucleo;
+if (typeof module !== "undefined") module.exports = Nucleo; else if (typeof Deno !== "undefined") globalThis.Nucleo = Nucleo;

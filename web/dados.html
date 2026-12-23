@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NossoCAR</title>
+<meta name="description" content="Como baixar os dados, consultar por programa e o que significa cada coluna.">
+<meta name="theme-color" content="#eff4f0">
+<link rel="icon" href="icone.svg">
+<style>
+@font-face{font-family:"Titulo";src:url(fontes/titulo.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"Texto";src:url(fontes/texto.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Texto";src:url(fontes/forte.woff) format("woff");font-weight:600;font-display:swap}
+:root{--papel:#eff4f0;--tinta:#0e2620;--tinta2:#49615a;--fio:#cfdcd5;--sol:#e59a1c;--mata:#17724a;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{font:400 17px/1.5 "Texto",system-ui,sans-serif;color:var(--tinta);background:var(--papel);-webkit-font-smoothing:antialiased}
+main{max-width:1080px;margin:0 auto;padding:28px clamp(20px,4.4vw,56px) 72px}
+a{color:inherit;text-underline-offset:3px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sol);outline-offset:3px}
+.volta{display:inline-flex;align-items:center;min-height:44px;color:var(--tinta2);text-decoration:none}.volta:hover{color:var(--tinta)}
+h1,h2{font-family:"Titulo","Arial Narrow",sans-serif;font-weight:700;line-height:1;letter-spacing:-.012em;text-wrap:balance}
+h1{font-size:clamp(44px,7vw,84px);margin:20px 0 18px}
+h2{font-size:34px;margin:56px 0 12px;padding-top:28px;border-top:1px solid var(--fio)}
+h3{font-size:17px;font-weight:600;margin:26px 0 6px}
+p{max-width:66ch}p+p{margin-top:10px}
+.grande{font-size:20px;max-width:54ch}
+#teste{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 12px;max-width:760px}
+#teste input{flex:1 1 320px;min-width:0;min-height:50px;border:1px solid #9bb0a8;border-radius:8px;background:#fff;padding:0 14px}
+#teste button{min-height:50px;border:0;border-radius:8px;background:var(--tinta);color:#fff;font-weight:600;padding:0 22px;cursor:pointer}
+.ex{display:flex;flex-wrap:wrap;gap:8px}.ex button{border:1px solid #9bb0a8;background:none;border-radius:7px;padding:8px 14px;min-height:44px;cursor:pointer}.ex button:hover{border-color:var(--tinta)}
+pre{background:#0c2229;color:#e6f1ec;border-radius:10px;padding:18px 20px;overflow:auto;font:400 14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin-top:14px;max-height:420px}
+code{font:400 .9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.rola{overflow-x:auto;margin-top:16px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th{text-align:left;font-weight:600;padding:8px 18px 8px 0;border-bottom:2px solid var(--tinta)}
+td{padding:9px 18px 9px 0;border-bottom:1px solid var(--fio);vertical-align:top}
+td:first-child{white-space:nowrap}
+@media(max-width:700px){table{min-width:0}tbody,tr,td{display:block}tr:has(th){display:none}tr{padding:12px 0;border-bottom:1px solid var(--fio)}td{padding:0;border:0}td:first-child{white-space:normal;margin-bottom:3px}td:nth-child(3){color:var(--tinta2);font-size:16px;margin-top:3px}}
+#estado{color:var(--tinta2);margin-top:10px;font-size:16px}
+</style>
+</head>
+<body>
+<main>
+  <a class="volta" href="./">Voltar ao NossoCAR</a>
+  <h1>Dados e API</h1>
+  <p class="grande">Consulte um imóvel, um ponto ou um município por programa, já com o que achamos nas listas públicas. Sem cadastro, sem chave e sem baixar a base inteira.</p>
+
+  <h2>Experimente</h2>
+  <p>O endereço abaixo é a API de verdade. Mude e veja a resposta.</p>
+  <form id="teste"><input id="url" aria-label="Endereço da consulta" spellcheck="false" autocomplete="off"><button>Consultar</button></form>
+  <div class="ex"><button type="button" data-u="/imovel/SC-4200606-1231035B6AF549D687DE7A1B9CF7774F">Um imóvel</button><button type="button" data-u="/ponto?lat=-27.71&lon=-48.84">Um ponto</button><button type="button" data-u="/municipio/1400100?com=embargo&area_min=100&limite=5">Embargos acima de 100 ha em Boa Vista</button><button type="button" data-u="/municipio/4200606?com=recompor&limite=5">Beira de rio a recuperar em Águas Mornas</button></div>
+  <p id="estado" role="status"></p><pre id="saida" hidden tabindex="0"></pre>
+
+  <h2>Os endereços</h2>
+  <div class="rola"><table>
+    <tr><th>Endereço</th><th>O que devolve</th></tr>
+    <tr><td><code>/imovel/{código}</code></td><td>Tudo de um imóvel: cadastro, resposta em palavras, o que foi conferido, áreas protegidas com nome, mudanças, desenho e a prova da publicação</td></tr>
+    <tr><td><code>/ponto?lat=&amp;lon=</code></td><td>Os imóveis que cobrem o ponto, em graus decimais</td></tr>
+    <tr><td><code>/municipio/{IBGE}</code></td><td>Os imóveis do município, com os filtros da próxima tabela</td></tr>
+  </table></div>
+  <h3>Filtros de município</h3>
+  <div class="rola"><table>
+    <tr><th>Filtro</th><th>Valores</th></tr>
+    <tr><td><code>com</code></td><td><code>embargo</code>, <code>derrubada</code>, <code>terra_indigena</code>, <code>conservacao</code>, <code>quilombo</code>, <code>floresta_publica</code>, <code>recompor</code>. Mais de um, separados por vírgula: o imóvel precisa ter todos</td></tr>
+    <tr><td><code>analisados</code></td><td><code>1</code>: só os que o órgão ambiental analisou nos últimos 30 dias. A resposta diz desde que dia dá para saber</td></tr>
+    <tr><td><code>resultado</code></td><td><code>conferir</code>, <code>documento</code>, <code>saber</code>, <code>nada</code>: as cores do mapa</td></tr>
+    <tr><td><code>situacao</code></td><td><code>ativo</code>, <code>pendente</code>, <code>suspenso</code>, <code>cancelado</code></td></tr>
+    <tr><td><code>area_min</code>, <code>area_max</code></td><td>Em hectares</td></tr>
+    <tr><td><code>desenho</code></td><td><code>1</code>: inclui o contorno de cada imóvel na resposta JSON</td></tr>
+    <tr><td><code>limite</code>, <code>pagina</code></td><td>Até 2.000 por página. O total vem na resposta e no cabeçalho <code>x-total</code></td></tr>
+    <tr><td><code>formato</code></td><td><code>json</code>, <code>geojson</code>, <code>gpkg</code>, <code>shp</code>, <code>kml</code>, <code>csv</code></td></tr>
+  </table></div>
+  <h3>Em um programa</h3>
+  <pre id="codigo"></pre>
+  <p style="margin-top:12px">São até 60 pedidos por minuto. A API não guarda quem consulta nem o que foi consultado, só o total de pedidos e de bytes do dia.</p>
+
+  <h2>Baixar sem programar</h2>
+  <p>Abra um imóvel, um município ou a sua lista no <a href="./">mapa</a> e toque em “Baixar”. O arquivo sai só com o que está à mostra, em GeoPackage, Shapefile, KML, GeoJSON ou planilha, e é montado no seu aparelho.</p>
+
+  <h2>A base inteira</h2>
+  <p>O país todo está em arquivos abertos, um endereço por estado, iguais aos que esta página usa. A descrição para máquinas está em <a href="openapi.json">openapi.json</a>. Cada publicação traz a impressão digital de cada arquivo, para conferir se nada mudou no caminho.</p>
+
+  <h2>O que significa cada coluna</h2>
+  <div class="rola"><table id="colunas"><tr><th>Coluna</th><th>O que é</th><th>De onde vem</th></tr></table></div>
+  <p style="margin-top:14px">No Shapefile, os nomes têm no máximo 10 letras e aparecem encurtados. Coordenadas em SIRGAS 2000 (EPSG:4674).</p>
+</main>
+<script src="nucleo.js" defer></script>
+<script src="credito.js" defer></script>
+<script src="resposta.js" defer></script>
+<script src="dados.js" defer></script>
+</body>
+</html>
