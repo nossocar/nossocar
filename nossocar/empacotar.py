@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import urllib.request
 from datetime import date
 
 from . import geo
@@ -80,6 +81,58 @@ def quadros(v1, muns, hoje):
             for (x, y), k in sorted(q.items())], etapas
 
 
+def grupo(sit, x, ibama):
+    """Em que grupo o imóvel cai, com as mesmas regras de web/credito.js: 0 impede ou precisa conferir já, 1 vai precisar de documento,
+    2 bom saber, 3 nada consta. `x` é o registro do arquivo de crédito do município."""
+    temas, _, lim, oficial = x[:4]
+    temas, e = temas or [0] * 5, (x[4] if len(x) > 4 else []) + [0] * 6
+    emb = e[3] and any(t[2] != "o" for t in e[1])
+    so_sicar = temas[3] > 0 and (not ibama or not e[3] and not e[4])
+    if sit in "23" or emb or e[2] or any(v > 0 for v in temas[:3]) or so_sicar:
+        return 0
+    return 1 if lim or oficial else 2 if e[3] or e[4] or e[5] or temas[4] > 0 else 3
+
+
+def problemas(v1, c, muns):
+    """O estado de um lugar numa olhada: por município, quantos imóveis em cada grupo e quantos com embargo do Ibama.
+    `luzes` são os quadrados de 0,25 grau com imóveis embargados que o Sicar ainda não marca (ver a entrada do site)."""
+    ibama, linhas, luz, sem_marca = bool(c["total"].get("ibama_em")), [], {}, 0
+    for i, m in enumerate(muns):
+        le = lambda p: json.load(open(os.path.join(v1, p, m["ibge"] + ".json"), encoding="utf-8"))
+        a, r, g, n = le("credito"), le("municipios"), [0] * 4, 0
+        onde = {v[:a["k"]]: k for k, v in enumerate(r["cod"])}
+        for k, s in enumerate(a["sit"]):
+            cod = a["cod"][k * a["k"]:(k + 1) * a["k"]]
+            x = a["x"].get(cod) or [0, 0, 0, 0]
+            g[grupo(s, x, ibama)] += 1
+            if len(x) < 5 or not x[4][3]:
+                continue
+            n += 1
+            if not x[0] or x[0][3] < 1000:
+                sem_marca += 1
+                j = onde[cod]
+                if r["x"][j] is not None:
+                    q = luz.setdefault((r["x"][j] // 25000, r["y"][j] // 25000), {})
+                    q[i] = q.get(i, 0) + 1
+        linhas.append(g[:3] + [n])
+    return {"raiz": c["raiz"], "ibama": c["total"].get("ibama_em"), "municipios": linhas, "sem_marca": sem_marca,
+            "luzes": [[x, y, sum(q.values()), max(q, key=lambda i: (q[i], -i))] for (x, y), q in sorted(luz.items())]}
+
+
+def luzes(partes):
+    """Junta as luzes de vários estados: quadrado repetido na divisa vira um só, com o nome do município que mais aparece."""
+    q, nomes = {}, {}
+    for uf, muns, p in partes:
+        for x, y, n, i in p["luzes"]:
+            v = q.setdefault((x, y), [0, 0, None])
+            v[0] += n
+            if n > v[1]:
+                v[1:] = n, f"{muns[i]} {uf}"
+    for v in q.values():
+        nomes.setdefault(v[2], len(nomes))
+    return {"total": sum(p["sem_marca"] for _, _, p in partes), "ibama": min(p["ibama"] or "" for _, _, p in partes), "passo": .25, "nomes": list(nomes), "cel": [k for (x, y), v in sorted(q.items()) for k in (x, y, v[0], nomes[v[2]])]}
+
+
 def resumo(origem):
     """O que o mapa do Brasil precisa saber de um estado: totais, mudanças e a espera em cada pedaço do território."""
     v1 = os.path.join(origem, "v1")
@@ -116,16 +169,21 @@ def estado(origem, destino):
         for i, m in enumerate(c["municipios"]):
             with open(os.path.join(v1, "credito", m[0] + ".json"), encoding="utf-8") as f:
                 _grava(os.path.join(b, "c", f"{i}.json"), f.read(), True)
+        muns = json.load(open(os.path.join(v1, f"publicacoes/{r['publicacao']:06d}.json"), encoding="utf-8"))["municipios"]
+        _grava(os.path.join(b, "problemas.json"), json.dumps(problemas(v1, c, muns), separators=(",", ":")), False)
         r["credito"] = {**c["total"], "conferencia": c["conferencia"], "lista": c["fontes"]["lista_inpe"][0]}
     _grava(os.path.join(b, "resumo.json"), json.dumps(r, ensure_ascii=False, separators=(",", ":")), False)
     return b
 
 
 def regiao(destino):
-    """Junta os resumos dos estados que estão na pasta em indice.json, lido pelo mapa do Brasil."""
+    """Junta os resumos dos estados que estão na pasta em indice.json, lido pelo mapa do Brasil, e as luzes em luzes.json, lido pela entrada."""
     r = [json.load(open(os.path.join(destino, u, "resumo.json"), encoding="utf-8")) for u in sorted(os.listdir(destino))
          if os.path.exists(os.path.join(destino, u, "resumo.json"))]
     _grava(os.path.join(destino, "indice.json"), json.dumps(r, ensure_ascii=False, separators=(",", ":")), False)
+    tem = [(x, os.path.join(destino, x["uf"].lower(), "problemas.json")) for x in r]
+    if r and all(os.path.exists(p) for _, p in tem):
+        _grava(os.path.join(destino, "luzes.json"), json.dumps(luzes([(x["uf"], x["nomes"], json.load(open(p, encoding="utf-8"))) for x, p in tem]), ensure_ascii=False, separators=(",", ":")), False)
     open(os.path.join(destino, ".nojekyll"), "w").close()
     peso = sum(os.path.getsize(os.path.join(p, f)) for p, _, fs in os.walk(destino) for f in fs)
     return [x["uf"] for x in r], peso
@@ -139,14 +197,29 @@ def _junta(v1, nomes):
     return "{\n" + ",\n".join(partes) + "\n}\n"
 
 
+PAGINAS = ("index.html", "painel.html")       # a entrada, para qualquer pessoa, e o painel com todas as funções
+
+
+def _marcar(destino, marca):
+    """Avisa as páginas de onde vêm os dados."""
+    for n in PAGINAS:
+        p = os.path.join(destino, n)
+        if os.path.exists(p):
+            s = open(p, encoding="utf-8").read()
+            open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", "<title>NossoCAR</title>\n" + marca, 1))
+
+
 def versionar(destino):
     """Põe a impressão digital de cada programa no endereço dele: quem já visitou o site nunca mistura página nova com programa velho."""
-    p = os.path.join(destino, "index.html")
-    s = open(p, encoding="utf-8").read()
     def marca(m):
-        return f'<script src="{m[1]}?v={hashlib.sha256(open(os.path.join(destino, m[1]), "rb").read()).hexdigest()[:10]}">'
-    s = re.sub(r'<script src="([a-z0-9]+\.js)">', marca, s)
-    open(p, "w", encoding="utf-8").write(s)
+        return f'<script src="{m[1]}?v={hashlib.sha256(open(os.path.join(destino, m[1]), "rb").read()).hexdigest()[:10]}"{m[2]}>'
+    s = ""
+    for n in PAGINAS:
+        p = os.path.join(destino, n)
+        if os.path.exists(p):
+            t = re.sub(r'<script src="([a-z0-9]+\.js)"( defer)?>', lambda m: marca((m[0], m[1], m[2] or "")), open(p, encoding="utf-8").read())
+            open(p, "w", encoding="utf-8").write(t)
+            s += t
     sw = os.path.join(destino, "sw.js")
     if os.path.exists(sw):
         t = open(sw, encoding="utf-8").read()
@@ -159,20 +232,43 @@ def empacotar(origem, web, destino, base="dados"):
     b = os.path.join(destino, base)
     os.makedirs(b)
     onde = dados(origem, b)
-    p = os.path.join(destino, "index.html")
-    s = open(p, encoding="utf-8").read()
-    marca = f'<meta name="nossocar-pacotes" content="{base}" data-lotes="{" ".join(map(str, onde))}">'
-    open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", "<title>NossoCAR</title>\n" + marca, 1))
+    _marcar(destino, f'<meta name="nossocar-pacotes" content="{base}" data-lotes="{" ".join(map(str, onde))}">')
     versionar(destino)
     return sum(len(f) for _, _, f in os.walk(destino))
 
 
-def portal(web, destino):
-    """O site principal: a mesma página, avisada de que os dados estão nos sites das regiões."""
+REGIOES = ("norte", "nordeste", "centro-oeste", "sudeste", "sul")
+
+
+def somar_luzes(partes):
+    """As luzes das cinco regiões num arquivo só, que é o primeiro que a entrada do site abre."""
+    q, total = {}, 0
+    for p in partes:
+        total += p["total"]
+        for k in range(0, len(p["cel"]), 4):
+            x, y, n, i = p["cel"][k:k + 4]
+            v = q.setdefault((x, y), [0, 0, None])
+            v[0] += n
+            if n > v[1]:
+                v[1:] = n, p["nomes"][i]
+    nomes = {}
+    for v in q.values():
+        nomes.setdefault(v[2], len(nomes))
+    return {"total": total, "ibama": min(p["ibama"] for p in partes), "passo": .25, "nomes": list(nomes),
+            "cel": [k for (x, y), v in sorted(q.items()) for k in (x, y, v[0], nomes[v[2]])]}
+
+
+def portal(web, destino, dados=None):
+    """O site principal: as mesmas páginas, avisadas de que os dados estão nos sites das regiões.
+    `dados` é o endereço das regiões, para acender o mapa com os números de hoje. Se alguma não responder, valem os que vieram com o código."""
     shutil.rmtree(destino, ignore_errors=True)
     shutil.copytree(web, destino)
-    p = os.path.join(destino, "index.html")
-    s = open(p, encoding="utf-8").read()
-    open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", '<title>NossoCAR</title>\n<meta name="nossocar-brasil" content="1">', 1))
+    if dados:
+        try:
+            partes = [json.loads(urllib.request.urlopen(f"{dados}/dados-{r}/luzes.json", timeout=60).read()) for r in REGIOES]
+            _grava(os.path.join(destino, "luzes.json"), json.dumps(somar_luzes(partes), ensure_ascii=False, separators=(",", ":")), False)
+        except (OSError, ValueError, KeyError) as e:
+            print("luzes de antes:", e)
+    _marcar(destino, '<meta name="nossocar-brasil" content="1">')
     versionar(destino)
     open(os.path.join(destino, ".nojekyll"), "w").close()

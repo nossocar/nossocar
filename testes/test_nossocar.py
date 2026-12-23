@@ -717,10 +717,30 @@ def test_credito_rural_do_calculo_ao_site(tmp_path):
     b = empacotar.estado(str(tmp_path), str(tmp_path / "site"))
     r = json.loads(open(os.path.join(b, "resumo.json")).read())
     assert r["credito"]["acima"] == c["total"]["acima"] and verificar(b)[0] == []
+    q = json.loads(open(os.path.join(b, "problemas.json")).read())
+    assert len(q["municipios"]) == r["municipios"] and sum(m[0] for m in q["municipios"]) >= 1 and q["raiz"] == r["raiz"]
+    empacotar.regiao(str(tmp_path / "site"))
+    assert json.loads((tmp_path / "site/luzes.json").read_text())["cel"] == []          # sem embargos nesta base de teste
     p = next(tmp_path.glob("site/sc/c/*.json.gz"))
     import gzip
     p.write_bytes(gzip.compress(gzip.decompress(p.read_bytes()).replace(b'"sit":"', b'"sit":"0', 1)))
     assert any("credito/" in e for e in verificar(b)[0])                       # um número trocado aparece na auditoria
+
+
+def test_grupo_de_credito_igual_ao_da_pagina():
+    """A mesma tabela é conferida em web.test.cjs: a contagem por região e a resposta de um imóvel não podem discordar."""
+    from nossocar.empacotar import grupo
+    for sit, x, ibama, certo in json.loads(Path("testes/grupos.json").read_text()):
+        assert grupo(sit, x, ibama) == certo, (sit, x, ibama)
+
+
+def test_luzes_somam_o_que_falta_no_sicar():
+    from nossocar.empacotar import luzes, somar_luzes
+    p = lambda n, l: {"sem_marca": n, "ibama": "2026-12-23", "luzes": l}
+    a = luzes([("PR", ["Rio Negro"], p(6, [[1, 2, 5, 0]]))])
+    b = luzes([("SC", ["Mafra", "Itaiópolis"], p(4, [[1, 2, 3, 0], [1, 3, 1, 1]]))])
+    s = somar_luzes([a, b])
+    assert s["total"] == 10 and s["cel"] == [1, 2, 8, 0, 1, 3, 1, 1] and s["nomes"] == ["Rio Negro PR", "Itaiópolis SC"]     # um imóvel sem posição conta, mas não acende
 
 
 def test_cruzamentos_do_sicar_alterados_sao_recusados(tmp_path):

@@ -157,3 +157,9 @@ test("crédito rural: lista do Ibama e floresta pública, com o que muda quando 
   a.x.DDDDDDDDDD = [0, 0, 0, 0, [0, [], 0, 0, 2400, 1500]]; assert.deepEqual(p("DDDDDDDDDD").map(x => [x.item, x.quando]), [[10, "saber"], [14, "saber"]]); assert.equal(C.conferidos(C.achar(a, cod("DDDDDDDDDD")))[4][1], "Só encosta na divisa");
   delete a.ibama; assert.match(p("CCCCCCCCCC")[0].titulo, /^Área embargada: /);      /* base ainda sem a lista do Ibama: vale o texto antigo */
 });
+
+test("contagem por região usa os mesmos grupos da resposta de um imóvel", () => {
+  const C = require("../web/credito.js");
+  const casos = JSON.parse(fs.readFileSync("testes/grupos.json")), nomes = ["agora", "documento", "saber", "nada"];
+  for (const [sit, x, ibama, certo] of casos) assert.equal(C.grupo(C.achar({ ibge: "4209102", k: 10, cod: "AAAAAAAAAA", sit, porte: "1", x: { AAAAAAAAAA: x }, ibama: ibama && "2026-12-23" }, "SC-4209102-" + "A".repeat(32))), nomes[certo], JSON.stringify([sit, x, ibama]));
+});
