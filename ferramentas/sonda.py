@@ -1,12 +1,12 @@
 """Confere, de onde este programa roda, quais fontes públicas respondem e com que velocidade. Só pedidos pequenos e espaçados."""
 import json, ssl, sys, time, urllib.parse, urllib.request
 
-CTX = ssl.create_default_context(); CTX.set_ciphers("DEFAULT@SECLEVEL=1")
+CTX = ssl.create_default_context(); CTX.set_ciphers("DEFAULT:AES256-GCM-SHA384")
 AGENTE = {"User-Agent": "NossoCAR/1.0 (projeto aberto; https://github.com/nossocar/nossocar)"}
 OWS = "https://geoserver.car.gov.br/geoserver/sicar/ows?"
 
 
-def pede(nome, url, limite=400_000, prazo=90, metodo="GET", dados=None, extra=None):
+def pede(nome, url, limite=400_000, prazo=60, metodo="GET", dados=None, extra=None):
     t = time.time()
     try:
         r = urllib.request.urlopen(urllib.request.Request(url, dados, {**AGENTE, **(extra or {})}, method=metodo), timeout=prazo, context=CTX)
@@ -25,6 +25,10 @@ def pede(nome, url, limite=400_000, prazo=90, metodo="GET", dados=None, extra=No
 
 S = {}
 wfs = lambda **p: OWS + urllib.parse.urlencode({"service": "WFS", "version": "2.0.0", **p})
+CONSULTA = "https://consulta.car.gov.br/geoserver/consulta_publica/wfs?"
+b = pede("consulta_publica", CONSULTA + urllib.parse.urlencode({"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": "consulta_publica:iru",
+         "outputFormat": "application/json", "count": 1, "propertyName": "cod_imovel,bioma,situacao_analise,sobreposicao_area_indigena,sobreposicao_area_embargada"}), prazo=60)
+S["consulta_publica"]["amostra"] = b[:1500].decode("utf-8", "replace")
 b = pede("campos", wfs(request="DescribeFeatureType", typeNames="sicar:sicar_imoveis_sc", outputFormat="application/json"))
 S["campos"]["amostra"] = b[:2500].decode("utf-8", "replace")
 b = pede("um_registro", wfs(request="GetFeature", typeNames="sicar:sicar_imoveis_ac", outputFormat="application/json", count=1))
