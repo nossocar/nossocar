@@ -197,7 +197,6 @@ def test_assentamento_informa_o_lote_medio_e_nao_vira_alerta():
 
 
 def test_manchas_guardam_so_o_que_veio_depois_do_marco(tmp_path):
-    import gzip
     ramo, d = tmp_path / "ramo", [geo.codificar([[[(x + k, y) for x, y in QUAD]]], 5) for k in range(4)]
     ramo.mkdir()
     linhas = [[2019, "2019-07-31", d[0], 3], [2019, "2019-08-01", d[1], 3], [2018, "2018-08-01", d[2], 3], [2025, None, d[3], 3], [2025, "2025-09-01", d[1], 3]]
@@ -223,7 +222,6 @@ def test_embargos_saem_sem_dado_pessoal_e_so_os_vigentes(tmp_path):
         import csv
         csv.writer(f, delimiter=";").writerows([cab, linha("1"), linha("2", SIT_CANCELADO="S"), linha("3", SIT_DESEMBARGO="S"), linha("4", GEOM_AREA_EMBARGADA=""),
                                                 linha("5", TIPO_AREA="Atividade"), linha("6", TIPO_AREA=""), linha("7", DES_STATUS_FORMULARIO_AIE="Excluído")])
-    import gzip
     r = restricoes.embargos(str(tmp_path / "e.csv"), str(tmp_path / "e.gz"))
     txt = gzip.decompress((tmp_path / "e.gz").read_bytes()).decode()
     assert "FULANO" not in txt and "12345678900" not in txt
@@ -242,7 +240,6 @@ def test_fatiar_nao_muda_a_area():
 
 
 def test_embargo_e_floresta_dentro_do_imovel(tmp_path):
-    import gzip
     grava = lambda n, ls: (tmp_path / n).write_bytes(gzip.compress("\n".join(json.dumps(x) for x in ls).encode() + b"\n"))
     x, y = -60.0, -5.0
     grava("embargos.gz", [["A", "2020-01-01", "d", None, geo.codificar([[_quadro(x, y, .02)]], 5)],          # um quarto do imóvel
@@ -514,7 +511,6 @@ def test_carimbo_de_autoridade_externa(amb, monkeypatch):
 
 def test_site_da_regiao(tmp_path):
     """Comprimido e em pacotes, o estado continua conferível byte a byte, e uma troca aparece."""
-    import gzip
     from nossocar.empacotar import estado, portal, regiao
     v1 = Path("publico/v1")
     b = tmp_path / "dados-sul"
@@ -542,7 +538,6 @@ def test_site_da_regiao(tmp_path):
 
 def test_coletor(amb):
     """Leitura guardada como veio: retoma se cair, dá a mesma base que a leitura direta e recusa resposta trocada."""
-    import gzip
     from nossocar import coletor
     from nossocar.fonte import FonteLeitura
     *_, tmp, cfg = amb
@@ -583,7 +578,6 @@ def test_dia_no_horario_de_brasilia():
 
 def test_cruzamento_com_satelite(tmp_path):
     """Metade da terra que saiu está desmatada: o corte por linhas acha a metade, sem contar o que ficou nem anos antigos."""
-    import gzip
     from nossocar import cruzamento
     ret = lambda x0, x1: [[[(x0, -27.0), (x1, -27.0), (x1, -26.99), (x0, -26.99), (x0, -27.0)]]]
     f = tmp_path / "p.gz"
@@ -670,7 +664,6 @@ def test_desenho_longe_do_municipio_ganha_alerta():
 
 def _fontes_credito(d, uf, cod, temas=0.0, lista_ha=0.0, polis=()):
     """Arquivos pequenos no formato das três fontes do crédito rural."""
-    import gzip
     import hashlib
     from nossocar import geo
     with gzip.open(d / "prodes.gz", "wt") as f:
@@ -731,7 +724,6 @@ def test_credito_rural_do_calculo_ao_site(tmp_path):
     muda = {e[1] for f in (tmp_path / "v1/historico").glob("*.json") for e in json.loads(f.read_text()) if e[0] == num and e[2] in ("novo", "area", "desenho")}
     linhas = [json.loads(x) for x in (tmp_path / "v1/diario.txt").read_text().splitlines()]
     antes = max(x["data"] for x in linhas if x["resultado"] == "publicada" and x["publicacao"] < num)
-    import gzip
     f = Path(fontes[1])
     f.write_bytes(gzip.compress(re.sub(rb'"data": ?"[0-9-]+"', b'"data":"' + antes.encode() + b'"', gzip.decompress(f.read_bytes()), count=1)))
     c = credito.cruzar(str(tmp_path), *fontes, processos=2)
@@ -759,7 +751,6 @@ def test_luzes_somam_o_que_falta_no_sicar():
 
 
 def test_cruzamentos_do_sicar_alterados_sao_recusados(tmp_path):
-    import gzip
     from nossocar import credito
     fontes = _fontes_credito(tmp_path, "SC", "SC-4209102-" + "A" * 32, temas=1.0)
     assert credito.ler_temas(fontes[1], "SC")[0]
@@ -799,7 +790,6 @@ class SicarDeMentira:
 @pytest.fixture
 def copia(tmp_path):
     """Uma leitura completa de 700 imóveis, do dia 22, e o Sicar de mentira que vai mudar depois."""
-    import gzip
     p = lambda i, **k: {"cod_imovel": f"SC-4200051-{i:032X}", "status_imovel": "AT", "dat_criacao": "2020-01-01T10:00:00Z", "area": i + .1234, "condicao": "Aguardando análise",
                         "m_fiscal": .5, "tipo_imovel": "IRU", "municipio": "Abdon Batista", "cod_municipio_ibge": 4200051, "v": 1, **k}
     s = SicarDeMentira([p(i) for i in range(0, 1400, 2)], 100)
@@ -830,7 +820,6 @@ def test_leitura_do_dia_junta_so_o_que_mudou(copia, monkeypatch):
     n = s.pedidos                                                                                     # lido agora há pouco: a segunda chance do dia não pede nada
     assert mudancas.rodada(s, cfg, ramo, ["SC"], atraso=10) == 0 and s.pedidos == n
     p0 = mudancas.arquivos(ramo, "SC")[0]
-    import gzip
     Path(p0).write_bytes(gzip.compress(gzip.decompress(Path(p0).read_bytes()).replace(b'"AT"', b'"CA"', 1)))
     with pytest.raises(Exception, match="alterada"):
         list(mudancas.FonteAcompanhada(base, [p0]).ler())
@@ -939,7 +928,6 @@ class ConsultaDeMentira:
 
 
 def test_consulta_publica_so_e_lida_quando_o_governo_recarrega(tmp_path):
-    import gzip
     from nossocar import consulta, credito, geo
     c = ConsultaDeMentira()
     assert consulta.rodada(c, str(tmp_path), avisa=lambda _: 0) == 0
@@ -973,7 +961,6 @@ def test_nome_das_areas_protegidas():
 
 def test_area_protegida_medida_aqui_vale_para_quem_mudou_depois_da_recarga(tmp_path):
     """O Sicar mediu numa data. Quem não mudou desde então fica com a medida dele; quem mudou, com a nossa, feita no contorno de hoje."""
-    import gzip
     from nossocar import consulta, credito, geo
     from nossocar.modelo import ATU, CRI, GEOM, SIT, sha
     from nossocar.publicar import ler_particoes
