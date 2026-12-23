@@ -26,7 +26,7 @@ const Credito = (() => {
     const alvo = cod.slice(11, 11 + arq.k); let a = 0, b = arq.cod.length / arq.k - 1;
     while (a <= b) {
       const m = a + b >> 1, v = arq.cod.substr(m * arq.k, arq.k);
-      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, ...sicarViu(arq, alvo), areas: (x[5] || []).map(([k, m2]) => ({ tema: SIGLAS.indexOf(arq.areas[k][0]), nome: arq.areas[k][1], tipo: arq.areas[k][2], m2 })), recompor: x[6] || 0, alem: x[7] || 0, embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
+      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, ...sicarViu(arq, alvo), areas: (x[5] || []).map(([k, m2]) => ({ tema: SIGLAS.indexOf(arq.areas[k][0]), nome: arq.areas[k][1], tipo: arq.areas[k][2], m2 })), recompor: Math.max(0, x[6] || 0), ...(x[6] < 0 ? { semApp: true } : {}), alem: x[7] || 0, embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
       v < alvo ? a = m + 1 : b = m - 1;
     }
     return null;

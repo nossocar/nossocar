@@ -455,6 +455,8 @@ def municipio(tarefa):
     for c, r in regs:
         q, tema, vale = classe(r[TIPO], r[MOD]), _temas.get(c), r[SIT] != "CA"
         alem, fresco, prot, recompor = 0, c in mexeu or bool(_carga) and max(r[ATU] or "", r[CRI] or "") >= _carga, [], _rec.get(c, 0)
+        if recompor > (r[AREA] or 0):       # trechos de rio e de nascente se sobrepõem; e o Sicar traz alguns desenhos virados, do tamanho do planeta
+            recompor = r[AREA] if r[AREA] and recompor <= 4 * r[AREA] else -1      # -1: a conta da fonte não serve, e a ficha não diz nem sim nem não
         medida = protege(r) if vale and _prot else None
         p = desenho_de(r) if vale else None
         if p:
@@ -488,7 +490,7 @@ def municipio(tarefa):
                         onde[k] = len(areas)
                         areas.append(_area[k][:3])
                     prot.append([onde[k], v])
-        if recompor and vale:
+        if recompor > 0 and vale:
             t["recompor"][0] += 1
             t["recompor"][1] += recompor
         s = imovel(r) if vale else {}

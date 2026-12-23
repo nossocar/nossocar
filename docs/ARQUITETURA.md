@@ -172,6 +172,9 @@ com exemplos do que diverge em `divergem_areas`.
 Quando o mapa oficial mostra uma área dentro do imóvel e o Sicar mostra zero, a área entra na resposta com essa frase ao lado. Só conta o que passa do corte
 usado nos embargos: metade do imóvel ou da área, ou mais de 60 m para dentro da divisa. O total por estado fica em `total.alem`.
 
+Na APP a recompor, trechos de rio e de nascente podem se sobrepor: a soma nunca passa do tamanho do imóvel. Há também desenhos virados do avesso na
+fonte, com a área do planeta inteiro (três em São Paulo). Quando a conta passa de quatro vezes o imóvel, ela é descartada e a ficha não diz nem sim nem não.
+
 ## Do ponto ao imóvel
 
 `onde.json` divide o estado em quadrados de um décimo de grau e diz que municípios têm imóvel em cada um. Um ponto abre só os municípios do quadrado dele, passa

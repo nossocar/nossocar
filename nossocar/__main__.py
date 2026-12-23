@@ -179,7 +179,7 @@ def main():
         return 0
     if o.cmd == "credito":
         c = credito.cruzar(o.origem, o.prodes, o.temas, o.lista, extra=o.extra, restricoes=o.restricoes, protegidas=o.protegidas, recompor=o.recompor)
-        print(json.dumps({"uf": c["uf"], **c["total"], "conferencia": c["conferencia"]}, ensure_ascii=False))
+        print(json.dumps({"uf": c["uf"], **c["total"], "conferencia": c["conferencia"], **({"prova_areas": c["prova_areas"]} if "prova_areas" in c else {})}, ensure_ascii=False))
         return 0
     if o.cmd == "restricoes":
         print(json.dumps(restricoes.preparar(o.embargos, o.florestas, o.pasta), ensure_ascii=False))
