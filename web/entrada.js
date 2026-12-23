@@ -106,7 +106,7 @@ function riscar() {
   t2.setTransform(1, 0, 0, 1, 0, 0); t2.clearRect(0, 0, traco.width, traco.height); if (!cena || anima || !tracado) return;
   const a = visao(), k = dpr / a.mpp, s = suave(0, .5, tracado), m = suave(.35, 1, tracado), base = () => t2.setTransform(k, 0, 0, -k, (a.cx + (cena.x0 - a.x) / a.mpp) * dpr, (a.cy - (cena.y0 - a.y) / a.mpp) * dpr), linha = w => t2.lineWidth = w * a.mpp; t2.lineJoin = "round";
   if (cena.tipo === "municipio") {
-    if (cena.verdes) { t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.globalAlpha = .55; const l = livre(); cena.diz?.(...verdes.pintar(t2, a, l[2], largo ? H : l[3])); t2.globalAlpha = 1 }
+    if (cena.verdes) { t2.setTransform(dpr, 0, 0, dpr, 0, 0); const l = livre(); cena.diz?.(...verdes.pintar(t2, a, l[2], largo ? H : l[3])) }
     base(); for (const g of ["ok", "sol", "brasa"]) { if (!cena.ligados[g]) continue; const p = cena.vias[g]; t2.fillStyle = `rgba(${COR[g]},${cena.verdes ? 0 : (g === "ok" ? .13 : .3) * s})`; if (!cena.verdes) t2.fill(p); if (!mexendo || cena.n < 3000) { linha(g === "ok" ? .7 : 1.1); t2.strokeStyle = `rgba(${COR[g]},${(g === "ok" ? .6 : .95) * s})`; t2.stroke(p) } }
     if (cena.sel != null) { const p = via(new Path2D(), cena.itens[cena.sel].pols); linha(5.5); t2.strokeStyle = "rgba(5,18,23,.7)"; t2.stroke(p); linha(2.6); t2.strokeStyle = "#fff"; t2.stroke(p) }
     return;

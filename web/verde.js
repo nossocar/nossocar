@@ -59,8 +59,8 @@ const Verde = (() => {
       /* devolve [quantas faltam, quantas falharam] do que está na tela */
       pintar(g, v, w, h) {
         const quero = pedacos(v, w, h), faltam = quero.filter(l => !im.has(l.join("/"))), z = quero[0]?.[0]; if (!quero.length) return [0, 0];
-        for (const f of [...im.values()].filter(f => f.ok && Math.abs(f.z - z) < 3).sort((a, b) => (a.z === z) - (b.z === z))) { const lado = MUNDO / 2 ** f.z, e = lado / v.mpp, x = v.cx + (f.i * lado - MUNDO / 2 - v.x) / v.mpp, y = v.cy + (v.y - MUNDO / 2 + f.j * lado) / v.mpp; if (x < w && y < h && x + e > 0 && y + e > 0 && (f.z === z || !quero.every(l => im.get(l.join("/"))?.ok))) for (const c of [f.t.reserva, f.t.app]) g.drawImage(c, x, y, e, e) }
-        clearTimeout(relogio); if (faltam.length) relogio = setTimeout(() => { fila = faltam; anda() }, 260); return [quero.filter(l => !im.get(l.join("/"))?.ok).length, quero.filter(l => im.get(l.join("/"))?.falhou).length];
+        for (const f of [...im.values()].filter(f => f.ok && Math.abs(f.z - z) < 3).sort((a, b) => (a.z === z) - (b.z === z))) { const lado = MUNDO / 2 ** f.z, e = lado / v.mpp, x = v.cx + (f.i * lado - MUNDO / 2 - v.x) / v.mpp, y = v.cy + (v.y - MUNDO / 2 + f.j * lado) / v.mpp; if (x < w && y < h && x + e > 0 && y + e > 0 && (f.z === z || !quero.every(l => im.get(l.join("/"))?.ok))) for (const c of ["reserva", "app"]) { g.globalAlpha = c === "app" ? .6 : .36; g.drawImage(f.t[c], x, y, e, e) } }
+        g.globalAlpha = 1; clearTimeout(relogio); if (faltam.length) relogio = setTimeout(() => { fila = faltam; anda() }, 260); return [quero.filter(l => !im.get(l.join("/"))?.ok).length, quero.filter(l => im.get(l.join("/"))?.falhou).length];
       },
     };
   }

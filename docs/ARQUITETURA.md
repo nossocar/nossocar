@@ -20,6 +20,7 @@ GitHub Actions, um estado por vez
 ```
 
 O que o público acessa são arquivos prontos: o acesso não gera carga no Sicar e não existe serviço para cair ou ser invadido.
+A exceção são a reserva legal e as APP, que vêm da Consulta Pública na hora em que alguém olha (ver abaixo). Se essa parte parar, o resto continua igual.
 A API (pasta `api/`) é só uma porta a mais para os mesmos arquivos: se ela parar, nada do que está acima muda.
 O leitor não atende o público. Se ele parar, o site continua no ar com a última leitura, e a próxima rodada recomeça de onde a anterior parou.
 
@@ -192,7 +193,36 @@ sobre quem pediu ou o que pediu. O que está no ar é o código deste repositór
 `leituras.jsonl`, no ramo `mudancas`, ganha uma linha por estado a cada leitura do Sicar. O portal junta isso ao diário de cada estado e escreve
 `funcionamento.json`, que a página `funcionamento.html` mostra dia por dia. Um dia sem leitura aparece como dia sem leitura.
 
-O GitHub atrasa ou pula agendamentos sem avisar. Por isso cada rotina tem várias chances por dia, e quem já fez o trabalho termina em segundos.
+## O relógio
+
+O GitHub atrasa ou pula agendamentos sem avisar: já vimos sete horas. Quem dá a hora é o `pg_cron` do banco em São Paulo (pasta `relogio/`). Na hora certa ele grava um bilhete
+e chama a função `relogio`, que pede ao GitHub para começar a rotina. O bilhete vale uma vez, por cinco minutos, e só escolhe uma tarefa de uma lista fixa. Quem está de fora
+não consegue criar um. A chave do GitHub usada ali só liga e desliga rotinas dos repositórios do NossoCAR; não lê nem escreve arquivos. Vence em junho de 2027.
+Cada toque fica registrado com a resposta do GitHub. Os agendamentos do próprio GitHub continuam ligados como reserva: quem já fez o trabalho termina em segundos.
+
+| Hora de Brasília | O que começa |
+|---|---|
+| 1h30 | Mais alguns milhares de imóveis no acervo da reserva legal e das APP |
+| 3h10 | A leitura do dia, em todos os estados |
+| 3h35 | A publicação, nas cinco regiões. De novo às 7h35 e às 13h35, se houver leitura nova |
+| 7h10 e 13h10 | O reforço: só os estados que ficaram para trás |
+
+## Reserva legal e APP
+
+Baixar os desenhos do país inteiro levaria semanas. Por isso são três níveis, e nada é pedido antes da hora (`web/verde.js`, `verde/` e `nossocar/verde.py`):
+
+1. **De longe**, nada.
+2. **De perto**, a imagem pronta do Sicar, só dos pedaços de 512 pontos que estão na tela, direto do navegador para a Consulta Pública. São no máximo dois pedaços por vez,
+   e só depois que a pessoa para de mexer no mapa. As cores são trocadas no aparelho.
+3. **Em um imóvel aberto**, o desenho completo: 3 camadas de reserva legal e 17 de APP em uma pergunta só. O navegador procura primeiro no acervo, em arquivos estáticos.
+   Se o imóvel não está lá, pede à função `verde`, que responde da cópia guardada ou pergunta ao Sicar, uma pergunta por vez no país inteiro e com 1,2 segundo de pausa.
+   Se a função não responder, vale a imagem do Sicar, só daquele imóvel e sem medidas.
+
+A função guarda o imóvel e o dia da recarga do Sicar, nunca quem pediu. Uma cópia vale até a Consulta Pública ser recarregada. Se o Sicar recusar um pedido, ela para por 24 horas,
+sem afetar a leitura diária. Há teto por pessoa (30 por minuto), por mês (700 MB em visitas) e para o projeto inteiro (3,5 GB, de uma franquia de 5 GB).
+
+O acervo cresce no repositório `dados-ambientais`. Toda noite, a rotina pega a fila que cada região publica em `verde.txt.gz` (primeiro os imóveis com embargo do Ibama, depois os
+que tiveram derrubada após julho de 2019), pede de 60 em 60 e guarda um arquivo por estado em uma *release*. O site do acervo recebe os mesmos dados em pedaços de cerca de 40 imóveis.
 
 ## Pacotes
 
@@ -235,8 +265,8 @@ na base, os conjuntos são ampliados para dar leitura, e a posição do centro d
 ## Proteção de dados
 
 A entrada usa lista de permissão: só passam os campos públicos de `CAMPOS_FONTE`. Nome, CPF ou qualquer campo novo
-são descartados, e um teste garante isso. O site não usa cookies nem registra quem consulta. As letras vêm do Google Fonts;
-para uso oficial, hospede a fonte junto com o site.
+são descartados, e um teste garante isso. O site não usa cookies nem registra quem consulta. As letras são servidas
+pelo próprio site. Abrir um imóvel mostra ao servidor da foto (EOX) e à função da reserva legal que área foi olhada; de uma lista ou da carteira, isso só acontece se a pessoa pedir.
 
 ## Dicionário do registro
 

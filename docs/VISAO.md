@@ -63,8 +63,13 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
    Em território quilombola são 9.886, com o mapa do IBGE, que não é o mesmo que o Sicar usa.
    Também diz quanto de beira de rio, nascente ou vereda o imóvel precisa recuperar (APP a recompor), pelo cálculo do próprio Sicar: 1,86 milhão de imóveis
    e 3,38 milhões de hectares, sem a Bahia, onde o Sicar quase não fez essa conta.
-11. **Mostra se está funcionando.** Uma página pública traz, por estado e por dia, o que foi lido e publicado, inclusive os dias que falharam.
-12. **Trabalha sozinho.** Lê todo dia só o que mudou e, uma vez por semana, compara o estado inteiro com a nossa cópia. A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
+11. **Reserva legal e APP em qualquer imóvel do país.** Quem abre um imóvel vê a reserva legal e as áreas de preservação permanente sobre a foto de satélite, com a área e o tipo
+   (rio, nascente, vereda, encosta), e baixa os desenhos. No município, um botão mostra as de todos os vizinhos quando se chega perto.
+   Baixar o país inteiro levaria semanas, então nada é carregado antes da hora: de perto vem só a imagem do pedaço que está na tela, direto do Sicar; ao abrir um imóvel, o
+   desenho completo, que o Sicar entrega em cerca de um décimo de segundo. O que foi pedido fica guardado, sem dizer por quem, e toda noite uma rotina acrescenta mais alguns milhares de
+   imóveis ao [acervo](https://github.com/nossocar/dados-ambientais), começando por quem tem embargo.
+12. **Mostra se está funcionando.** Uma página pública traz, por estado e por dia, o que foi lido e publicado, inclusive os dias que falharam.
+13. **Trabalha sozinho.** Um relógio no banco de dados em São Paulo dá a hora de cada rotina, porque o agendamento do GitHub atrasa. Lê todo dia só o que mudou e, uma vez por semana, compara o estado inteiro com a nossa cópia. A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
 
 ## Ver funcionando (sem instalar nada além do Python 3.11+)
 
@@ -181,14 +186,22 @@ arquivo oficial do estado. Não inclui a leitura do servidor oficial: cerca de 4
 
 ## Quanto custa manter o país inteiro
 
-| | Custo |
-|---|---|
-| Ler o Sicar de dentro do Brasil | US$ 0: a função usa uma fração do plano gratuito |
-| Processar, assinar e publicar | US$ 0, repositórios públicos no GitHub |
-| Guardar e entregar os dados | US$ 0, GitHub Pages. Para uso oficial com muito acesso, Cloudflare R2: até 10 GB sem custo, depois US$ 0,015 por GB ao mês, sem cobrar tráfego |
+Hoje, nada: as rotinas rodam em repositórios públicos do GitHub, os arquivos ficam no GitHub Pages e a leitura do Sicar cabe no plano gratuito do Supabase.
+Isso serve para um piloto. O GitHub Pages pede até cerca de 100 GB de tráfego por mês e não é feito para serviço comercial, então com mais gente a conta muda:
+
+| Visitas por mês | Custo estimado por mês | O que paga |
+|---|---|---|
+| Até 50 mil | US$ 0 | Os planos gratuitos |
+| 100 mil | US$ 25 | Supabase Pro, com backup e sem pausa. Os arquivos passam para o Cloudflare R2 e ainda cabem na parte gratuita |
+| 1 milhão | US$ 36 | O mesmo, mais as leituras do R2 |
+| 10 milhões | US$ 166 | O mesmo |
+
+**Como a conta foi feita.** Cada visita baixa 1,5 MB em 40 pedidos: a primeira página (870 KB) e três imóveis (230 KB cada). O R2 cobra US$ 0,0185 por GB guardado ao mês
+depois dos primeiros 10 GB, cobra por milhão de leituras e não cobra tráfego. É uma estimativa, sem teste de carga. Ficam de fora o domínio, uma foto de satélite com licença
+comercial, impostos e o trabalho das pessoas.
 
 O país ocupa cerca de 2 GB publicados. A máquina precisa de pouca memória: o maior pico medido foi de 165 MB para um estado de 436 mil imóveis.
-Preço consultado em 22/12/2026: [R2](https://developers.cloudflare.com/r2/pricing/).
+Preços consultados em 23/12/2026: [R2](https://developers.cloudflare.com/r2/pricing/) e [Supabase](https://supabase.com/pricing).
 
 ## Limites conhecidos
 
@@ -197,7 +210,9 @@ Preço consultado em 22/12/2026: [R2](https://developers.cloudflare.com/r2/prici
 - **A data não avisa tudo.** Em Santa Catarina, entre agosto e dezembro de 2026, a data de criação acusou todos os imóveis novos, quase todos os contornos refeitos e 96% das
   mudanças de análise, mas só 11% das trocas de situação. Essas esperam o repasso, até uma semana.
 - **Autorização.** O ideal é que quem opera o Sicar conheça e aprove a rotina, ou entregue só as mudanças.
-- **Reserva Legal e APP ainda não entram.** A consulta pública do CAR também oferece esses desenhos. O NossoCAR lê dela só os cruzamentos.
+- **Reserva legal e APP são o que o dono declarou e o Sicar calculou.** Não provam que a mata está lá. Aparecem em qualquer imóvel que a Consulta Pública já mostra, mas o
+  acervo próprio, para baixar tudo de uma vez, ainda está crescendo. Um cadastro mais novo que a última recarga da Consulta Pública fica sem esses desenhos até a próxima.
+  Quando há mais de um tipo de APP, a área total é medida nos pontos da tela, com erro de cerca de 1%, porque o Sicar soma os tipos em separado e eles se cobrem.
 - **Crédito rural mostra fatos, não decide.** Cada item tem exceções. Ficam de fora a lista de trabalho escravo, que é por pessoa, e o cadastro de
   florestas públicas. Na Amazônia, 2026 cobre só as áreas prioritárias que o
   INPE já publicou. Acima de 15 módulos, a lista oficial prevalece.
