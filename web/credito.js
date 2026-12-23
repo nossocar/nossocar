@@ -20,7 +20,7 @@ const Credito = (() => {
     const alvo = cod.slice(11, 11 + arq.k); let a = 0, b = arq.cod.length / arq.k - 1;
     while (a <= b) {
       const m = a + b >> 1, v = arq.cod.substr(m * arq.k, arq.k);
-      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
+      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, semTemas: !!arq.novos?.includes(alvo), embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
       v < alvo ? a = m + 1 : b = m - 1;
     }
     return null;
@@ -55,7 +55,8 @@ const Credito = (() => {
     const s = v => v > 0 ? ha(v) : "Não", l = [["Cadastro valendo", r.sit === "CA" ? "Não, cancelado" : r.sit === "SU" ? "Não, suspenso" : "Sim", r.sit !== "CA" && r.sit !== "SU"]];
     TEMAS.forEach(([n], i) => {
       if (i === 3 && r.ibama) l.push(["Embargo na lista do Ibama", r.embargo ? `${r.embargo.n} ${r.embargo.n > 1 ? "termos" : "termo"}, ${ha(r.embargo.m2)}` : r.sit === "CA" ? "Não medimos" : r.beira?.[0] ? "Só encosta na divisa" : "Não", r.embargo ? false : r.sit === "CA" || r.beira?.[0] ? null : true]);
-      l.push([n + (i === 3 ? ", no Sicar" : ""), s(r.temas[i]), !(r.temas[i] > 0) || i === 4 && null]);
+      const falta = r.semTemas && !(r.temas[i] > 0);         // entrou ou mudou depois da última leitura destes cruzamentos no Sicar
+      l.push([n + (i === 3 ? ", no Sicar" : ""), falta ? "Ainda não conferido" : s(r.temas[i]), falta ? null : !(r.temas[i] > 0) || i === 4 && null]);
       if (i === 3 && r.ibama) l.push(["Floresta pública sem destinação", r.sit === "CA" ? "Não medimos" : r.beira?.[1] ? "Só encosta na divisa" : s(r.floresta), r.sit === "CA" || r.beira?.[1] ? null : !r.floresta]);
     });
     const v = Math.max(r.oficial || 0, r.prodes.reduce((t, [, ...a]) => t + a.reduce((u, x) => u + x[1], 0), 0));
@@ -65,7 +66,7 @@ const Credito = (() => {
   const grupo = r => { if (!r) return "fora"; const p = pontos(r); return p.some(x => x.quando === "agora") ? "agora" : p.some(x => /^\d/.test(x.quando)) ? "documento" : p.some(x => x.quando) ? "saber" : "nada" };
   const csv = itens => ["codigo;resultado;itens_do_MCR_2-9;detalhes;exigido_a_partir_de"].concat(itens.map(({ codigo, r }) => {
     const p = r ? pontos(r).filter(x => x.quando) : [], d = p.find(x => /^\d/.test(x.quando));
-    return [codigo, { fora: "não está na base", agora: "conferir agora", documento: "vai precisar de documento", saber: "bom saber", nada: "nada consta" }[grupo(r)], p.map(x => x.item).join(", "), p.map(x => x.titulo).join(" | "), d ? dia(d.quando) : ""].join(";");
+    return [codigo, { fora: "não está na base", agora: "conferir agora", documento: "vai precisar de documento", saber: "bom saber", nada: "nada consta" }[grupo(r)], p.map(x => x.item).join(", "), p.map(x => x.titulo).concat(r?.semTemas ? "Terra indígena, quilombo e unidade de conservação ainda não conferidos" : []).join(" | "), d ? dia(d.quando) : ""].join(";");
   })).join("\r\n");
   return { LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, conferidos, grupo, csv, ha, dia };
 })();

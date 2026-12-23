@@ -35,6 +35,7 @@ csv.field_size_limit(10 ** 8)     # a lista traz os códigos de todos os polígo
 LADO = 0.05             # grau: quadrados do índice de embargos e florestas
 MINIMO = 1000           # m²: abaixo de 0,1 ha pode ser só encontro de limites, e não entra na conta (ver relevante)
 _ind = _pol = _temas = _lista = _ate = _emb = _flo = _termo = None
+_depois = frozenset()      # publicações feitas depois da leitura dos cruzamentos do Sicar
 
 
 def classe(tipo, mod):
@@ -89,10 +90,11 @@ def _linhas_do_prodes(prodes, extra, uf):
                     yield x[:4]
 
 
-def abrir(prodes, extra, uf, temas, lista, restricoes=None, caixa=None):
+def abrir(prodes, extra, uf, temas, lista, restricoes=None, caixa=None, depois=frozenset()):
     """Prepara cada processo: polígonos do PRODES depois do marco, por quadrado do mapa."""
     abrir_restricoes(restricoes, caixa)
-    global _ind, _pol, _temas, _lista, _ate
+    global _ind, _pol, _temas, _lista, _ate, _depois
+    _depois = depois
     _ind, _pol, _temas, _lista, _ate = {}, [], temas, lista, {}
     for ano, dia, desenho, bioma in _linhas_do_prodes(prodes, extra, uf):
         if not ano or ano < 2019 or (dia or f"{ano}-01-01") <= DEPOIS:
@@ -400,7 +402,12 @@ def municipio(tarefa):
         if lim or oficial and vale:
             t["acima"][q] += 1
             t["acima_m2"][q] += max(nosso, oficial)
-    txt = json.dumps({"ibge": ibge, "k": n, "cod": "".join(c[11:11 + n] for c, _ in regs), "sit": "".join(sit), "porte": "".join(cls), "x": x},
+    # Quem entrou na base ou mudou de contorno depois da leitura dos cruzamentos ainda não foi conferido: "não achamos" seria falso.
+    ph = os.path.join(v1, "historico", ibge + ".json")
+    hist = json.load(open(ph, encoding="utf-8")) if _depois and os.path.exists(ph) else []
+    novos = sorted({e[1] for e in hist if e[0] in _depois and e[2] in ("novo", "area", "desenho")} & {c for c, _ in regs})
+    t["sem_temas"] = len(novos)
+    txt = json.dumps({"ibge": ibge, "k": n, **({"novos": [c[11:11 + n] for c in novos]} if novos else {}), "cod": "".join(c[11:11 + n] for c, _ in regs), "sit": "".join(sit), "porte": "".join(cls), "x": x},
                      ensure_ascii=False, separators=(",", ":")) + "\n"
     gravar(os.path.join(v1, "credito", ibge + ".json"), txt)
     return ibge, sha(txt), t
@@ -493,7 +500,10 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=N
     # Um município brasileiro não passa de 6 graus de ponta a ponta: folga para o imóvel que está longe do meio.
     xs, ys = [m["x"] for m in man["municipios"] if m["x"]], [m["y"] for m in man["municipios"] if m["y"]]
     caixa = (min(xs) - 6, min(ys) - 6, max(xs) + 6, max(ys) + 6) if xs else None
-    with ProcessPoolExecutor(processos, initializer=abrir, initargs=(prodes, extra, man["uf"], dt, dl, restricoes, caixa)) as ex:
+    pd = os.path.join(v1, "diario.txt")
+    linhas = [json.loads(x) for x in open(pd, encoding="utf-8")] if os.path.exists(pd) else []
+    depois = frozenset(x["publicacao"] for x in linhas if x["resultado"] == "publicada" and x["data"] > dia_temas)
+    with ProcessPoolExecutor(processos, initializer=abrir, initargs=(prodes, extra, man["uf"], dt, dl, restricoes, caixa, depois)) as ex:
         res = {i: (h, t) for i, h, t in ex.map(municipio, [(i, v1) for i in sorted(ordem, key=lambda i: -next(m["n"] for m in man["municipios"] if m["ibge"] == i))])}
     soma = lambda c: [sum(v) for v in zip(*(res[i][1][c] for i in ordem))]
     digest = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
@@ -503,7 +513,7 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=N
          "limites_m2": LIMITE, "prazos": PRAZOS, "depois_de": DEPOIS,
          "fontes": {"prodes": digest(prodes), "prodes_amazonia": digest(extra) if extra else None, "sicar": [dia_temas, digest(temas)], "lista_inpe": [dia_lista, digest(lista)],
                     **({"ibama": [fr["embargos"]["data"], fr["embargos"]["sha256"]], "florestas": [fr["florestas"]["versao"], fr["florestas"]["sha256"]]} if fr else {})},
-         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}, **({"restricoes": soma("restricoes"), "ibama_em": fr["embargos"]["data"]} if fr else {})},
+         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), "sem_temas": sum(res[i][1]["sem_temas"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}, **({"restricoes": soma("restricoes"), "ibama_em": fr["embargos"]["data"]} if fr else {})},
          "conferencia": {**dict(zip(("iguais", "so_inpe", "so_nossocar", "ano_que_falta"), soma("conferencia"))), "diferenca_mediana": round(erro[len(erro) // 2], 5) if erro else None},
          "divergencias": [x for i in ordem for x in res[i][1]["fora"]][:200],
          "exemplos": exemplos(res, ordem),

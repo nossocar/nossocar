@@ -189,3 +189,11 @@ test("a hora da leitura aparece como a pessoa fala, no horário de Brasília", (
   const agora = Date.parse("2026-12-23T16:00:00Z"), q = x => N.quando(x, agora);
   assert.equal(q("2026-12-23T14:57:47Z"), "hoje, às 11h57"); assert.equal(q("2026-12-23T02:30:00Z"), "ontem, às 23h30"); assert.equal(q("2026-12-20T12:05:00Z"), "em 20/12/2026, às 09h05"); assert.equal(q("2026-12-22"), "em 22/12/2026"); assert.equal(q(undefined), null);
 });
+
+test("cadastro novo não ganha um 'não' que ninguém conferiu", () => {
+  const C = require("../web/credito.js"); global.Credito = C; const R = require("../web/resposta.js"), arq = { k: 2, cod: "AABB", sit: "00", porte: "00", ibama: "2026-12-23", x: {}, novos: ["BB"] }, cod = k => "SC-4200606-" + k + "0".repeat(30);
+  const reg = k => [cod(k), "AT", "IRU", "Aguardando análise", "2026-12-23", null, 21651, 1200, null, null, "", null], velho = C.achar(arq, cod("AA")), novo = C.achar(arq, cod("BB"));
+  assert.equal(velho.semTemas, false); assert.ok(R.montar(reg("AA"), velho).achados.some(a => /^Fora de terra ind/.test(a[1])));
+  const r = R.montar(reg("BB"), novo); assert.equal(r.titulo, "Nenhum problema\naté agora"); assert.ok(!r.achados.some(a => /^Fora de terra/.test(a[1]))); assert.ok(r.achados.some(a => /^Falta conferir terra ind/.test(a[1])));
+  assert.deepEqual(C.conferidos(novo).find(l => l[0] === "Terra indígena"), ["Terra indígena", "Ainda não conferido", null]); assert.equal(R.curta(novo)[1], "Nada até agora, falta uma lista"); assert.match(C.csv([{ codigo: "x", r: novo }]), /ainda não conferidos/);
+});

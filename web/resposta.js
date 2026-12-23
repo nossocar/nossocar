@@ -54,17 +54,19 @@ const Resposta = (() => {
     const dono = [["O órgão ambiental do estado, que ainda vai analisar o cadastro.", "O dono: responder ao que o órgão ambiental pediu.", "Ninguém, por enquanto.", "Ninguém, por enquanto.", "Ninguém, por enquanto."][passo]][0], casoForte = casos.find(c => !c.fraco) || casos[0]; let s;
     if (!r) s = { tom: sit === "CA" || sit === "SU" ? "atencao" : "neutro", ...(casos[0] || { titulo: "Cadastro encontrado", resumo: "As listas de embargo e desmatamento deste estado ainda não estão prontas aqui.", muda: "Ainda não dá para dizer o que o banco vai olhar.", quem: dono }) };
     else if (casoForte) { const outros = casos.length - 1; s = { tom: "atencao", ...casoForte, resumo: casoForte.resumo + (outros ? ` ${outros === 1 ? "Há mais um ponto" : `Há mais ${outros} pontos`} para conferir na lista abaixo.` : "") } }
+    else if (r.semTemas) s = { tom: "certo", titulo: "Nenhum problema\naté agora", resumo: "Nada apareceu nas listas que já conferimos. Falta uma, porque este cadastro é novo ou mudou há pouco.", muda: "Nada do que já foi conferido impede o crédito rural. Quem decide é o banco.", quem: dono };
     else s = { tom: "certo", titulo: "Nenhum problema\nencontrado", resumo: achados.length ? `Nada impede o crédito rural nas listas públicas. ${achados.length > 1 ? "Há só algumas informações que vale" : "Há só uma informação que vale"} saber.` : "Procuramos este imóvel nas listas públicas e nada apareceu.", muda: "Nada nestas listas impede o crédito rural. Quem decide é o banco.", quem: dono };
+    if (r?.semTemas && !r.temas[0] && !r.temas[1] && !r.temas[2]) achados.push(["ponto", "Falta conferir terra indígena, quilombo e área de proteção", "Este cadastro entrou ou mudou depois da nossa última leitura desses mapas no Sicar."]);
     if (r) {
       const ok = (v, t) => v && achados.push(["ok", t, ""]);
-      ok(!e && !r.beira?.[0] && !marca && sit !== "CA", "Sem embargo do Ibama"); if (s.tom === "certo") { ok(!d.m2 && sit !== "CA", "Sem derrubada depois de julho de 2019"); ok(!r.temas[0] && !r.temas[1] && !r.temas[2], "Fora de terra indígena, quilombo e área de proteção"); ok(passo === 2, "Cadastro já analisado") }
+      ok(!e && !r.beira?.[0] && !marca && sit !== "CA", "Sem embargo do Ibama"); if (s.tom === "certo") { ok(!d.m2 && sit !== "CA", "Sem derrubada depois de julho de 2019"); ok(!r.semTemas && !r.temas[0] && !r.temas[1] && !r.temas[2], "Fora de terra indígena, quilombo e área de proteção"); ok(passo === 2, "Cadastro já analisado") }
     }
     return { tom: s.tom, titulo: s.titulo, resumo: s.resumo, muda: s.muda, quem: s.quem, achados: s.tom === "certo" ? achados : achados.filter(a => a[1] !== "Terra da União"), passo };      // sozinha não impede nada: com problema de verdade na tela, fica só nos detalhes
   }
 
   /* Uma linha só, para listas com muitos imóveis. */
   function curta(r) {
-    if (!r) return ["nao", "Não está na base publicada"]; const p = C.pontos(r).filter(x => x.quando), g = C.grupo(r); if (g === "nada") return ["ok", "Nada encontrado"];
+    if (!r) return ["nao", "Não está na base publicada"]; const p = C.pontos(r).filter(x => x.quando), g = C.grupo(r); if (g === "nada") return ["ok", r.semTemas ? "Nada até agora, falta uma lista" : "Nada encontrado"];
     const nome = x => ({ 3: r.sit === "CA" ? "Cadastro cancelado" : "Cadastro suspenso", 5: "Unidade de conservação", 7: "Terra indígena", 8: "Território quilombola", 10: x.quando === "saber" ? "Aviso de embargo" : r.embargo ? "Embargo do Ibama" : "Embargo no Sicar", 14: /Floresta|floresta/.test(x.titulo) ? x.quando === "saber" ? "Floresta pública na divisa" : "Floresta pública" : "Terra da União", 17: "Derrubada depois de 2019" })[x.item];
     const vale = g === "saber" ? p : p.filter(x => x.quando !== "saber"); return [{ agora: "brasa", documento: "sol", saber: "ok" }[g], [...new Set(vale.map(nome))].join(", ")];
   }

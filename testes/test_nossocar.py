@@ -724,8 +724,18 @@ def test_credito_rural_do_calculo_ao_site(tmp_path):
     assert len(q["municipios"]) == r["municipios"] and sum(m[0] for m in q["municipios"]) >= 1 and q["raiz"] == r["raiz"]
     empacotar.regiao(str(tmp_path / "site"))
     assert json.loads((tmp_path / "site/luzes.json").read_text())["cel"] == []          # sem embargos nesta base de teste
-    p = next(tmp_path.glob("site/sc/c/*.json.gz"))
+    # Quem mudou depois da leitura dos cruzamentos aparece como ainda não conferido.
+    num = json.loads((tmp_path / "v1/atual.json").read_text())["publicacao"]
+    muda = {e[1] for f in (tmp_path / "v1/historico").glob("*.json") for e in json.loads(f.read_text()) if e[0] == num and e[2] in ("novo", "area", "desenho")}
+    linhas = [json.loads(x) for x in (tmp_path / "v1/diario.txt").read_text().splitlines()]
+    antes = max(x["data"] for x in linhas if x["resultado"] == "publicada" and x["publicacao"] < num)
     import gzip
+    f = Path(fontes[1])
+    f.write_bytes(gzip.compress(re.sub(rb'"data": ?"[0-9-]+"', b'"data":"' + antes.encode() + b'"', gzip.decompress(f.read_bytes()), count=1)))
+    c = credito.cruzar(str(tmp_path), *fontes, processos=2)
+    achou = {x for f in (tmp_path / "v1/credito").glob("*.json") for a in [json.loads(f.read_text())] for x in a.get("novos", [])}
+    assert 0 < c["total"]["sem_temas"] <= len(muda) and achou and all(any(m[11:].startswith(x) for m in muda) for x in achou)
+    p = next(tmp_path.glob("site/sc/c/*.json.gz"))
     p.write_bytes(gzip.compress(gzip.decompress(p.read_bytes()).replace(b'"sit":"', b'"sit":"0', 1)))
     assert any("credito/" in e for e in verificar(b)[0])                       # um número trocado aparece na auditoria
 
