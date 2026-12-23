@@ -1,0 +1,60 @@
+# Baixa os embargos do Ibama e as florestas públicas (CNFP) e guarda só o que a conferência precisa. Nomes e CPF nunca são gravados.
+name: Embargos e florestas
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/restricoes.yml]
+permissions:
+  contents: write
+concurrency:
+  group: restricoes
+  cancel-in-progress: false
+jobs:
+  restricoes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Baixar
+        run: |
+          A="NossoCAR/1.0 (github.com/nossocar)"
+          curl -sSL -A "$A" --retry 3 --retry-delay 20 -w '{"http":%{http_code},"bytes":%{size_download},"s":%{time_total}}' -o embargos.csv "https://stibamadadosabertosprd.blob.core.windows.net/dados-abertos/dados/TERMOS_DE_EMBARGO/TERMO_EMBARGO/termo_de_embargo.csv" > r1.json || true
+          curl -sSL -A "$A" --retry 3 --retry-delay 20 -w '{"http":%{http_code},"bytes":%{size_download},"s":%{time_total}}' -o cnfp.zip "https://mapas.florestal.gov.br/portal/sharing/rest/content/items/0bbb2f934edc4336ba185f1b82b83319/data" > r2.json || true
+          cat r1.json r2.json; ls -l
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Que campos existem, sem abrir dado pessoal
+        run: |
+          cat > espia.py <<'P'
+          import collections, csv, json, os, struct, sys, zipfile
+          s = {"ibama": json.load(open("r1.json")), "cnfp": json.load(open("r2.json"))}
+          csv.field_size_limit(2**31 - 1)
+          try:
+              with open("embargos.csv", encoding="utf-8-sig", errors="replace", newline="") as f:
+                  r = csv.DictReader(f, delimiter=";"); s["campos"] = r.fieldnames; c = collections.defaultdict(collections.Counter); n = 0; geo = collections.Counter(); tam = []
+                  for x in r:
+                      n += 1; g = (x.get("GEOM_AREA_EMBARGADA") or "").strip(); geo[g.split("(")[0].strip()[:20]] += 1; tam.append(len(g))
+                      for k in x:
+                          if k and (k.startswith(("SIT_", "TIP", "TP_", "DES_STATUS", "UF", "FORMA", "ULTIMA", "STATUS", "CD_", "DS_SIT"))): c[k][(x[k] or "")[:60]] += 1
+                  s.update(linhas=n, geometrias=geo, maior_geometria=sorted(tam)[-5:], valores={k: dict(v.most_common(14)) for k, v in c.items()})
+          except Exception as e: s["erro_ibama"] = repr(e)[:300]; s["inicio"] = open("embargos.csv", "rb").read(300).decode("latin-1")
+          try:
+              z = zipfile.ZipFile("cnfp.zip"); s["zip"] = [[i.filename, i.file_size] for i in z.infolist()]
+              for d in [i for i in z.namelist() if i.lower().endswith(".dbf")]:
+                  b = z.read(d); n, h, l = struct.unpack("<IHH", b[4:12]); cs, p = [], 32
+                  while b[p] != 13: cs.append((b[p:p+11].split(b"\0")[0].decode("latin-1"), chr(b[p+11]), b[p+16])); p += 32
+                  c = {k: collections.Counter() for k, *_ in cs}
+                  for i in range(n):
+                      q = h + i * l + 1
+                      for k, t, w in cs: c[k][b[q:q+w].decode("utf-8", "replace").strip()] += 1; q += w
+                  s[d] = {"n": n, "campos": cs, "valores": {k: (dict(v.most_common(15)) if len(v) < 400 else ["%d diferentes" % len(v), list(v)[:4]]) for k, v in c.items()}}
+              for d in [i for i in z.namelist() if i.lower().endswith((".prj", ".cpg"))]: s[d] = z.read(d).decode("latin-1")[:300]
+          except Exception as e: s["erro_cnfp"] = repr(e)[:300]; s["inicio_cnfp"] = open("cnfp.zip", "rb").read(300).decode("latin-1")
+          json.dump(s, open("espia.json", "w"), ensure_ascii=False, indent=1)
+          P
+          python espia.py
+      - uses: actions/checkout@v4
+        with: { path: ramo }
+      - working-directory: ramo
+        run: |
+          git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
+          git checkout --orphan espia && git rm -rfq . && cp ../espia.json . && git add espia.json && git commit -qm "O que há nas fontes" && git push -f origin espia
