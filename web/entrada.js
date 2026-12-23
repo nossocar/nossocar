@@ -114,6 +114,10 @@ function riscar() {
   const xc = corte * livre()[2];
   /* a propriedade fica clara, a volta escurece */
   base(); t2.save(); t2.beginPath(); const F = 9e6; t2.rect(-F, -F, 2 * F, 2 * F); via(t2, cena.contorno); t2.fillStyle = `rgba(5,18,23,${.4 * s})`; t2.fill("evenodd"); t2.restore();
+  if (corte > 0) {               // sobre 2018, só o contorno da reserva e da APP: elas não têm data, e a foto antiga continua à vista
+    t2.save(); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.beginPath(); t2.rect(0, 0, xc, H); t2.clip(); base(); t2.beginPath(); via(t2, cena.contorno); t2.clip("evenodd");
+    for (const [tipo, borda] of [["reserva", "rgba(196,255,120,"], ["app", "rgba(140,220,255,"]]) { const p = cena.camadas[tipo]; if (!p || !cena.ver?.[tipo]) continue; linha(1.6); t2.strokeStyle = `${borda}${.9 * m})`; t2.stroke(p) } t2.restore();
+  }
   if (corte < 1) {
     t2.save(); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.beginPath(); t2.rect(xc, 0, W, H); t2.clip(); base(); t2.beginPath(); via(t2, cena.contorno); t2.clip("evenodd"); const so = !cena.camadas.embargo;
     const f = cena.figura; if (f) { t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.globalAlpha = .5 * m; for (const g of ["reserva", "app"]) if (cena.ver[g]) t2.drawImage(f.t[g], a.cx + (cena.x0 + f.x - a.x) / a.mpp, a.cy - (cena.y0 + f.y - a.y) / a.mpp, f.l / a.mpp, f.h / a.mpp); t2.globalAlpha = 1; base() }

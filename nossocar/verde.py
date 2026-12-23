@@ -19,6 +19,7 @@ from .fonte import FonteIndisponivel
 from .mudancas import FonteRecusou
 
 LOTE, POR_PEDACO = 60, 40
+CHEIO = 900e6           # a hospedagem gratuita aceita 1 GB por site: antes disso, o acervo para de crescer e avisa
 UFS = " ".join(REGIOES.values()).split()
 
 
@@ -107,9 +108,13 @@ def rodada(leitor, dados, pasta, minutos=50, megas=35, avisa=print, relogio=time
     acervos = {uf: abrir(pasta, uf) for uf in filas}
     carga = max((_carga(x) for d in acervos.values() for x in d.values()), default="")
     novos, dificeis, seguidos, parou, mexeu = Counter(), [], 0, "a fila acabou", set()
+    ja = sum(os.path.getsize(os.path.join(pasta, x)) for x in os.listdir(pasta) if x.startswith("verde-"))
     for grupo, uf, cods in ordem(filas, acervos, carga, int(time.time() // 86400) if vez is None else vez):
         if relogio() > fim or leitor.bytes > megas * 1e6:
             parou = "acabou o tempo da noite" if relogio() > fim else "acabou o limite da noite"
+            break
+        if grupo < 2 and ja + leitor.bytes > CHEIO:
+            parou = "o acervo chegou ao tamanho máximo do site"
             break
         try:
             c, x, f = _pede(leitor, cods)
