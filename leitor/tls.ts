@@ -134,7 +134,8 @@ export async function conecta(canal: Canal, host: string, raizes: Raizes) {
   await mensagem(14);
 
   const pre = junta(Buffer.from([3, 3]), randomBytes(46));
-  const enc = publicEncrypt({ key: chave(abre(corrente[0]).chave), padding: constants.RSA_PKCS1_PADDING }, pre);
+  const pem = `-----BEGIN PUBLIC KEY-----\n${abre(corrente[0]).chave.toString("base64").match(/.{1,64}/g)!.join("\n")}\n-----END PUBLIC KEY-----\n`;   // o Deno só aceita em texto
+  const enc = publicEncrypt({ key: pem, padding: constants.RSA_PKCS1_PADDING }, pre);
   const troca = msg(16, junta(u16(enc.length), enc));
   historico = junta(historico, troca);
   await cru(22, troca);
