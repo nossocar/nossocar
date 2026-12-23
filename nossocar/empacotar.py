@@ -10,6 +10,7 @@ import os
 import shutil
 from datetime import date
 
+from . import geo
 from .modelo import SIGLA, etapa, na_fila
 
 LOTE = 4_000_000
@@ -66,7 +67,7 @@ def quadros(v1, muns, hoje):
         for c in r["cond"]:
             etapas[passo[c]] += 1
         for x, y, s, c, dia in zip(r["x"], r["y"], r["sit"], r["cond"], r["criado"]):
-            if x is None:
+            if x is None or not (geo.BRASIL[0] <= x / 1e5 <= geo.BRASIL[2] and geo.BRASIL[1] <= y / 1e5 <= geo.BRASIL[3]):
                 continue
             k = q.setdefault((x // 25000, y // 25000), [0, 0, 0, 0, 0, 0])
             k[s] += 1

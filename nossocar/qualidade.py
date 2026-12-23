@@ -1,4 +1,5 @@
 """Regras automáticas. Um alerta é um ponto de atenção no dado, não uma acusação de irregularidade."""
+import math
 from statistics import median
 
 from . import geo
@@ -6,10 +7,10 @@ from .modelo import (ALERTAS, AREA, COD, CRI, DESENHO, GEOM, MOD, RE_CODIGO, SIT
                      condicao, data, inteiro, texto)
 
 REGRAS = {
-    "R1": ["Município não confere", "O município informado é diferente do município do código do imóvel."],
+    "R1": ["Município não confere", "O município informado é diferente do município do código do imóvel, ou o desenho cai longe dos outros imóveis do município."],
     "R2": ["Código repetido na fonte", "O mesmo código veio mais de uma vez. Publicamos a versão mais recente."],
     "R3": ["Área não bate com o desenho", "A área declarada difere mais de 10% da área calculada pelo desenho."],
-    "R4": ["Desenho ausente ou inválido", "O contorno não foi enviado, está aberto ou se cruza."],
+    "R4": ["Desenho ausente ou inválido", "O contorno não foi enviado, está aberto, se cruza ou cai fora do Brasil."],
     "R5": ["Data estranha", "Falta a data de cadastro, ela está no futuro ou é anterior à criação do CAR (2012)."],
     "R6": ["Módulos fiscais não batem", "O número de módulos fiscais não combina com a área e o município."],
     "R7": ["Sobreposição grande", "Metade ou mais deste imóvel cai dentro de outros imóveis particulares cadastrados."],
@@ -57,10 +58,25 @@ def avaliar(registros, municipio_informado, nome, repetidos, hoje):
     for r in registros:
         if mf and (not r[MOD] or abs(r[AREA] / r[MOD] - mf) > 0.05 * mf + 1 / r[MOD] * mf):
             alertas[r[COD]].add("R6")
+    for c in _longe(pols):
+        alertas[c].add("R1")
     _sobrepostos(registros, pols, alertas)
     for r in registros:
         r[ALERTAS] = " ".join(sorted(alertas[r[COD]]))
     return pols, (mf or 0)
+
+
+def _longe(pols, minimo=10, piso=50.0):
+    """Desenhos muito longe do meio do município: mais de 50 km e mais de três vezes a distância que abrange 95% dos vizinhos.
+    Achado real: um imóvel de Simonésia (MG) desenhado no Oceano Atlântico."""
+    if len(pols) < minimo:
+        return []
+    meio = {c: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for c, b in ((c, geo.limites(p)) for c, p in pols.items())}
+    x0, y0 = median(p[0] for p in meio.values()), median(p[1] for p in meio.values())
+    k = math.cos(math.radians(y0))
+    dist = {c: 111.2 * math.sqrt(((x - x0) * k) ** 2 + (y - y0) ** 2) for c, (x, y) in meio.items()}
+    limite = max(piso, 3 * sorted(dist.values())[int(len(dist) * .95)])
+    return [c for c, d in dist.items() if d > limite]
 
 
 def _sobrepostos(registros, pols, alertas):

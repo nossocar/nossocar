@@ -561,3 +561,13 @@ def test_imovel_com_codigo_de_outro_estado(tmp_path):
     p.write_text(p.read_text().replace('"uf": "SC"', '"uf": "PR"').replace('"uf":"SC"', '"uf":"PR"'))
     r = resumo(str(tmp_path))
     assert len(r["fora"]) == r["total"] and r["fora"][0].startswith("SC-42")
+
+
+def test_desenho_longe_do_municipio_ganha_alerta():
+    from nossocar.qualidade import _longe
+    quadra = lambda x, y: [[[(x, y), (x + .01, y), (x + .01, y + .01), (x, y + .01), (x, y)]]]
+    pols = {f"i{k}": quadra(-42 + k % 7 * .03, -20.1 + k // 7 * .03) for k in range(40)}
+    assert _longe(pols) == []
+    pols["mar"] = quadra(-36.03, -20.04)
+    assert _longe(pols) == ["mar"]
+    assert _longe({k: pols[k] for k in ("i0", "i1", "mar")}) == []        # com poucos imóveis não há como dizer
