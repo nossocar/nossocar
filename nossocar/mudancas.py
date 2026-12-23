@@ -75,7 +75,8 @@ class Leitor:
             if self.pedidos:
                 time.sleep(self.pausa if not t else self.espera * 2 ** (t - 1))
             self.pedidos += 1
-            req = urllib.request.Request(self.url, json.dumps(q).encode(), {"Authorization": "Bearer " + self.bilhete(), "Content-Type": "application/json"})
+            req = urllib.request.Request(self.url, json.dumps(q).encode(), {"Authorization": "Bearer " + self.bilhete(), "Content-Type": "application/json",
+                                                                               "x-region": "sa-east-1"})      # sem isto, a função rodaria perto do GitHub, fora do país
             try:
                 with urllib.request.urlopen(req, timeout=180) as r:
                     b = r.read()
