@@ -217,12 +217,12 @@ test("os arquivos de mapa abrem: GeoPackage é um SQLite válido, Shapefile e KM
 });
 
 test("quem mudou depois da carga do Sicar é medido por nós, com o nome da área e a origem à vista", () => {
-  const C = require("../web/credito.js"), R = require("../web/resposta.js"), arq = { ibge: "4200606", k: 2, cod: "AABB", sit: "00", porte: "00", ibama: "2026-12-23", medido: "2026-12-17", areas: [["uc", "Parque Estadual da Serra", "PES"], ["ti", "Morro Alto", ""]], novos: ["BB"],
+  const C = require("../web/credito.js"), R = require("../web/resposta.js"), arq = { ibge: "4200606", k: 2, cod: "AABB", sit: "00", porte: "00", ibama: "2026-12-23", medido: true, app: true, areas: [["uc", "Parque Estadual da Serra", "PES"], ["ti", "Morro Alto", ""]], novos: ["BB"],
     x: { AA: [[0, 25000, 0, 0, 0], 0, 0, 0, 0, [[0, 25000]], 12000], BB: [[0, 40000, 0, 0, 0], 0, 0, 0, 0, [[0, 40000]]] } }, cod = k => "SC-4200606-" + k + "0".repeat(30), a = C.achar(arq, cod("AA")), b = C.achar(arq, cod("BB"));
   assert.deepEqual([a.semTemas, a.medimos, b.semTemas, b.medimos], [false, false, false, true]); assert.equal(C.nomes(a, 1), "Parque Estadual da Serra"); assert.equal(a.recompor, 12000);
   assert.match(C.pontos(b).find(p => p.item === 5).texto, /Parque Estadual da Serra.*Medido pelo NossoCAR/); assert.doesNotMatch(C.pontos(a).find(p => p.item === 5).texto, /Medido pelo NossoCAR/);
   const reg = [cod("AA"), "AT", "IRU", "Aguardando análise", "2020-01-01", null, 1e6, 1e5, null, null, "", null], l = R.linha(reg, a, { municipio: "Águas Mornas", uf: "sc", dia: "2026-12-23", analisado: true });
-  assert.deepEqual([l.unidade_conservacao_ha, l.area_protegida, l.app_a_recompor_ha, l.analisado_no_mes, l.uf], [2.5, "Parque Estadual da Serra", 1.2, "sim", "SC"]); assert.ok(R.CAMPOS.every(([c]) => c in l)); assert.equal(new Set(R.CAMPOS.map(([c, , curto]) => curto || c.slice(0, 10))).size, R.CAMPOS.length);
+  assert.deepEqual([l.unidade_conservacao_ha, l.area_protegida, l.app_a_recompor_ha, l.analisado_no_mes, l.uf], [2.5, "Parque Estadual da Serra", 1.2, "sim", "SC"]); assert.ok(R.CAMPOS.every(([c]) => c in l)); assert.equal(R.linha(reg, b, { municipio: "x", uf: "sc" }).app_a_recompor_ha, null); assert.equal(new Set(R.CAMPOS.map(([c, , curto]) => curto || c.slice(0, 10))).size, R.CAMPOS.length);
 });
 
 test("analisados: só conta a mudança publicada dentro da janela", () => {

@@ -389,7 +389,7 @@ const creditoUF = uf => junto(creditos, uf, async () => { const r = await fetch(
 const creditoMun = (uf, ibge) => junto(municipiosC, uf + ibge, async () => {
   const c = await creditoUF(uf), i = c ? c.municipios.findIndex(m => m[0] === ibge) : -1; if (i < 0) return null;
   const h = c.municipios[i][1], r = await fetch(SOLTO ? `${BASE}credito/${ibge}.json` : `${baseDe(uf)}c/${i}.json.gz?h=${h.slice(0, 12)}`); if (!r.ok) throw Error(r.status);
-  const t = SOLTO ? await r.text() : await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text(); if (N.sha256(t) !== h) throw Error("arquivo alterado"); return { ...JSON.parse(t), ibama: c.total.ibama_em, medido: c.total.medido };
+  const t = SOLTO ? await r.text() : await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text(); if (N.sha256(t) !== h) throw Error("arquivo alterado"); return { ...JSON.parse(t), ibama: c.total.ibama_em, medido: c.total.medido, app: !!c.total.recompor };
 });
 let credito = null;
 const listaPontos = p => p.map(x => `<li><span class="m ${x.quando === "agora" ? "ruim" : /^\d/.test(x.quando) ? "aviso" : "neutro"}">${x.quando && x.quando !== "saber" ? "!" : "·"}</span><span><b>${x.titulo}</b><br><span class="sub">${x.texto} <span style="white-space:nowrap">MCR 2-9, item ${x.item}.</span></span></span></li>`).join("");

@@ -22,7 +22,7 @@ export function criar({ N, C, R, L, F }, amb) {
   const parte = (t, chave) => { const i = t.indexOf(`\n"${chave}":`); if (i < 0) return null; const a = i + chave.length + 4, resto = /,\n"(?:imoveis|municipios|mapas|historico|contornos|cruzamentos)\//g; resto.lastIndex = a; const m = resto.exec(t); return JSON.parse(t.slice(a, m ? m.index : t.lastIndexOf("}"))) };
   const municipio = (uf, ibge) => junto("m" + uf + ibge, 3e5, async () => {
     const E = await estado(uf), i = E.man.municipios.findIndex(m => m.ibge === ibge); if (i < 0) return null; const t = await amb.busca(`${E.b}d/${i}.json.gz`), r = parte(t, `municipios/${ibge}.json`), k = E.cred ? E.cred.municipios.findIndex(m => m[0] === ibge) : -1; let c = null;
-    if (k >= 0) { const h = E.cred.municipios[k][1], x = await amb.busca(`${E.b}c/${k}.json.gz?h=${h.slice(0, 12)}`); if (N.sha256(x) !== h) throw new Erro(503, "A publicação está sendo trocada. Tente de novo em um minuto."); c = { ...JSON.parse(x), ibama: E.cred.total.ibama_em, medido: E.cred.total.medido } }
+    if (k >= 0) { const h = E.cred.municipios[k][1], x = await amb.busca(`${E.b}c/${k}.json.gz?h=${h.slice(0, 12)}`); if (N.sha256(x) !== h) throw new Erro(503, "A publicação está sendo trocada. Tente de novo em um minuto."); c = { ...JSON.parse(x), ibama: E.cred.total.ibama_em, medido: E.cred.total.medido, app: !!E.cred.total.recompor } }
     return { E, m: E.man.municipios[i], t, r, c };
   });
   const bloco = (M, cod) => parte(M.t, `imoveis/${M.m.ibge}/${N.particao(cod, M.r.particoes).toString(16).padStart(3, "0")}.json`) || [];

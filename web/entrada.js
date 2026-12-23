@@ -25,7 +25,7 @@ const estado = uf => junto("e" + uf, async () => {
   return { uf, b, atual, txt, man: JSON.parse(txt), cred, prob, diario };
 });
 /* O arquivo de crédito do município, conferido contra a impressão digital do índice do estado. */
-const creditoDe = (E, ibge) => junto("c" + E.uf + ibge, async () => { const i = E.cred ? E.cred.municipios.findIndex(m => m[0] === ibge) : -1; if (i < 0) return null; const h = E.cred.municipios[i][1], t = await busca(`${E.b}c/${i}.json.gz?h=${h.slice(0, 12)}`, "txt"); if (N.sha256(t) !== h) throw Error("arquivo alterado"); return { ...JSON.parse(t), ibama: E.cred.total.ibama_em, medido: E.cred.total.medido } });
+const creditoDe = (E, ibge) => junto("c" + E.uf + ibge, async () => { const i = E.cred ? E.cred.municipios.findIndex(m => m[0] === ibge) : -1; if (i < 0) return null; const h = E.cred.municipios[i][1], t = await busca(`${E.b}c/${i}.json.gz?h=${h.slice(0, 12)}`, "txt"); if (N.sha256(t) !== h) throw Error("arquivo alterado"); return { ...JSON.parse(t), ibama: E.cred.total.ibama_em, medido: E.cred.total.medido, app: !!E.cred.total.recompor } });
 const municipio = (uf, ibge) => junto("m" + uf + ibge, async () => {
   const velhos = [...feitos.keys()].filter(k => /^m[a-z]{2}\d/.test(k)); for (const k of velhos.slice(0, -4)) feitos.delete(k);           // cada município pode pesar alguns megabytes: guardamos os últimos
   const E = await estado(uf), i = E.man.municipios.findIndex(m => m.ibge === ibge); if (i < 0) return null; const [d, c] = await Promise.all([busca(`${E.b}d/${i}.json.gz`), creditoDe(E, ibge).catch(() => null)]); return { E, i, m: E.man.municipios[i], r: d[`municipios/${ibge}.json`], d, c };

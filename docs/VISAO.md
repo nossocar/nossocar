@@ -48,11 +48,18 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
 4. **Carteira confidencial.** Um banco ou órgão acompanha a lista de imóveis que lhe interessa sem enviar a lista a ninguém.
 5. **Amostra que ninguém escolhe.** O sorteio nasce da impressão digital da publicação. Qualquer pessoa refaz e chega à mesma lista.
 6. **Mapa em três dimensões.** Cada imóvel é um bloco, e a altura mostra há quantos anos ele espera por análise. O mapa do painel não usa biblioteca externa; o globo da entrada usa a three.js.
-7. **Responde sem baixar a base.** Pergunta em linguagem comum, mapa, lista e ficha, lendo só os arquivos necessários.
+7. **Responde sem baixar a base.** Pergunta em linguagem comum, código do CAR, município, lista, coordenada em qualquer escrita, link do
+   Google Maps ou a localização do aparelho. O ponto é conferido no contorno completo de cada imóvel, e a localização não sai do aparelho.
+   O que está na tela vira GeoPackage, Shapefile, KML, GeoJSON ou planilha, montado no próprio aparelho e só com o que foi filtrado.
+   **API de leitura**, sem cadastro nem chave: um imóvel, um ponto ou um município com filtros. Ver `web/dados.html`.
 8. **Mostra o que mudou e onde a fila parou.** Cada publicação é comparada com a anterior, imóvel por imóvel.
 9. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
    Uma autoridade externa carimba a hora de cada publicação.
-10. **Trabalha sozinho.** Lê todo dia só o que mudou e, uma vez por semana, compara o estado inteiro com a nossa cópia. A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
+10. **Cobre o que o Sicar ainda não calculou.** O governo recarrega os cruzamentos com terra indígena, unidade de conservação e quilombo de
+   tempos em tempos. O imóvel que entrou ou mudou depois da última carga é medido aqui, no contorno de hoje e com os mesmos mapas, com o nome da área.
+   Também diz quanto de beira de rio, nascente ou vereda o imóvel precisa recuperar (APP a recompor), pelo cálculo do próprio Sicar.
+11. **Mostra se está funcionando.** Uma página pública traz, por estado e por dia, o que foi lido e publicado, inclusive os dias que falharam.
+12. **Trabalha sozinho.** Lê todo dia só o que mudou e, uma vez por semana, compara o estado inteiro com a nossa cópia. A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
 
 ## Ver funcionando (sem instalar nada além do Python 3.11+)
 

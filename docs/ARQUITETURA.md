@@ -20,6 +20,7 @@ GitHub Actions, um estado por vez
 ```
 
 O que o público acessa são arquivos prontos: o acesso não gera carga no Sicar e não existe serviço para cair ou ser invadido.
+A API (pasta `api/`) é só uma porta a mais para os mesmos arquivos: se ela parar, nada do que está acima muda.
 O leitor não atende o público. Se ele parar, o site continua no ar com a última leitura, e a próxima rodada recomeça de onde a anterior parou.
 
 ## Por que é auditável
@@ -157,6 +158,35 @@ de blocos do município não pode ser trocada sem mudar o caminho.
 
 `indice.json`, em cada site de região, traz os totais de cada estado e um resumo por quadrado de 0,25 grau: imóveis, situação mais comum e
 espera média. O mapa nacional desenha um bloco por quadrado e pesa poucas dezenas de KB por região. Os dados do estado só são lidos quando a pessoa entra nele.
+
+## O que o Sicar já cruzou, e o que falta
+
+A Consulta Pública do CAR (consulta.car.gov.br) informa quando o governo recarregou os dados dela. `consulta.yml` pergunta isso algumas vezes por dia e só lê
+de novo quando a resposta muda. Lê a área de cada imóvel em terra indígena, unidade de conservação, quilombo, embargo e terra da União, a APP a recompor e os
+mapas das áreas protegidas; o de quilombos vem do IBGE. Tudo passa pelo leitor de São Paulo, com o mesmo diário e as mesmas pausas.
+
+Imóvel criado ou alterado depois da carga ainda não tem cruzamento no Sicar. Para ele, `credito.py` mede no contorno de hoje com os mesmos mapas, e a ficha
+diz de quem é a conta. A mesma medida é feita em imóveis que o Sicar já cruzou, só para comparar: o resultado fica em `credito.json`, em `prova_areas`,
+com exemplos do que diverge em `divergem_areas`.
+
+## Do ponto ao imóvel
+
+`onde.json` divide o estado em quadrados de um décimo de grau e diz que municípios têm imóvel em cada um. Um ponto abre só os municípios do quadrado dele, passa
+pelo desenho simplificado, com 60 m de folga, e a resposta final sai do contorno completo. O programa é o mesmo na página e na API (`web/lugar.js`).
+
+## API
+
+Uma função no Supabase, em São Paulo, que lê os arquivos públicos das regiões, confere a impressão digital de cada um e responde com as mesmas regras da página:
+importa `web/nucleo.js`, `credito.js`, `resposta.js`, `lugar.js` e `formatos.js`, sem cópia. Não tem banco de dados próprio e não pergunta nada ao Sicar.
+Aceita só leitura, até 60 pedidos por minuto e até 1 GB por mês; acima disso, manda usar os arquivos abertos. Guarda o total de pedidos e de bytes por dia, e nada
+sobre quem pediu ou o que pediu. O que está no ar é o código deste repositório, preso a um commit.
+
+## Funcionamento
+
+`leituras.jsonl`, no ramo `mudancas`, ganha uma linha por estado a cada leitura do Sicar. O portal junta isso ao diário de cada estado e escreve
+`funcionamento.json`, que a página `funcionamento.html` mostra dia por dia. Um dia sem leitura aparece como dia sem leitura.
+
+O GitHub atrasa ou pula agendamentos sem avisar. Por isso cada rotina tem várias chances por dia, e quem já fez o trabalho termina em segundos.
 
 ## Pacotes
 

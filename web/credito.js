@@ -17,7 +17,7 @@ const Credito = (() => {
 
   /* O Sicar refaz os cruzamentos de tempos em tempos. Quem entrou ou mudou depois disso é medido aqui, no contorno de hoje e com os mesmos mapas
      (medimos); sem os mapas, fica dito que falta conferir (semTemas). */
-  const SIGLAS = ["ti", "uc", "qui"], sicarViu = (arq, alvo) => { const novo = !!arq.novos?.includes(alvo); return { semTemas: novo && !arq.medido, medimos: novo && !!arq.medido } };
+  const SIGLAS = ["ti", "uc", "qui"], sicarViu = (arq, alvo) => { const novo = !!arq.novos?.includes(alvo); return { semTemas: novo && !arq.medido, medimos: novo && !!arq.medido, semApp: novo || !arq.app } };
   /* os nomes das áreas de um tema, como "Parque Estadual da Serra do Tabuleiro e mais 1" */
   const nomes = (r, i) => { const l = [...new Set((r.areas || []).filter(a => a.tema === i && a.nome).map(a => a.nome))]; return l.length > 2 ? `${l[0]} e mais ${l.length - 1}` : l.join(" e ") };
 
@@ -67,7 +67,7 @@ const Credito = (() => {
     });
     const v = Math.max(r.oficial || 0, r.prodes.reduce((t, [, ...a]) => t + a.reduce((u, x) => u + x[1], 0), 0));
     l.push(["Derrubada depois de julho de 2019", r.sit === "CA" ? "Não medimos" : v ? ha(v) + (r.acima || r.oficial ? "" : ", abaixo do limite") : "Não", r.sit === "CA" ? null : !(r.acima || r.oficial)]);
-    if (r.recompor) l.push(["Beira de rio ou nascente a recuperar", ha(r.recompor), null]);
+    if (r.recompor || r.semApp === false && r.sit !== "CA") l.push(["Beira de rio ou nascente a recuperar", r.recompor ? ha(r.recompor) : "Não, no cálculo do Sicar", r.recompor ? null : true]);
     return l;
   }
   const grupo = r => { if (!r) return "fora"; const p = pontos(r); return p.some(x => x.quando === "agora") ? "agora" : p.some(x => /^\d/.test(x.quando)) ? "documento" : p.some(x => x.quando) ? "saber" : "nada" };

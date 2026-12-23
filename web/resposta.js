@@ -84,7 +84,7 @@ const Resposta = (() => {
     const h = v => v == null ? null : Math.round(v) / 1e4, d = r ? derrubada(r) : null, t = r?.temas, falta = r?.semTemas;
     return { codigo: reg[0], municipio: onde.municipio, uf: onde.uf.toUpperCase(), situacao: SITUACAO[reg[1]], etapa: reg[3], tipo: TIPO[reg[2]] || reg[2], area_ha: h(reg[6]), modulos_fiscais: h(reg[7]), enviado_em: reg[4], atualizado_em: reg[5], resultado: r ? curta(r)[1] : null,
       embargo_ibama_ha: r ? h(r.embargo?.m2 || 0) : null, embargo_termos: r?.embargo ? r.embargo.termos.map(x => x.termo).join(", ") : null, derrubada_apos_2019_ha: d ? h(d.m2) : null, derrubada_anos: d?.anos.join(", ") || null, terra_indigena_ha: !r || falta && !t[0] ? null : h(t[0]), unidade_conservacao_ha: !r || falta && !t[1] ? null : h(t[1]), quilombo_ha: !r || falta && !t[2] ? null : h(t[2]),
-      area_protegida: r ? [0, 1, 2].map(i => C.nomes(r, i)).filter(Boolean).join("; ") || null : null, floresta_publica_ha: r ? h(r.floresta) : null, terra_da_uniao_ha: r ? h(t[4]) : null, app_a_recompor_ha: r ? h(r.recompor || 0) : null, analisado_no_mes: onde.analisado ? "sim" : null, publicado_em: onde.dia };
+      area_protegida: r ? [0, 1, 2].map(i => C.nomes(r, i)).filter(Boolean).join("; ") || null : null, floresta_publica_ha: r ? h(r.floresta) : null, terra_da_uniao_ha: r ? h(t[4]) : null, app_a_recompor_ha: !r || r.semApp && !r.recompor ? null : h(r.recompor || 0), analisado_no_mes: onde.analisado ? "sim" : null, publicado_em: onde.dia };
   }
   return { montar, curta, etapa, derrubada, analisados, CAMPOS, linha, hec, mes, longa };
 })();
