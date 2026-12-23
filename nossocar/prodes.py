@@ -2,7 +2,7 @@
 
     python -m nossocar prodes SC prodes/SC.gz
 
-Guarda uma linha por polígono: [ano, dia da imagem, contorno codificado]. A fonte é o serviço público TerraBrasilis."""
+Guarda uma linha por polígono: [ano, dia da imagem, contorno codificado, bioma]. A fonte é o serviço público TerraBrasilis."""
 import gzip
 import json
 import os
@@ -17,6 +17,7 @@ BASE = "https://terrabrasilis.dpi.inpe.br/geoserver/"
 CAMADAS = {"mata-atlantica": "prodes-mata-atlantica-nb:yearly_deforestation", "cerrado": "prodes-cerrado-nb:yearly_deforestation",
            "caatinga": "prodes-caatinga-nb:yearly_deforestation", "pampa": "prodes-pampa-nb:yearly_deforestation",
            "pantanal": "prodes-pantanal-nb:yearly_deforestation", "amazonia": "prodes-amazon-nb:yearly_deforestation_biome"}
+ORDEM = ["amazonia", "caatinga", "cerrado", "mata-atlantica", "pampa", "pantanal"]      # o número do bioma no arquivo
 BIOMAS = {"SC": ["mata-atlantica"], "PR": ["mata-atlantica", "cerrado"], "RS": ["mata-atlantica", "pampa"], "SP": ["mata-atlantica", "cerrado"],
           "RJ": ["mata-atlantica"], "ES": ["mata-atlantica"], "MG": ["mata-atlantica", "cerrado", "caatinga"], "GO": ["cerrado", "mata-atlantica"],
           "DF": ["cerrado"], "MS": ["cerrado", "mata-atlantica", "pantanal"], "MT": ["amazonia", "cerrado", "pantanal"],
@@ -55,7 +56,7 @@ def baixar(uf, destino, pagina=5000, pausa=2, avisa=print):
                 for x in j["features"]:
                     p, pols = x["properties"], geo.poligonos(x.get("geometry"))
                     if pols:
-                        f.write(json.dumps([p.get("year"), (p.get("image_date") or "")[:10] or None, geo.codificar(pols, 5)], separators=(",", ":")) + "\n")
+                        f.write(json.dumps([p.get("year"), (p.get("image_date") or "")[:10] or None, geo.codificar(pols, 5), ORDEM.index(bioma)], separators=(",", ":")) + "\n")
                         total += 1
                 i += len(j["features"])
                 avisa(f"{uf} {bioma}: {i} de {j.get('numberMatched')}")

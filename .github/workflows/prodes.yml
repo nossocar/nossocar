@@ -1,9 +1,11 @@
 # Baixa o desmatamento medido pelo INPE e guarda no ramo "prodes". O TerraBrasilis responde às máquinas do GitHub.
 name: PRODES
 on:
+  schedule:
+    - cron: "10 6 1 * *"        # dia 1º de cada mês
   workflow_dispatch:
     inputs:
-      ufs: { description: "Siglas separadas por espaço", required: true, default: "SC" }
+      ufs: { description: 'Só estes estados, em JSON. Exemplo: ["SC"]', required: false }
 permissions:
   contents: write
 concurrency:
@@ -11,22 +13,26 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prodes:
+    name: ${{ matrix.uf }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 3             # poucos pedidos ao mesmo tempo: o TerraBrasilis é um serviço público
+      matrix:
+        uf: ${{ fromJSON(inputs.ufs || '["BA","MG","PA","MT","CE","MA","GO","TO","PE","PI","RS","PB","RN","AM","AC","RO","SC","PR","MS","SE","AL","SP","ES","RR","RJ","AP","DF"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - name: Baixar e guardar, um estado por vez
-        env: { UFS: "${{ inputs.ufs }}" }
+      - run: python -m nossocar prodes "${{ matrix.uf }}" "/tmp/prodes/${{ matrix.uf }}.gz"
+      - name: Guardar no ramo
         run: |
           git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
-          git fetch -q --depth 1 origin prodes && git worktree add -q -B prodes /tmp/ramo FETCH_HEAD
-          faltou=""
-          for uf in $UFS; do
-            python -m nossocar prodes "$uf" "/tmp/prodes/$uf.gz" || { faltou="$faltou $uf"; continue; }
-            cp "/tmp/prodes/$uf.gz" /tmp/ramo/
-            git -C /tmp/ramo add "$uf.gz"
-            git -C /tmp/ramo diff --cached --quiet || { git -C /tmp/ramo commit -qm "PRODES de $uf em $(date -u +%F)" && git -C /tmp/ramo push -q origin prodes; }
-          done
-          test -z "$faltou" || { echo "::error::Sem resposta para:$faltou"; exit 1; }
+          for t in 1 2 3 4 5 6 7 8; do
+            git fetch -q --depth 1 origin prodes && git worktree remove -f /tmp/ramo 2>/dev/null; git worktree add -q -f -B prodes /tmp/ramo FETCH_HEAD
+            cp "/tmp/prodes/${{ matrix.uf }}.gz" /tmp/ramo/ && git -C /tmp/ramo add "${{ matrix.uf }}.gz"
+            git -C /tmp/ramo diff --cached --quiet && exit 0
+            git -C /tmp/ramo commit -qm "PRODES de ${{ matrix.uf }} em $(date -u +%F)" && git -C /tmp/ramo push -q origin prodes && exit 0
+            sleep $((RANDOM % 20 + 5))
+          done; exit 1

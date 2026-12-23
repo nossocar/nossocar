@@ -22,7 +22,7 @@ def abrir(caminho):
     ind, pols = {}, []
     with gzip.open(caminho, "rt", encoding="utf-8") as f:
         for linha in f:
-            ano, _, desenho = json.loads(linha)
+            ano, _, desenho = json.loads(linha)[:3]
             if not ano or ano < DESDE:
                 continue
             p = geo.decodificar(desenho, 5)
