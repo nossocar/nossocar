@@ -108,3 +108,15 @@ test("carimbo externo: o navegador lê a mesma data e recusa outra linha", async
 test("código do imóvel usa o estado do primeiro cadastro, não o da base", () => {
   assert.equal(N.codigo("2602100", "ABC"), "PE-2602100-ABC"); assert.equal(N.codigo(4209102, "ABC"), "SC-4209102-ABC");
 });
+
+test("crédito rural: acha o imóvel, explica cada ponto e diz a partir de quando", () => {
+  const C = require("../web/credito.js"), cod = i => `PA-1505064-${i}${"0".repeat(32 - i.length)}`;
+  const a = { k: 10, cod: "AAAAAAAAAA" + "BBBBBBBBBB" + "CCCCCCCCCC", sit: "030", porte: "021", x: { AAAAAAAAAA: [[125000, 0, 0, 0, 0], [[0, [2020, 40000], [2021, 30000]]], 1, 0], CCCCCCCCCC: [0, [[2, [2022, 30000]]], 0, 0] } };
+  const x = C.achar(a, cod("AAAAAAAAAA")), p = C.pontos(x);
+  assert.deepEqual(p.map(y => [y.item, y.quando]), [[7, "agora"], [17, "2027-01-04"]]); assert.match(p[1].titulo, /7 ha/); assert.match(p[1].texto, /6,25 ha \(Amazônia\)/);
+  assert.deepEqual(C.pontos(C.achar(a, cod("BBBBBBBBBB"))).map(y => y.item), [3]);
+  assert.equal(C.grupo(C.achar(a, cod("CCCCCCCCCC"))), "nada"); assert.equal(C.pontos(C.achar(a, cod("CCCCCCCCCC")))[0].quando, null);
+  assert.equal(C.achar(a, cod("DDDDDDDDDD")), null); assert.equal(C.grupo(null), "fora");
+  assert.equal(C.lerLista("pa-1505064-" + "a".repeat(32) + "; lixo").length, 1);
+  assert.equal(C.csv([{ codigo: cod("AAAAAAAAAA"), r: x }]).split("\r\n")[1].split(";")[4], "04/01/2027");
+});

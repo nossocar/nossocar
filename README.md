@@ -18,15 +18,19 @@ Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
    **Cruza com o satélite.** O INPE mede o desmatamento (PRODES). Em 929 imóveis catarinenses, 2.137 ha da terra que saiu têm desmatamento
    registrado depois de julho de 2008. É uma ordem para conferir, não uma acusação: na soma do estado, a proporção (2,5% da terra que
    saiu) é parecida com a do território em geral, então os números não mostram intenção.
-2. **Comprovante com QR.** O produtor leva uma folha; quem recebe aponta o celular e descobre se ela bate com a base.
-3. **Carteira confidencial.** Um banco ou órgão acompanha a lista de imóveis que lhe interessa sem enviar a lista a ninguém.
-4. **Amostra que ninguém escolhe.** O sorteio nasce da impressão digital da publicação. Qualquer pessoa refaz e chega à mesma lista.
-5. **Mapa em três dimensões.** Cada imóvel é um bloco, e a altura mostra há quantos anos ele espera por análise. Sem biblioteca externa.
-6. **Responde sem baixar a base.** Pergunta em linguagem comum, mapa, lista e ficha, lendo só os arquivos necessários.
-7. **Mostra o que mudou e onde a fila parou.** Cada publicação é comparada com a anterior, imóvel por imóvel.
-8. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
+2. **Crédito rural.** Diz o que o banco vai olhar em cada imóvel, item por item do Manual de Crédito Rural (MCR 2-9): cadastro suspenso, terra
+   indígena, unidade de conservação, quilombo, embargo e, a partir de 04/01/2027, desmatamento depois de julho de 2019. O INPE publica essa última
+   lista para imóveis acima de 15 módulos fiscais. Aqui a mesma conta é feita para todos os tamanhos, porque os médios entram em julho de 2027
+   e os pequenos em janeiro de 2028. A lista oficial serve de prova: a concordância está em `credito.json`, em cada estado.
+3. **Comprovante com QR.** O produtor leva uma folha; quem recebe aponta o celular e descobre se ela bate com a base.
+4. **Carteira confidencial.** Um banco ou órgão acompanha a lista de imóveis que lhe interessa sem enviar a lista a ninguém.
+5. **Amostra que ninguém escolhe.** O sorteio nasce da impressão digital da publicação. Qualquer pessoa refaz e chega à mesma lista.
+6. **Mapa em três dimensões.** Cada imóvel é um bloco, e a altura mostra há quantos anos ele espera por análise. Sem biblioteca externa.
+7. **Responde sem baixar a base.** Pergunta em linguagem comum, mapa, lista e ficha, lendo só os arquivos necessários.
+8. **Mostra o que mudou e onde a fila parou.** Cada publicação é comparada com a anterior, imóvel por imóvel.
+9. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
    Uma autoridade externa carimba a hora de cada publicação.
-9. **Trabalha sozinho.** A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
+10. **Trabalha sozinho.** A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
 
 ## Ver funcionando (sem instalar nada além do Python 3.11+)
 
@@ -79,6 +83,17 @@ python -m nossocar amostra --municipio 4209300 --situacao PE --confianca 95 --ma
 ```
 
 `carteira` termina com código 3 quando há novidade, para o sistema que a chamou decidir o que fazer.
+
+## Crédito rural pela linha de comando
+
+```bash
+python -m nossocar prodes SC SC.gz       # desmatamento medido pelo INPE
+python -m nossocar credito publico --prodes SC.gz --temas temas-sicar.gz --lista mcr-inpe.csv.gz
+```
+
+O método é o da nota técnica do INPE: polígonos do PRODES com imagem depois de 31/07/2019 dentro do contorno, sem os que só encostam numa faixa
+de 60 m na borda, com o limite de cada bioma (6,25 ha na Amazônia, 5 ha no Cerrado e no Pantanal, 2 ha nos outros). As três fontes ficam no ramo
+`prodes` deste repositório: o PRODES, a lista oficial como veio e os cruzamentos que o Sicar calcula, com a impressão digital de cada resposta.
 
 ## Conferir por conta própria
 
@@ -134,8 +149,9 @@ Preços consultados em 22/12/2026: [Lightsail](https://docs.aws.amazon.com/light
   que isso varia de um dia para o outro. Hoje um computador no país roda o coletor, e a nuvem faz o
   resto. Com uma máquina hospedada no Brasil, a variável `EXECUTOR` liga a leitura automática sem computador de ninguém.
 - **Autorização.** Uma leitura semanal completa deve ser combinada com quem opera o Sicar. O ideal é receber só as mudanças.
-- **Só o perímetro, por enquanto.** A consulta pública do CAR também oferece Reserva Legal, APP, vegetação nativa e sobreposições
-  com terra indígena, unidade de conservação e área embargada. O NossoCAR ainda não lê essas camadas.
+- **Reserva Legal e APP ainda não entram.** A consulta pública do CAR também oferece esses desenhos. O NossoCAR lê dela só os cruzamentos.
+- **Crédito rural mostra fatos, não decide.** Cada item tem exceções. Ficam de fora a lista de trabalho escravo, que é por pessoa, e o cadastro de
+  florestas públicas. Na Amazônia, o serviço público do PRODES ainda não traz 2026; a lista oficial, sim, e por isso ela prevalece acima de 15 módulos.
 - **Tamanho.** O GitHub Pages aceita até 1 GB por site e cerca de 100 GB de tráfego por mês. Por isso o país fica dividido
   em cinco sites de dados. Uso oficial com muito acesso pede armazenamento de objetos com CDN; os arquivos são os mesmos.
 - **Sobreposição (R7) é estimada.** Usa até 25 pontos dentro do imóvel e alerta quando metade ou mais cai em outros imóveis

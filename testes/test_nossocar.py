@@ -571,3 +571,73 @@ def test_desenho_longe_do_municipio_ganha_alerta():
     pols["mar"] = quadra(-36.03, -20.04)
     assert _longe(pols) == ["mar"]
     assert _longe({k: pols[k] for k in ("i0", "i1", "mar")}) == []        # com poucos imóveis não há como dizer
+
+
+def _fontes_credito(d, uf, cod, temas=0.0, lista_ha=0.0, polis=()):
+    """Arquivos pequenos no formato das três fontes do crédito rural."""
+    import gzip
+    import hashlib
+    from nossocar import geo
+    with gzip.open(d / "prodes.gz", "wt") as f:
+        for ano, dia, pol, bioma in polis:
+            f.write(json.dumps([ano, dia, geo.codificar(pol, 5), bioma]) + "\n")
+    linha = json.dumps({"features": [{"properties": {"cod_imovel": cod, "sobreposicao_area_indigena": temas}}]}).encode() + b"\n"
+    with gzip.open(d / "temas.gz", "wb") as f:
+        f.write(json.dumps({"data": "2026-12-22", "lotes": [["iru:area_indigena", 1, hashlib.sha256(linha).hexdigest()]]}).encode() + b"\n" + linha)
+    with gzip.open(d / "lista.gz", "wt", encoding="utf-8-sig") as f:
+        f.write("cod_imovel;bioma;prodes_2019_ha;prodes_2021_ha;prodes_2026_ha;total_prodes_2019_2026;data_processamento\n")
+        f.write(f"{cod};Mata Atlântica;0.00;{lista_ha};1.00;{lista_ha + 1};2026-12-21 03:00:00\n")
+    return [str(d / x) for x in ("prodes.gz", "temas.gz", "lista.gz")]
+
+
+def test_credito_rural_mede_o_desmatamento_dentro_do_imovel():
+    from nossocar import credito, geo
+    ret = lambda x0, y0, x1, y1: [[(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]]
+    im = ret(-50.0, -27.0, -49.98, -26.98)                                     # cerca de 2 km de lado
+    mede = lambda p: credito.comum(im, geo.limites([im]), p, geo.limites([p]))
+    dentro = ret(-49.995, -26.995, -49.99, -26.99)
+    assert mede(dentro) == pytest.approx(geo.area([dentro]), rel=.002)
+    metade = ret(-50.005, -26.995, -49.995, -26.99)                            # só metade está dentro
+    assert mede(metade) == pytest.approx(geo.area([metade]) / 2, rel=.005)
+    assert mede(ret(-50.01, -26.995, -50.001, -26.99)) == 0                    # ao lado
+    assert mede(ret(-50.01, -26.995, -49.9996, -26.99)) == 0                   # entra só 40 m: fica na faixa de tolerância
+    assert mede(ret(-50.01, -26.995, -49.9985, -26.99)) > 0                    # entra 150 m: conta
+
+
+def test_credito_rural_do_calculo_ao_site(tmp_path):
+    from nossocar import credito, empacotar, geo
+    from nossocar.modelo import AREA, GEOM, MOD, SIT, TIPO
+    from nossocar.publicar import ler_particoes
+    shutil.copytree("publico/v1", tmp_path / "v1")
+    alvo = max((r for m in MUNICIPIOS for r in ler_particoes(f"publico/v1/imoveis/{m[0]}").values()
+                if r[SIT] == "AT" and r[TIPO] == "IRU" and r[GEOM] and geo.valido(geo.decodificar(r[GEOM])) and (r[MOD] or 0) > 150000), key=lambda r: r[AREA])
+    x0, y0, x1, y1 = geo.limites(geo.decodificar(alvo[GEOM]))
+    tudo = [[[(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]]]
+    area = geo.area(geo.decodificar(alvo[GEOM])) / 1e4
+    fontes = _fontes_credito(tmp_path, "SC", alvo[0], temas=12.5, lista_ha=round(area, 2),
+                             polis=[(2021, "2021-08-01", tudo, 3), (2019, "2019-07-20", tudo, 3)])      # o de julho de 2019 não conta
+    c = credito.cruzar(str(tmp_path), *fontes, processos=2)
+    assert c["total"]["temas"][0] == 1 and c["conferencia"]["iguais"] == 1 and c["conferencia"]["so_inpe"] == 0
+    assert c["conferencia"]["diferenca_mediana"] < .01
+    a = json.loads((tmp_path / "v1" / "credito" / f"{alvo[0][3:10]}.json").read_text())
+    temas, prodes, lim, oficial = a["x"][alvo[0][11:11 + a["k"]]]
+    assert temas[0] == 125000 and lim == 1 and prodes[0][0] == 3 and [x[0] for x in prodes[0][1:]] == [2021]
+    assert len(a["cod"]) == a["k"] * len(a["sit"]) == a["k"] * len(a["porte"])
+    b = empacotar.estado(str(tmp_path), str(tmp_path / "site"))
+    r = json.loads(open(os.path.join(b, "resumo.json")).read())
+    assert r["credito"]["acima"] == c["total"]["acima"] and verificar(b)[0] == []
+    p = next(tmp_path.glob("site/sc/c/*.json.gz"))
+    import gzip
+    p.write_bytes(gzip.compress(gzip.decompress(p.read_bytes()).replace(b'"sit":"', b'"sit":"0', 1)))
+    assert any("credito/" in e for e in verificar(b)[0])                       # um número trocado aparece na auditoria
+
+
+def test_cruzamentos_do_sicar_alterados_sao_recusados(tmp_path):
+    import gzip
+    from nossocar import credito
+    fontes = _fontes_credito(tmp_path, "SC", "SC-4209102-" + "A" * 32, temas=1.0)
+    assert credito.ler_temas(fontes[1], "SC")[0]
+    b = gzip.decompress(open(fontes[1], "rb").read()).replace(b"1.0", b"0.0")
+    open(fontes[1], "wb").write(gzip.compress(b))
+    with pytest.raises(ValueError):
+        credito.ler_temas(fontes[1], "SC")
