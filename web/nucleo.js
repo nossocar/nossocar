@@ -125,6 +125,12 @@ const Nucleo = (() => {
   const sortear = (cods, sem, n) => cods.map(c => [sha256(sem + ":" + c), c]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1).slice(0, n).map(x => x[1]);
   const tamanho = (N, conf = 95, margem = .05) => { if (!N) return 0; const n0 = Z[conf] ** 2 * .25 / margem ** 2; return Math.min(N, Math.ceil(n0 / (1 + (n0 - 1) / N) - 1e-9)) };
 
+  /* "2026-12-23T14:57:47Z" vira "hoje, às 11h57", no horário de Brasília. */
+  const quando = (iso, agora = Date.now()) => {
+    if (!iso) return null; if (!iso.includes("T")) return `em ${iso.split("-").reverse().join("/")}`;
+    const f = d => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(d), [d, h] = f(new Date(iso)).split(" "), dia = t => f(new Date(t)).slice(0, 10);
+    return `${d === dia(agora) ? "hoje" : d === dia(agora - 864e5) ? "ontem" : `em ${d.split("-").reverse().join("/")}`}, às ${h.replace(":", "h")}`;
+  };
   /* Carteira: ver nossocar/carteira.py. Só pede blocos inteiros; os códigos não saem do aparelho. */
   const lerLista = t => [...new Set(t.replace(/([0-9A-Fa-f])\.(?=[0-9A-Fa-f])/g, "$1").toUpperCase().match(/[A-Z]{2}-\d{7}-[0-9A-F]{32}/g) || [])];
   async function acompanhar(cods, pega, man, atual, desde = 0, avisa) {
@@ -152,6 +158,6 @@ const Nucleo = (() => {
     return { formato: "nossocar/carteira/1", simulado: man.simulado, publicacao: man.publicacao, data: man.data, raiz: man.raiz, manifesto: atual.manifesto, desde, blocos: blocos.length, menor_bloco: blocos.length ? Math.min(...blocos) : 0, imoveis_nos_blocos: blocos.reduce((a, b) => a + b, 0), pedidos, itens };
   }
 
-  return { codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
+  return { codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, quando, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
 })();
 if (typeof module !== "undefined") module.exports = Nucleo;

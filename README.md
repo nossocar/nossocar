@@ -3,11 +3,11 @@
 Consulta aberta, automática e verificável dos dados públicos do Cadastro Ambiental Rural.
 Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 
-> **O país inteiro está no ar: [nossocar.github.io/nossocar](https://nossocar.github.io/nossocar/).** 8.606.908 imóveis dos 26 estados e do Distrito Federal,
-> em 5.564 municípios, lidos do Sicar em 22/12/2026, conferidos, carimbados e publicados no mesmo dia.
-> Santa Catarina tem três datas (02/08, 17/12 e 22/12/2026) e já mostra o que mudou. Os outros estados ganham a película na próxima leitura.
-> O Sicar respondeu a um computador no Brasil (10 mil imóveis em cerca de 3 segundos) e não respondeu às máquinas do GitHub, fora do país.
-> Por isso a leitura é feita por um coletor.
+> **O país inteiro está no ar: [nossocar.github.io/nossocar](https://nossocar.github.io/nossocar/).** 8,6 milhões de imóveis dos 26 estados e do Distrito Federal,
+> em 5.564 municípios, conferidos, carimbados e publicados.
+> **Atualiza sozinho, todo dia.** Uma função pequena em São Paulo pergunta ao Sicar só o que mudou; o GitHub confere, compara e publica. Nenhum computador fica ligado.
+> Na primeira rodada, em 23/12/2026, os 27 estados foram lidos em menos de 5 minutos: 28.205 imóveis e 19 MB, no lugar de 8,6 milhões e 2,5 GB.
+> Santa Catarina tem quatro datas (02/08, 17/12, 22/12 e 23/12/2026). Os outros estados começam a película em 22/12/2026.
 > `python -m simulador.demo` gera uma demonstração separada, com imóveis inventados.
 
 ## Duas portas
@@ -53,7 +53,7 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
 8. **Mostra o que mudou e onde a fila parou.** Cada publicação é comparada com a anterior, imóvel por imóvel.
 9. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
    Uma autoridade externa carimba a hora de cada publicação.
-10. **Trabalha sozinho.** A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
+10. **Trabalha sozinho.** Lê todo dia só o que mudou e, uma vez por semana, compara o estado inteiro com a nossa cópia. A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
 
 ## Ver funcionando (sem instalar nada além do Python 3.11+)
 
@@ -71,8 +71,8 @@ A hospedagem gratuita aceita 1 GB por site, então o Brasil fica em seis reposit
 
 | Repositório | O que guarda | Quando roda |
 |---|---|---|
-| `nossocar` | código, regras, página e o Vigia diário | a cada mudança |
-| `dados-norte`, `dados-nordeste`, `dados-centro-oeste`, `dados-sudeste`, `dados-sul` | a base de cada estado, o diário e o site de dados | um dia da semana por região, um estado por vez |
+| `nossocar` | código, regras, página, a leitura do Sicar (ramo `mudancas`) e o Vigia | todo dia |
+| `dados-norte`, `dados-nordeste`, `dados-centro-oeste`, `dados-sudeste`, `dados-sul` | a base de cada estado, o diário e o site de dados | todo dia, quando há leitura nova; um estado por vez |
 
 Os cinco de dados só chamam `.github/workflows/regiao.yml`, então a regra é uma só. A versão completa de cada publicação fica guardada como
 arquivo de uma *release*, com as seis mais novas por estado, e o diário também entra no histórico do Git.
@@ -82,15 +82,28 @@ Para montar uma cópia: crie os seis repositórios públicos, ponha em cada um d
 
 Um estado só, no seu computador: `python -m nossocar atualizar --uf PR`.
 
-### O coletor
+### A leitura do Sicar
+
+| | O que pede | Quando |
+|---|---|---|
+| Leitura do dia | os imóveis com data de atualização desde a última leitura. Em 12 estados o Sicar não informa essa data, e vale a de criação, que muda quando o contorno é refeito | todo dia, o país inteiro |
+| Repasso | a lista do estado, sem desenhos, comparada imóvel por imóvel com a nossa cópia. Acha o que a data não avisa: situação trocada, imóvel que saiu da base | uma região por dia útil |
+| Leitura completa | tudo, com desenhos | só para começar, ou para refazer a base |
+
+O Sicar atende máquinas no Brasil e não respondeu às do GitHub, fora do país. Por isso quem pergunta é o **leitor** (pasta `leitor/`), uma função no Supabase, em São Paulo.
+Ele só sabe fazer quatro pedidos, um por vez e com pausa, sempre identificado como NossoCAR. Só atende a rotina deste repositório, provada pela assinatura
+do próprio GitHub: não há senha guardada. Anota cada consulta num diário, para por 24 horas se o Sicar recusar e tem um teto de consumo por mês.
+O que está no ar é o código deste repositório, preso a um commit.
 
 ```bash
-python -m nossocar ler                   # o país inteiro, de um computador no Brasil; se cair, continua de onde parou
+python -m nossocar ler                   # leitura completa, de um computador no Brasil; se cair, continua de onde parou
 python -m nossocar ler PR SC --enviar    # lê, entrega ao repositório da região e pede a publicação (precisa do gh conectado)
+gh workflow run leitura.yml -f repasso=sul       # repasso de uma região fora do dia dela
 ```
 
 Cada resposta do Sicar é guardada como veio, com a impressão digital dela na primeira linha do arquivo. A nuvem recusa a leitura se
-alguma resposta tiver sido trocada ou se o total for diferente do anunciado.
+alguma resposta tiver sido trocada ou se o total for diferente do anunciado. O repasso só vale se a conta fechar: o que tínhamos, mais o que entrou, menos o que saiu, tem de dar
+o que o Sicar mostrou.
 
 Sem acesso automático à fonte, baixe em consulta.car.gov.br/geoservices o tema "Perímetros dos Imóveis" (GPKG) e rode
 `python -m nossocar atualizar --arquivo SC_AREA_IMOVEL.gpkg --data 2026-12-17`. O resto do ciclo é igual.
@@ -132,6 +145,7 @@ python -m nossocar exportar 4209102 --formato geojson > joinville.geojson   # ab
 
 ```bash
 pip install pytest && python -m simulador.demo && python -m pytest -q && node --test testes/web.test.cjs
+node --experimental-strip-types leitor/prova.mjs && node --experimental-strip-types leitor/prova_leitor.mjs     # o leitor, contra um Sicar de mentira
 python -m simulador.escala     # mede com um estado inteiro (cerca de 7 minutos)
 ```
 
@@ -156,22 +170,22 @@ arquivo oficial do estado. Não inclui a leitura do servidor oficial: cerca de 4
 
 ## Quanto custa manter o país inteiro
 
-| | Hoje, no protótipo | Operação sem computador de ninguém |
-|---|---|---|
-| Processar, assinar e publicar | US$ 0, repositórios públicos no GitHub | US$ 0, igual |
-| Ler o Sicar de dentro do Brasil | um computador, cerca de duas horas por leitura completa | máquina pequena em São Paulo, US$ 5 a 12 por mês |
-| Guardar e entregar os dados | US$ 0, GitHub Pages | US$ 0 até 10 GB no Cloudflare R2; depois US$ 0,015 por GB ao mês, sem cobrar tráfego |
+| | Custo |
+|---|---|
+| Ler o Sicar de dentro do Brasil | US$ 0: a função usa uma fração do plano gratuito |
+| Processar, assinar e publicar | US$ 0, repositórios públicos no GitHub |
+| Guardar e entregar os dados | US$ 0, GitHub Pages. Para uso oficial com muito acesso, Cloudflare R2: até 10 GB sem custo, depois US$ 0,015 por GB ao mês, sem cobrar tráfego |
 
 O país ocupa cerca de 2 GB publicados. A máquina precisa de pouca memória: o maior pico medido foi de 165 MB para um estado de 436 mil imóveis.
-Preços consultados em 22/12/2026: [Lightsail](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-bundles.html) e
-[R2](https://developers.cloudflare.com/r2/pricing/). Se a base oficial passar a oferecer só as mudanças, a leitura cai para minutos.
+Preço consultado em 22/12/2026: [R2](https://developers.cloudflare.com/r2/pricing/).
 
 ## Limites conhecidos
 
-- **Acesso ao Sicar.** Em 22/12/2026 o serviço respondeu do Brasil e não respondeu às máquinas do GitHub, em duas tentativas. Outra equipe relata
-  que isso varia de um dia para o outro. Hoje um computador no país roda o coletor, e a nuvem faz o
-  resto. Com uma máquina hospedada no Brasil, a variável `EXECUTOR` liga a leitura automática sem computador de ninguém.
-- **Autorização.** Uma leitura semanal completa deve ser combinada com quem opera o Sicar. O ideal é receber só as mudanças.
+- **Acesso ao Sicar.** Em 22/12/2026 o serviço não respondeu às máquinas do GitHub; em 23/12/2026 respondeu a São Paulo em milésimos de segundo. O motivo não é
+  conhecido. Se um dia ele recusar o leitor, a rotina para, avisa, e a leitura volta a ser feita com `python -m nossocar ler`, de um computador no país.
+- **A data não avisa tudo.** Em Santa Catarina, entre agosto e dezembro de 2026, a data de criação acusou todos os imóveis novos, quase todos os contornos refeitos e 96% das
+  mudanças de análise, mas só 11% das trocas de situação. Essas esperam o repasso, até uma semana.
+- **Autorização.** O ideal é que quem opera o Sicar conheça e aprove a rotina, ou entregue só as mudanças.
 - **Reserva Legal e APP ainda não entram.** A consulta pública do CAR também oferece esses desenhos. O NossoCAR lê dela só os cruzamentos.
 - **Crédito rural mostra fatos, não decide.** Cada item tem exceções. Ficam de fora a lista de trabalho escravo, que é por pessoa, e o cadastro de
   florestas públicas. Na Amazônia, 2026 cobre só as áreas prioritárias que o

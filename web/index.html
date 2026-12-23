@@ -65,6 +65,7 @@ h1{font-size:clamp(46px,6.1vw,92px)}
 .contorno:hover{border-color:var(--luar);background:rgba(230,241,236,.1)}
 #contagem{width:min(470px,100%);color:var(--nevoa);opacity:0;transition:opacity .8s}
 .contando #contagem{opacity:1}
+#fresco{display:block;margin-top:6px;font-style:normal;color:var(--luar)}#fresco[hidden]{display:none}
 #contagem b{color:var(--lampada);font-weight:600;font-variant-numeric:tabular-nums}
 #dica{position:fixed;left:0;top:0;border:0;background:var(--papel);color:var(--tinta);padding:9px 13px;min-height:44px;border-radius:8px;font-size:15px;white-space:nowrap;text-align:left;line-height:1.35}
 #dica b{font-weight:600}#dica u{text-underline-offset:3px}
@@ -231,7 +232,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
       <div><button type="button" class="contorno" data-ex="embargo">Embargo</button><button type="button" class="contorno" data-ex="derrubada">Derrubada</button><button type="button" class="contorno" data-ex="limpo">Sem problema</button><button type="button" class="contorno" data-ex="municipio">Um município inteiro</button><button type="button" class="contorno" data-ex="lista">Uma lista</button></div>
     </div>
   </div>
-  <p id="contagem"><b id="n">0</b> imóveis têm embargo do Ibama que ainda não aparece no cadastro. <span>Cada luz é um lugar com esses imóveis. Quanto mais alta, mais imóveis.</span></p>
+  <p id="contagem"><b id="n">0</b> imóveis têm embargo do Ibama que ainda não aparece no cadastro. <span>Cada luz é um lugar com esses imóveis. Quanto mais alta, mais imóveis.</span><i id="fresco" hidden></i></p>
 </main>
 <button id="abre-menu" class="contorno" type="button">Ferramentas</button>
 <button id="dica" type="button" hidden></button>

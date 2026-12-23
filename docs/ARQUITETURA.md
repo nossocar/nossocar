@@ -1,10 +1,13 @@
 # Arquitetura
 
 ```
-Sicar (WFS público; em 22/12/2026 não respondeu às máquinas do GitHub)
-   |  1 página de 10 mil por vez, com pausa, novas tentativas e paginação por chave
+Sicar (WFS público)
+   |  só o que mudou, um pedido por vez, com pausa
    v
-Coletor, em qualquer computador que o serviço atenda: guarda as respostas como vieram, com SHA-256 de cada uma
+Leitor, uma função em São Paulo: quatro pedidos fixos, diário de consultas, para se houver recusa
+   |  responde só à rotina deste repositório, provada pela assinatura do GitHub
+   v
+Leitura do dia e repasso (leitura.yml): respostas como vieram, com SHA-256 de cada uma, no ramo mudancas
    |
    v
 GitHub Actions, um estado por vez
@@ -16,8 +19,8 @@ GitHub Actions, um estado por vez
                          Vigia diário confere por fora <------------------------------------------------+---> portal, QGIS, bancos, pesquisadores
 ```
 
-Não há servidor de aplicação nem banco de dados. O que o público acessa são arquivos prontos, então o acesso
-não gera carga no Sicar e não existe serviço para cair ou ser invadido.
+O que o público acessa são arquivos prontos: o acesso não gera carga no Sicar e não existe serviço para cair ou ser invadido.
+O leitor não atende o público. Se ele parar, o site continua no ar com a última leitura, e a próxima rodada recomeça de onde a anterior parou.
 
 ## Por que é auditável
 
@@ -36,6 +39,19 @@ não gera carga no Sicar e não existe serviço para cair ou ser invadido.
 | O que mudou neste imóvel? | `historico/{ibge}.json` |
 
 Falhas também ficam no diário. Um registro só de acertos não serve para auditoria.
+
+## Só o que mudou
+
+A cópia de um estado é a última leitura completa com as leituras seguintes por cima (`mudancas.FonteAcompanhada`). Cada publicação diz de quais leituras ela é feita
+(`fonte.composicao` no manifesto).
+
+- **Sobra de um dia.** Cada leitura pede desde a véspera da anterior. Imóvel repetido não faz diferença: a comparação descarta o que não mudou. No Acre, 11.264 de 11.268 datas novas
+  de 23/12/2026 não traziam nenhuma mudança.
+- **Repasso.** O GitHub manda ao leitor seis bytes por imóvel, o resumo do que temos. O leitor pede a lista ao Sicar, uma página de 10 mil por vez, e devolve só o que difere.
+  Em 23/12/2026, Santa Catarina: 438.620 imóveis conferidos em menos de 5 minutos, 17 MB lidos do Sicar, 3 diferenças que a data não tinha avisado, e o total igual ao anunciado.
+- **A conta tem de fechar.** Se a soma não bater com o que o Sicar mostrou, ou se imóveis demais sumirem de uma vez, o repasso é jogado fora.
+- **Cifra antiga.** O servidor do Sicar só aceita AES256-GCM com troca de chave RSA, que os ambientes novos já não trazem. `leitor/tls.ts` fala essa cifra e confere nome, validade,
+  assinatura e autoridade do certificado. Os casos bons e os que têm de falhar estão em `leitor/prova.mjs`.
 
 ## O disjuntor
 

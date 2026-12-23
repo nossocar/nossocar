@@ -184,3 +184,8 @@ test("fotos do chão: conta de ladrilhos e de metros", () => {
   const Chao = require("../web/chao.js"), x = Chao.X(-54.8), y = Chao.Y(-11.2); assert.ok(Math.abs(Chao.LON(x) + 54.8) < 1e-9 && Math.abs(Chao.LAT(y) + 11.2) < 1e-9); assert.equal(Chao.nivel(1200), 7); assert.equal(Chao.nivel(1), 14);
   const l = Chao.cobertura({ x, y, mpp: 10, cx: 400, cy: 300 }, 800, 600, 14); assert.ok(l.length >= 12 && l.length <= 30); const lado = Chao.MUNDO / 2 ** 14; assert.ok(l.some(([, i, j]) => i === Math.floor((x + Chao.MUNDO / 2) / lado) && j === Math.floor((Chao.MUNDO / 2 - y) / lado)));
 });
+
+test("a hora da leitura aparece como a pessoa fala, no horário de Brasília", () => {
+  const agora = Date.parse("2026-12-23T16:00:00Z"), q = x => N.quando(x, agora);
+  assert.equal(q("2026-12-23T14:57:47Z"), "hoje, às 11h57"); assert.equal(q("2026-12-23T02:30:00Z"), "ontem, às 23h30"); assert.equal(q("2026-12-20T12:05:00Z"), "em 20/12/2026, às 09h05"); assert.equal(q("2026-12-22"), "em 22/12/2026"); assert.equal(q(undefined), null);
+});
