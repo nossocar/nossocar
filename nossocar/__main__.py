@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
-from . import coletor, credito, mudancas, prodes, restricoes
+from . import coletor, consulta, credito, mudancas, prodes, restricoes
 from .carimbo import carimbar
 from .carteira import acompanhar, ler_lista
 from .empacotar import empacotar, estado, portal, regiao
@@ -58,6 +58,10 @@ def main():
     a.add_argument("--config", default="config/nossocar.toml")
     a.add_argument("--atraso", type=float, default=0, help="pula o estado lido há menos horas que isso")
     a.add_argument("--repasso", metavar="BASES", help="em vez da leitura do dia, compara o estado inteiro com a nossa cópia; BASES tem as leituras completas")
+    a = s.add_parser("consulta", help="lê na Consulta Pública do CAR os cruzamentos, a APP a recompor e os mapas de referência, se o governo recarregou os dados")
+    a.add_argument("pasta")
+    a.add_argument("--config", default="config/nossocar.toml")
+    a.add_argument("--forcar", action="store_true", help="lê de novo mesmo sem recarga")
     a = s.add_parser("pendentes", help="diz quais estados têm leitura mais nova que a publicação, em JSON")
     a.add_argument("indice")
     a.add_argument("diarios")
@@ -132,6 +136,10 @@ def main():
     if o.cmd == "acompanhar":
         cfg = tomllib.load(open(o.config, "rb"))["leitor"]
         return mudancas.rodada(mudancas.Leitor(cfg["url"], mudancas.assinatura_do_github()), cfg, o.pasta, o.ufs, o.atraso, o.repasso)
+    if o.cmd == "consulta":
+        os.makedirs(o.pasta, exist_ok=True)
+        cfg = tomllib.load(open(o.config, "rb"))["leitor"]
+        return consulta.rodada(mudancas.Leitor(cfg["url"], mudancas.assinatura_do_github()), o.pasta, o.forcar)
     if o.cmd == "pendentes":
         print(json.dumps(mudancas.pendentes(o.indice, o.diarios, json.loads(o.ufs))))
         return 0

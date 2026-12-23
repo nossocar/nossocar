@@ -906,3 +906,57 @@ def test_publicacao_diz_a_hora_da_leitura(amb):
     f = mudancas.FonteAcompanhada(p)
     f.ficha.update(ate="2027-01-01T00:00:00Z", anunciado=10 ** 6)
     assert atualizar(cfg, str(tmp / "c"), f, "2026-11-09", True, 2)["resultado"] == "bloqueada" and at()["lido"] == lido
+
+
+class ConsultaDeMentira:
+    """A Consulta Pública do CAR em memória, respondendo como o leitor de São Paulo."""
+    def __init__(self, pagina=10000):
+        self.carga, self.pagina, self.pedidos, self.estraga = "2026-12-17 01:05:05", pagina, [], None
+        cod = lambda i: f"SC-4200051-{i:032X}"
+        self.cruzados = {"iru": [f"{cod(i)};0;{i};0;0;0" for i in range(1, 24001)], "ast": [], "pct": [f"{cod(99999)};5;0;7;0;0"]}
+        q = lambda x, y, t: {"type": "MultiPolygon", "coordinates": [[[[x, y], [x + t, y], [x + t, y + t], [x, y + t], [x, y]]]]}
+        self.mapas = {"terra_indigena": [{"id": f"t{i}", "properties": {"nome": f"TI  {i}", "uf": "SC"}, "geometry": q(-50 + i, -27, .3)} for i in range(3)],
+                      "unidade_conservacao": [{"id": f"u{i}", "properties": {"nome": f"UC {i}", "uf": "SC", "categoria": "Parque"}, "geometry": q(-50, -28 + i, .1)} for i in range(25)],
+                      "quilombo": [{"id": "q", "properties": {"nm_tq": "Quilombo", "sg_uf": "SC", "status": "TITULADO"}, "geometry": q(-49, -28, .02)}]}
+
+    def pede(self, pedido, camada=None, apos=None, inicio=0, n=0):
+        from nossocar.fonte import FonteIndisponivel
+        self.pedidos.append((pedido, camada))
+        if self.estraga == (pedido, camada):
+            raise FonteIndisponivel("fora do ar")
+        if pedido == "carga":
+            return json.dumps({"carga": self.carga}).encode()
+        if pedido == "areas":
+            if camada == "unidade_conservacao" and n > 5:
+                raise FonteIndisponivel("resposta grande demais")
+            fs = self.mapas[camada]
+            return json.dumps({"numberMatched": len(fs), "features": fs[inicio:inicio + n]}).encode()
+        todos = self.cruzados[camada] if pedido == "cruzados" else [";".join(x.split(";")[::2][:2]) for x in self.cruzados["iru"][:10] if camada == "vereda"]
+        itens = [x for x in todos if x.split(";")[0] > (apos or "")][:self.pagina]
+        return json.dumps({"total": len(todos), "n": len(itens), "cheia": len(itens) == self.pagina, "ultimo": itens[-1].split(";")[0] if itens else None, "itens": itens, "sha256": "x"}).encode()
+
+
+def test_consulta_publica_so_e_lida_quando_o_governo_recarrega(tmp_path):
+    import gzip
+    from nossocar import consulta, credito, geo
+    c = ConsultaDeMentira()
+    assert consulta.rodada(c, str(tmp_path), avisa=lambda _: 0) == 0
+    f, itens = consulta.tabela(str(tmp_path / "temas-sicar.gz"))
+    itens = list(itens)
+    assert len(itens) == 24001 and f["data"] == "2026-12-17" and f["anunciado"] == {"iru": 24000, "ast": 0, "pct": 1} and itens[-1] == ("pct", [f"SC-4200051-{99999:032X}", 5, 0, 7, 0, 0])
+    t, dia = credito.ler_temas(str(tmp_path / "temas-sicar.gz"), "SC")
+    assert dia == "2026-12-17" and t[f"SC-4200051-{8:032X}"] == [0, 8, 0, 0, 0] and credito.ler_temas(str(tmp_path / "temas-sicar.gz"), "PR")[0] == {}
+    with gzip.open(tmp_path / "protegidas.gz") as g:
+        ficha = json.loads(g.readline())
+        ped = [json.loads(x) for x in g]
+    assert [a[0] for a in ficha["areas"]] == ["ti"] * 3 + ["uc"] * 25 + ["qui"] and ficha["areas"][0][1] == "TI 0" and ficha["areas"][-1][1:4] == ["Quilombo", "TITULADO", "SC"]
+    soma = sum(geo.area(geo.decodificar(d, 5)) for k, d in ped if k == 0)
+    assert soma == pytest.approx(ficha["areas"][0][4], rel=1e-4)              # os pedaços somam a área inteira
+    n = len(c.pedidos)
+    assert consulta.rodada(c, str(tmp_path), avisa=lambda _: 0) == 0 and c.pedidos[n:] == [("carga", None)]        # sem recarga, uma pergunta só
+    c.carga, c.estraga = "2026-12-24 01:00:00", ("areas", "quilombo")
+    assert consulta.rodada(c, str(tmp_path), avisa=lambda _: 0) == 3
+    e = json.loads((tmp_path / "consulta.json").read_text())
+    assert e["temas"]["carga"] == c.carga and e["mapas"]["carga"] == "2026-12-17 01:05:05"
+    c.estraga, n = None, len(c.pedidos)
+    assert consulta.rodada(c, str(tmp_path), avisa=lambda _: 0) == 0 and not any(p[0] == "cruzados" for p in c.pedidos[n:])            # continua de onde parou

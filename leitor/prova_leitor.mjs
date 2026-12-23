@@ -1,8 +1,8 @@
 // Prova do leitor inteiro contra um Sicar de mentira: quem pode pedir, o que sai para a fonte e quando ele para.
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { canal, http, pem, servidor } from "./apoio.mjs";
 import { atende, resumo } from "./leitor.ts";
 import { lista } from "./tls.ts";
@@ -25,7 +25,8 @@ const s = await servidor(45200, "folha", ["meio"], (f) => {
   return http(gzipSync(JSON.stringify({ features: base.map((p) => ({ properties: p })), numberMatched: 438600 })), "Content-Type: application/json;charset=UTF-8\r\nContent-Encoding: gzip\r\n");
 });
 let estado = { enviados_mes: 0, recusa: null, ha_ms: null }, linhas = [], esperas = [];
-const amb = { raizes: lista([pem("raiz")]), canal: () => canal(45200), chaves: async () => [jwk], situacao: async () => estado, registra: async (l) => { linhas.push(l); }, espera: async (ms) => { esperas.push(ms); }, agora: () => Date.now() };
+let buscas = [], devolve = null;
+const amb = { busca: async (url, agente) => { assert.ok(agente.includes("NossoCAR")); buscas.push(new URL(url)); return { http: 200, tipo: "application/json;charset=UTF-8", ...devolve, corpo: Buffer.from(devolve.corpo) }; }, raizes: lista([pem("raiz")]), canal: () => canal(45200), chaves: async () => [jwk], situacao: async () => estado, registra: async (l) => { linhas.push(l); }, espera: async (ms) => { esperas.push(ms); }, agora: () => Date.now() };
 const chama = (q, b = bilhete(), metodo = "POST") => atende(new Request("http://x/", { method: metodo, headers: b ? { authorization: "Bearer " + b } : {}, body: metodo === "POST" ? JSON.stringify(q) : undefined }), amb);
 
 // 1. Quem não é a rotina do NossoCAR não chega ao Sicar.
@@ -37,9 +38,11 @@ for (const [nome, b] of [["sem bilhete", null], ["de outro repositório", bilhet
 }
 // 2. Pedido fora do padrão também não.
 for (const q of [{ ...T, uf: "XX" }, { pedido: "outro", uf: "SC" }, { pedido: "repasso", uf: "SC", apos: "SC' OR 1=1 --" }, { pedido: "mudancas", uf: "SC", campo: "area", desde: "2026-01-01" }, { pedido: "mudancas", uf: "SC", campo: "dat_criacao", desde: "2026-01-01' OR '1'='1" },
+  { pedido: "cruzados", camada: "iru,ast" }, { pedido: "cruzados", camada: "iru", apos: "SC' OR 1=1 --" }, { pedido: "recompor", camada: "__proto__" }, { pedido: "recompor", camada: "rio" }, { pedido: "areas", camada: "constructor" },
+  { pedido: "areas", camada: "terra_indigena", inicio: -1 }, { pedido: "areas", camada: "terra_indigena", n: 5000 }, { pedido: "areas", camada: "terra_indigena", inicio: "0&x=1" },
   { pedido: "imoveis", uf: "SC", codigos: ["x"] }, { pedido: "imoveis", uf: "SC", codigos: [] }, { pedido: "imoveis", uf: "SC", codigos: Array(201).fill(cod(1)) }]) assert.equal((await chama(q)).status, 400, JSON.stringify(q).slice(0, 80));
 assert.equal((await chama(null, bilhete(), "GET")).status, 405);
-assert.equal(pedidos.length, 0); assert.equal(linhas.length, 0);
+assert.equal(pedidos.length, 0); assert.equal(linhas.length, 0); assert.equal(buscas.length, 0);
 // 3. Os quatro pedidos.
 assert.deepEqual(await (await chama(T)).json(), { total: 438600 });
 assert.equal(pedidos[0].count, "1"); assert.equal(pedidos[0].typeNames, "sicar:sicar_imoveis_sc");
@@ -51,11 +54,32 @@ assert.equal(r.n, 12); assert.equal(r.ultimo, cod(11)); assert.deepEqual(r.novos
 assert.ok(!pedidos[2].propertyName.includes("geo"));
 r = await chama({ pedido: "imoveis", uf: "SC", codigos: [cod(1), cod(2)] }); assert.equal(r.status, 200); assert.equal(pedidos[3].cql_filter, `cod_imovel IN ('${cod(1)}','${cod(2)}')`);
 assert.equal(linhas.length, 4); assert.ok(linhas.every((l) => l.http === 200 && l.recebidos > 0 && l.enviados > 0 && l.execucao === "nossocar/nossocar/actions/runs/7"));
+// 3b. A Consulta Pública.
+const abre = async (r) => { assert.equal(r.status, 200); const b = Buffer.from(await r.arrayBuffer()); return JSON.parse(r.headers.get("x-comprimido") === "gzip" ? gunzipSync(b) : b); };
+devolve = { tipo: "text/plain", corpo: "2026-12-17 01:05:05.250613" };
+assert.deepEqual(await abre(await chama({ pedido: "carga" })), { carga: "2026-12-17 01:05:05" });
+devolve = { corpo: JSON.stringify({ numberMatched: 2, features: [[1, 10.6326, 0], [2, 0, null]].map(([i, q, t]) => ({ properties: { cod_imovel: cod(i), sobreposicao_quilombo: q, sobreposicao_terras_da_uniao: t } })) }) };
+let j = await abre(await chama({ pedido: "cruzados", camada: "iru", apos: cod(0) }));
+assert.deepEqual(j.itens, [`${cod(1)};0;0;106326;0;0`, `${cod(2)};0;0;0;0;0`]); assert.equal(j.ultimo, cod(2)); assert.equal(j.sha256, createHash("sha256").update(devolve.corpo).digest("hex"));
+assert.ok(buscas.at(-1).searchParams.get("cql_filter").startsWith(`cod_imovel > '${cod(0)}' AND (sobreposicao_area_indigena > 0 OR `)); assert.equal(buscas.at(-1).host, "consulta.car.gov.br");
+const trecho = (i, a) => ({ properties: { cod_imovel: cod(i), nu_area_imovel: a } });
+devolve = { corpo: JSON.stringify({ numberMatched: 3, features: [trecho(1, 0.1), trecho(1, 0.25), trecho(2, null)] }) };
+j = await abre(await chama({ pedido: "recompor", camada: "rio_ate_10" }));
+assert.deepEqual([j.n, j.cheia, j.ultimo, j.itens], [3, false, cod(2), [`${cod(1)};3500`, `${cod(2)};0`]]); assert.equal(buscas.at(-1).searchParams.get("cql_filter"), null);
+devolve = { corpo: JSON.stringify({ numberMatched: 20000, features: Array.from({ length: 10000 }, (_, i) => trecho(i >> 2, 0.01)) }) };
+j = await abre(await chama({ pedido: "recompor", camada: "rio_ate_10" }));
+assert.deepEqual([j.n, j.cheia, j.ultimo, j.itens.length], [9996, true, cod(2498), 2499]);        // o último imóvel da página cheia espera a próxima
+devolve = { corpo: JSON.stringify({ features: Array(10000).fill(trecho(1, 1)) }) }; assert.equal((await chama({ pedido: "recompor", camada: "vereda" })).status, 502);
+devolve = { corpo: '{"features":[],"numberMatched":667}' }; r = await chama({ pedido: "areas", camada: "terra_indigena", inicio: 20, n: 20 }); assert.equal(Buffer.from(await r.arrayBuffer()).toString(), devolve.corpo);
+assert.deepEqual(["startIndex", "count", "sortBy"].map((k) => buscas.at(-1).searchParams.get(k)), ["20", "20", "codigo"]);
+devolve = { http: 429, tipo: "text/html", corpo: "devagar" }; r = await chama({ pedido: "carga" }); assert.equal(r.status, 502); assert.equal(linhas.at(-1).http, 429);
+devolve = { tipo: "text/html", corpo: "<html>" }; assert.equal((await chama({ pedido: "areas", camada: "quilombo" })).status, 502); assert.equal(buscas.at(-1).host, "geoservicos.ibge.gov.br");
 // 4. Quando parar.
 estado = { enviados_mes: 0, recusa: null, ha_ms: 200 }; await chama(T); assert.deepEqual(esperas, [1000]);
 const antes = pedidos.length;
 estado = { enviados_mes: 2e9, recusa: null, ha_ms: null }; assert.equal((await chama(T)).status, 503);
 estado = { enviados_mes: 0, recusa: "2026-12-23T10:00:00Z", ha_ms: null }; assert.equal((await chama(T)).status, 503);
+const b0 = buscas.length; assert.equal((await chama({ pedido: "carga" })).status, 503); assert.equal(buscas.length, b0);
 assert.equal(pedidos.length, antes, "depois de uma recusa, nada sai"); estado = { enviados_mes: 0, recusa: null, ha_ms: null };
 resposta = http(Buffer.from("proibido"), "Content-Type: text/html\r\n", "403 Forbidden"); r = await chama(T); assert.equal(r.status, 502); assert.equal((await r.json()).http, 403); assert.equal(linhas.at(-1).http, 403);
 resposta = http(Buffer.from("<ows:ExceptionReport/>"), "Content-Type: application/xml\r\n"); assert.equal((await chama(T)).status, 502);

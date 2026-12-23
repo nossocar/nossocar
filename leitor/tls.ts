@@ -185,6 +185,8 @@ export async function conecta(canal: Canal, host: string, raizes: Raizes) {
 
 export const abrir = async (b: Uint8Array) => Buffer.from(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 
+export const fecha = async (b: Uint8Array) => Buffer.from(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+
 /** Um pedido HTTP. Com formulário, vai como POST. O corpo volta como veio: comprimido, se o servidor comprimiu. */
 export async function pede(canal: Canal, host: string, caminho: string, agente: string, raizes: Raizes, formulario = "", limite = 60_000_000) {
   try {

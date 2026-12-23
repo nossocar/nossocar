@@ -1,12 +1,18 @@
-// O leitor do NossoCAR: roda em São Paulo e faz, no serviço público do Sicar, só quatro tipos de pedido, todos montados aqui dentro.
+// O leitor do NossoCAR: roda em São Paulo e faz, nos serviços públicos de mapa, só estes tipos de pedido, todos montados aqui dentro.
+// No serviço de imóveis do Sicar:
 //   total     quantos imóveis o estado tem agora
 //   mudancas  os imóveis com data de atualização (ou de criação) a partir de um dia
 //   repasso   a lista sem desenhos, uma página por vez: devolve só o que difere do que o NossoCAR já tem
 //   imoveis   alguns imóveis pelo código, com desenho
+// Na Consulta Pública do CAR, que o governo recarrega de tempos em tempos:
+//   carga     quando foi a última recarga: sem recarga nova, não há o que ler de novo
+//   cruzados  os imóveis em que o Sicar achou terra indígena, unidade de conservação, quilombo, embargo ou terra da União
+//   recompor  quanta área de preservação permanente cada imóvel tem a recompor
+//   areas     os mapas de referência: terras indígenas e unidades de conservação (e os territórios quilombolas, do IBGE)
 // Quem pode pedir: apenas a rotina do repositório nossocar/nossocar, provada pela assinatura do GitHub. Não há senha guardada.
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { abrir, pede, type Canal, type Raizes } from "./tls.ts";
+import { abrir, fecha, pede, type Canal, type Raizes } from "./tls.ts";
 
 export const HOST = "geoserver.car.gov.br";
 const CAMINHO = "/geoserver/sicar/ows";
@@ -17,12 +23,20 @@ const CODIGO = /^[A-Z]{2}-\d{7}-[0-9A-F]{32}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
 const TETO_MES = 1_500_000_000;      // bytes entregues por mês
 const PAUSA = 1200;                  // ms entre um pedido e outro ao Sicar
 export const PAGINA = 10000;
+const CONSULTA = "https://consulta.car.gov.br", IBGE = "https://geoservicos.ibge.gov.br/geoserver/ows";
+const IMOVEIS = new Set(["iru", "ast", "pct"]);
+const RECOMPOR = new Set("rio_ate_10 rio_10_a_50 rio_50_a_200 rio_200_a_600 rio_acima_600 nascente_olho_dagua lago_natural vereda".split(" "));
+const CRUZA = ["area_indigena", "unidade_conservacao", "quilombo", "area_embargada", "terras_da_uniao"].map((x) => "sobreposicao_" + x);
+const MAPAS: Record<string, [string, string, string]> = { terra_indigena: [CONSULTA + "/geoserver/consulta_publica/wfs", "consulta_publica:terra_indigena", "codigo"],
+  unidade_conservacao: [CONSULTA + "/geoserver/consulta_publica/wfs", "consulta_publica:unidade_conservacao", "nome,municipio"],
+  quilombo: [IBGE, "CGMAT:qg_2022_620_territorioquilombola__v02", ""] };
 
 const DONO = "372408731", REPOSITORIO = "1507705875";     // números do GitHub: não mudam se alguém tomar um nome parecido
 const EMISSOR = "https://token.actions.githubusercontent.com", AUDIENCIA = "nossocar-leitor";
 
 export interface Ambiente {
   canal(): Promise<Canal>;
+  busca(url: string, agente: string): Promise<{ http: number; tipo: string; corpo: Buffer }>;      // serviços com criptografia comum
   raizes: Raizes;
   chaves(): Promise<(JsonWebKey & { kid?: string })[]>;
   situacao(): Promise<{ enviados_mes: number; recusa: string | null; ha_ms: number | null }>;
@@ -83,6 +97,47 @@ function monta(q: Record<string, unknown>) {
   throw new Recusa(400, "pedido desconhecido");
 }
 
+/** Pedidos da Consulta Pública. Devolve o endereço e como resumir a resposta; sem resumo, ela segue como veio. */
+function montaConsulta(q: Record<string, unknown>): { url: string; resume?: (j: any) => Record<string, unknown> } | null {
+  const camada = String(q.camada ?? ""), apos = q.apos ? String(q.apos) : "";
+  if (apos && !CODIGO.test(apos)) throw new Recusa(400, "código fora do padrão");
+  const wfs = (base: string, p: Record<string, string>) => base + "?" + new URLSearchParams({ service: "WFS", version: "2.0.0", request: "GetFeature", outputFormat: "application/json", ...p });
+  const publica = (tipo: string, campos: string, filtro: string) => wfs(CONSULTA + "/geoserver/consulta_publica/wfs", { typeNames: "consulta_publica:" + tipo, propertyName: campos,
+    count: String(PAGINA), sortBy: "cod_imovel", ...(filtro ? { cql_filter: filtro } : {}) });
+  const m2 = (v: unknown) => Math.floor((Number(v) || 0) * 10000 + 0.5);
+  if (q.pedido === "carga") return { url: CONSULTA + "/api/batchJob/getLastEndTime" };
+  if (q.pedido === "cruzados") {
+    if (!IMOVEIS.has(camada)) throw new Recusa(400, "camada desconhecida");
+    const algum = `(${CRUZA.map((c) => c + " > 0").join(" OR ")})`;
+    return { url: publica(camada, "cod_imovel," + CRUZA.join(","), apos ? `cod_imovel > '${apos}' AND ${algum}` : algum),
+      resume: (j) => ({ total: j.numberMatched, n: j.features.length, ultimo: j.features.at(-1)?.properties.cod_imovel ?? null,
+        itens: j.features.map((f: any) => [f.properties.cod_imovel, ...CRUZA.map((c) => m2(f.properties[c]))].join(";")) }) };
+  }
+  if (q.pedido === "recompor") {
+    if (!RECOMPOR.has(camada)) throw new Recusa(400, "camada desconhecida");
+    return { url: publica("app_escadinha_" + camada, "cod_imovel,nu_area_imovel", apos ? `cod_imovel > '${apos}'` : ""),
+      resume: (j) => {                              // um imóvel tem vários trechos: a página cheia pode cortar o último no meio, e ele fica para a próxima
+        const cheia = j.features.length === PAGINA, corte = cheia ? j.features.at(-1).properties.cod_imovel : null, soma = new Map<string, number>();
+        let n = 0;
+        for (const f of j.features) {
+          const c = f.properties.cod_imovel;
+          if (c === corte) break;
+          soma.set(c, (soma.get(c) ?? 0) + (Number(f.properties.nu_area_imovel) || 0));
+          n++;
+        }
+        if (cheia && !n) throw new Error("um imóvel só encheu a página inteira");
+        const cods = [...soma.keys()];
+        return { total: j.numberMatched, n, cheia, ultimo: cods.at(-1) ?? null, itens: cods.map((c) => c + ";" + m2(soma.get(c))) };
+      } };
+  }
+  if (q.pedido === "areas") {
+    const m = Object.hasOwn(MAPAS, camada) ? MAPAS[camada] : null, inicio = Number(q.inicio ?? 0), n = Number(q.n ?? 10);
+    if (!m || !Number.isInteger(inicio) || inicio < 0 || !(n >= 1 && n <= 1000)) throw new Recusa(400, "mapa fora do padrão");
+    return { url: wfs(m[0], { typeNames: m[1], srsName: "EPSG:4674", startIndex: String(inicio), count: String(n), ...(m[2] ? { sortBy: m[2] } : {}) }) };
+  }
+  return null;
+}
+
 /** Nada fica pendurado: se o Sicar não responder no prazo, o pedido termina com erro e a rotina tenta depois. */
 function prazo<T>(p: Promise<T>, ms: number): Promise<T> {
   let t: ReturnType<typeof setTimeout>;
@@ -98,14 +153,35 @@ export async function atende(req: Request, amb: Ambiente): Promise<Response> {
     if (req.method !== "POST") throw new Recusa(405, "use POST");
     const execucao = await identidade(req.headers.get("authorization"), amb);
     const q = await req.json().catch(() => { throw new Recusa(400, "pedido ilegível"); });
-    const w = monta(q);
+    const consulta = montaConsulta(q), w = consulta ? null : monta(q);
     const s = await amb.situacao();
     if (s.recusa) throw new Recusa(503, `o Sicar pediu para parar em ${s.recusa}; o leitor espera 24 horas`);
     if (s.enviados_mes > TETO_MES) throw new Recusa(503, "o teto do mês acabou");
     if (s.ha_ms !== null && s.ha_ms < PAUSA) await amb.espera(PAUSA - s.ha_ms);
 
-    linha = { execucao, pedido: q.pedido, uf: q.uf, detalhe: { campo: q.campo, desde: q.desde, apos: q.apos, codigos: q.codigos?.length } };
-    const r = await prazo(pede(await prazo(amb.canal(), 20_000), HOST, CAMINHO, AGENTE, amb.raizes, new URLSearchParams(w as Record<string, string>).toString()), 110_000);
+    linha = { execucao, pedido: q.pedido, uf: q.uf, detalhe: { campo: q.campo, desde: q.desde, apos: q.apos, codigos: q.codigos?.length, camada: q.camada, inicio: q.inicio } };
+    if (consulta) {
+      const r = await prazo(amb.busca(consulta.url, AGENTE), 110_000);
+      linha.http = r.http;
+      linha.recebidos = r.corpo.length;
+      const carga = q.pedido === "carga";
+      if (r.http !== 200 || !(carga ? /^"?\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(r.corpo.toString("latin1")) : /^application\/json/i.test(r.tipo))) {
+        const trecho = r.corpo.toString("utf8").slice(0, 300);
+        linha.erro = trecho;
+        return json({ erro: "a Consulta Pública não entregou os dados", http: r.http, trecho }, 502);
+      }
+      let corpo: Uint8Array;
+      if (carga) corpo = Buffer.from(JSON.stringify({ carga: r.corpo.toString("latin1").replace(/"/g, "").trim().slice(0, 19).replace("T", " ") }));
+      else if (consulta.resume) {
+        const x = consulta.resume(JSON.parse(r.corpo.toString("utf8")));
+        linha.registros = x.n;
+        corpo = Buffer.from(JSON.stringify({ ...x, sha256: createHash("sha256").update(r.corpo).digest("hex") }));
+      } else corpo = r.corpo;
+      const curto = corpo.length < 2000 ? null : await fecha(corpo);
+      linha.enviados = (curto ?? corpo).length;
+      return new Response(new Uint8Array(curto ?? corpo), { headers: { "content-type": "application/octet-stream", "x-comprimido": curto ? "gzip" : "nao", "cache-control": "no-store" } });
+    }
+    const r = await prazo(pede(await prazo(amb.canal(), 20_000), HOST, CAMINHO, AGENTE, amb.raizes, new URLSearchParams(w as unknown as Record<string, string>).toString()), 110_000);
     linha.http = r.http;
     linha.recebidos = r.corpo.length;
     const eJson = /^content-type:\s*application\/json/im.test(r.cabecalho);

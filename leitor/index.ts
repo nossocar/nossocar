@@ -1,4 +1,5 @@
 // Liga o leitor ao Supabase. O que está no ar é exatamente este código: a função publicada importa leitor/index.ts de um commit deste repositório.
+import { Buffer } from "node:buffer";
 import { rootCertificates } from "node:tls";
 import { atende, HOST } from "./leitor.ts";
 import { lista } from "./tls.ts";
@@ -22,6 +23,10 @@ Deno.serve((req) => atende(req, {
       async escrever(b) { for (let i = 0; i < b.length;) i += await c.write(b.subarray(i)); },
       fechar() { try { c.close(); } catch { /* já fechada */ } },
     };
+  },
+  async busca(url, agente) {
+    const r = await fetch(url, { headers: { "user-agent": agente, accept: "application/json" }, redirect: "error" });
+    return { http: r.status, tipo: r.headers.get("content-type") ?? "", corpo: Buffer.from(await r.arrayBuffer()) };
   },
   async chaves() {
     if (!chaves || Date.now() - chaves.em > 3600_000) {

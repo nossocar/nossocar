@@ -1,0 +1,44 @@
+# Pergunta à Consulta Pública do CAR se o governo recarregou os dados. Se sim, lê os cruzamentos que o Sicar calcula, a APP a recompor e os
+# mapas de terras indígenas, unidades de conservação e quilombos. Sem recarga nova, é uma pergunta só. O resultado fica na publicação "consulta".
+name: Consulta Pública
+on:
+  schedule:
+    - cron: "17 6 * * *"          # 03:17 em Brasília
+    - cron: "17 12 * * *"         # segunda chance
+  workflow_dispatch:
+    inputs:
+      forcar: { description: "Ler de novo mesmo sem recarga", type: boolean, required: false }
+permissions:
+  contents: write
+  id-token: write                 # a assinatura que o leitor confere
+  issues: write
+concurrency:
+  group: consulta
+  cancel-in-progress: false
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: O que já temos
+        run: mkdir -p pasta && gh release download consulta -p consulta.json -D pasta || true
+      - name: Ler o que mudou
+        id: ler
+        run: |
+          set -o pipefail
+          cp pasta/consulta.json antes.json 2>/dev/null || echo '{}' > antes.json
+          python -u -m nossocar consulta pasta ${{ inputs.forcar && '--forcar' || '' }} | tee saida.txt || echo "falhou=1" >> "$GITHUB_OUTPUT"
+          cmp -s antes.json pasta/consulta.json || echo "novo=1" >> "$GITHUB_OUTPUT"
+      - name: Guardar
+        if: steps.ler.outputs.novo
+        run: |
+          gh release view consulta >/dev/null 2>&1 || gh release create consulta --latest=false --title "Consulta Pública" --notes "Última leitura da Consulta Pública do CAR, substituída a cada recarga."
+          for f in pasta/*.gz pasta/consulta.json; do [ -s "$f" ] && gh release upload consulta "$f" --clobber; done
+          ls -l pasta
+      - name: Avisar o que ficou para trás
+        if: steps.ler.outputs.falhou || failure()
+        run: gh issue create --title "Consulta Pública incompleta em $(date -u +%F)" --body "$(tail -3 saida.txt | cut -c1-400). A próxima rodada continua de onde esta parou."

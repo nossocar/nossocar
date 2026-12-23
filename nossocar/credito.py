@@ -19,6 +19,7 @@ import shutil
 from concurrent.futures import ProcessPoolExecutor
 
 from . import geo
+from .consulta import tabela
 from .modelo import AREA, GEOM, MOD, SIT, TIPO, sha
 from .prodes import ORDEM
 from .restricoes import fatiar
@@ -44,8 +45,17 @@ def classe(tipo, mod):
 
 
 def ler_temas(caminho, uf):
-    """Leitura dos cruzamentos do Sicar: a ficha na primeira linha, depois cada resposta como veio. Devolve {código: [m² por tema]}."""
+    """Leitura dos cruzamentos do Sicar, do comando consulta. Devolve {código: [m² por tema]} e o dia em que o governo recarregou esses dados."""
     r = {}
+    with gzip.open(caminho, "rb") as f:
+        novo = json.loads(f.readline()).get("formato") == "nossocar/temas/2"
+    if novo:
+        ficha, itens = tabela(caminho)
+        for _, x in itens:
+            if x[0][:2] == uf:
+                r[x[0]] = x[1:]
+        return r, ficha["data"]
+    # Formato antigo: cada resposta como veio.
     with gzip.open(caminho, "rb") as f:
         ficha = json.loads(f.readline())
         for nome, n, h in ficha["lotes"]:
