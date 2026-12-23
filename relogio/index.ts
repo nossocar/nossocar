@@ -12,7 +12,7 @@ const rpc = async (nome: string, corpo: unknown) => {
 };
 
 Deno.serve((req) => atende(req, {
-  chave: Deno.env.get("CHAVE_RELOGIO")?.trim(),
+  chave: (Deno.env.get("CHAVE_RELOGIO") ?? Deno.env.get("relogio-nossocar"))?.trim(),      // guardada com o nome que tem no GitHub
   usa: (bilhete: string) => rpc("relogio_usa", { bilhete_: bilhete }),
   anota: (bilhete: string, resultado: unknown) => rpc("relogio_anota", { bilhete_: bilhete, resultado_: resultado }),
   pede: (url: string, o: RequestInit) => fetch(url, { ...o, signal: AbortSignal.timeout(20_000) }),
