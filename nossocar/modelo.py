@@ -19,6 +19,8 @@ BRASILIA = ZoneInfo("America/Sao_Paulo")
 SITUACOES = {"AT": "Ativo", "PE": "Pendente", "SU": "Suspenso", "CA": "Cancelado"}
 FAIXAS_FILA = ["menos de 1 ano", "1 a 2 anos", "2 a 5 anos", "5 a 10 anos", "10 anos ou mais"]
 PORTES = ["Minifúndio", "Pequeno", "Médio", "Grande"]
+SIGLA = dict(zip("11 12 13 14 15 16 17 21 22 23 24 25 26 27 28 29 31 32 33 35 41 42 43 50 51 52 53".split(),
+                 "RO AC AM RR PA AP TO MA PI CE RN PB PE AL SE BA MG ES RJ SP PR SC RS MS MT GO DF".split()))       # dois primeiros números do IBGE
 RE_CODIGO = re.compile(r"^([A-Z]{2})-(\d{7})-([0-9A-F]{32})$")
 
 

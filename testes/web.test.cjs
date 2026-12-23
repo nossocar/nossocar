@@ -104,3 +104,7 @@ test("carimbo externo: o navegador lê a mesma data e recusa outra linha", async
   const [linha, tsr, quando] = JSON.parse(fs.readFileSync(path.join(__dirname, "carimbo.json"), "utf8"));
   assert.equal(await N.lerCarimbo(deHex(tsr), linha), quando); assert.equal(await N.lerCarimbo(deHex(tsr), linha + " "), null);
 });
+
+test("código do imóvel usa o estado do primeiro cadastro, não o da base", () => {
+  assert.equal(N.codigo("2602100", "ABC"), "PE-2602100-ABC"); assert.equal(N.codigo(4209102, "ABC"), "SC-4209102-ABC");
+});

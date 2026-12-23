@@ -22,6 +22,9 @@ const Nucleo = (() => {
   }
   async function aplicar(h, caminho) { for (const [l, v] of caminho) h = l === "e" ? await no(deHex(v), h) : await no(h, deHex(v)); return h }
   const raizParticao = async regs => raiz(await Promise.all(regs.map(r => folha(canonico(r)))));
+  /* O código guarda o estado do primeiro cadastro. Se o limite foi corrigido, o imóvel pode estar hoje na base do vizinho. */
+  const SIGLA = { 11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO", 21: "MA", 22: "PI", 23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA", 31: "MG", 32: "ES", 33: "RJ", 35: "SP", 41: "PR", 42: "SC", 43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF" };
+  const codigo = (ibge, resto) => `${SIGLA[String(ibge).slice(0, 2)]}-${ibge}-${resto}`;
   const particao = (cod, n) => parseInt(cod.slice(-4), 16) % n;
   const folhaMunicipio = (ibge, r) => folha(ibge + ":" + r);
 
@@ -146,6 +149,6 @@ const Nucleo = (() => {
     return { formato: "nossocar/carteira/1", simulado: man.simulado, publicacao: man.publicacao, data: man.data, raiz: man.raiz, manifesto: atual.manifesto, desde, blocos: blocos.length, menor_bloco: blocos.length ? Math.min(...blocos) : 0, imoveis_nos_blocos: blocos.reduce((a, b) => a + b, 0), pedidos, itens };
   }
 
-  return { sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, filtrar, soManifesto, contaMatriz };
+  return { codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, filtrar, soManifesto, contaMatriz };
 })();
 if (typeof module !== "undefined") module.exports = Nucleo;

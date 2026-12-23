@@ -546,3 +546,18 @@ def test_prodes_aceita_sigla_e_nome_do_estado(tmp_path, monkeypatch):
     anunciado = 7                       # entrega incompleta não passa em silêncio
     with pytest.raises(ValueError):
         prodes.baixar("GO", str(tmp_path / "GO2.gz"), avisa=lambda *_: None)
+
+
+def test_imovel_com_codigo_de_outro_estado(tmp_path):
+    """Achado real: 29 imóveis têm código de um estado e hoje estão na base do vizinho. O resumo avisa, e o município não conta duas vezes."""
+    from nossocar.empacotar import resumo
+    from nossocar.modelo import SIGLA
+    v1 = tmp_path / "v1"
+    shutil.copytree("publico/v1", v1)
+    r = resumo(str(tmp_path))
+    assert r["fora"] == [] and len(set(r["ibges"])) == r["municipios"] and len(SIGLA) == 27
+    n = json.loads((v1 / "atual.json").read_text())["publicacao"]
+    p = v1 / f"publicacoes/{n:06d}.json"
+    p.write_text(p.read_text().replace('"uf": "SC"', '"uf": "PR"').replace('"uf":"SC"', '"uf":"PR"'))
+    r = resumo(str(tmp_path))
+    assert len(r["fora"]) == r["total"] and r["fora"][0].startswith("SC-42")

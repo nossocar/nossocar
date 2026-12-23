@@ -3,10 +3,11 @@
 Consulta aberta, automática e verificável dos dados públicos do Cadastro Ambiental Rural.
 Protótipo para o InovaCAR (Edital Enap nº 299/2026), Desafio 3.
 
-> **Testado com dados reais.** Santa Catarina inteira, do arquivo oficial de 17/12/2026: 436.188 registros, 295 municípios,
-> nenhum recusado, comparados com a versão de 02/08/2026 e publicados em 97 segundos em 2 núcleos. Área calculada a 0,04% da declarada, na mediana.
-> O serviço WFS do Sicar foi testado em 22/12/2026: responde a partir do Brasil (10 mil imóveis em cerca de 3 segundos) e não
-> responde às máquinas do GitHub, que ficam fora do país. Por isso a leitura é feita por um coletor no Brasil.
+> **O país inteiro está no ar: [nossocar.github.io/nossocar](https://nossocar.github.io/nossocar/).** 8.606.908 imóveis dos 26 estados e do Distrito Federal,
+> em 5.564 municípios, lidos do Sicar em 22/12/2026, conferidos, carimbados e publicados no mesmo dia.
+> Santa Catarina tem três datas (02/08, 17/12 e 22/12/2026) e já mostra o que mudou. Os outros estados ganham a película na próxima leitura.
+> O Sicar responde a partir do Brasil (10 mil imóveis em cerca de 3 segundos) e não respondeu às máquinas do GitHub, que ficam fora do país.
+> Por isso a leitura é feita por um coletor no Brasil.
 > `python -m simulador.demo` gera uma demonstração separada, com imóveis inventados.
 
 ## O que ele faz
@@ -144,6 +145,9 @@ Preços consultados em 22/12/2026: [Lightsail](https://docs.aws.amazon.com/light
 - **O que a prova de ausência diz.** Que o código não estava naquela publicação. Não diz por quê, nem que ele nunca existiu.
 - **Tempo de fila é aproximado.** A base pública não informa a entrada em cada etapa. No arquivo oficial, a data de criação de um
   cadastro retificado é a da última retificação. A do primeiro envio só aparece quando uma versão guardada a trouxe (147.665 casos em SC).
+- **A etapa é a da base nacional.** A Bahia usa cadastro próprio, o CEFIR, e aparece quase inteira na fila. A análise feita no estado pode
+  estar mais adiantada do que o Sicar mostra. O mesmo pode valer para outros estados com sistema próprio.
+- **O código guarda o primeiro cadastro.** Em 29 imóveis o código é de um estado e o registro está na base do vizinho. A busca nacional leva ao lugar certo.
 - **Cancelados.** O serviço ao vivo traz os cadastros cancelados; o arquivo do portal, não. Um cancelado que reaparece quando a fonte muda
   não é contado como cadastro novo. Os 2.835 que existiam em agosto e não vieram no arquivo de dezembro aparecem como "Cancelado, fora da base".
 - **O que a prova garante.** Que o registro é igual ao que foi publicado naquela data. Não garante que o cadastro original esteja certo.

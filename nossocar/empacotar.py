@@ -10,7 +10,7 @@ import os
 import shutil
 from datetime import date
 
-from .modelo import etapa, na_fila
+from .modelo import SIGLA, etapa, na_fila
 
 LOTE = 4_000_000
 
@@ -87,12 +87,14 @@ def resumo(origem):
     soma = lambda f: sum(f(x) for x in muns)
     pedacos, etapas = quadros(v1, muns, m["data"])
     return {"uf": m["uf"], "publicacao": m["publicacao"], "data": m["data"], "total": m["total"], "area_m2": m["area_m2"],
-            "municipios": len(muns), "nomes": [x["nome"] for x in muns], "fila": [soma(lambda x: x["fila"][k]) for k in range(5)], "com_alerta": soma(lambda x: x["com_alerta"]),
+            "municipios": len(muns), "ibges": [int(x["ibge"]) for x in muns], "nomes": [x["nome"] for x in muns], "fila": [soma(lambda x: x["fila"][k]) for k in range(5)], "com_alerta": soma(lambda x: x["com_alerta"]),
             "matriz": [soma(lambda x: x["matriz"][k]) for k in range(16)], "mudancas": m["mudancas"], "fluxo": d.get("fluxo"),
             "contornos": {k: v for k, v in d.get("contornos", {}).items() if k != "maiores"}, "raiz": m["raiz"],
             "manifesto": atual["manifesto"], "carimbos": len(atual.get("carimbos", [])),
             "x": round(sum(x["x"] * x["n"] for x in muns if x["x"]) / max(1, sum(x["n"] for x in muns if x["x"])), 3),
             "y": round(sum(x["y"] * x["n"] for x in muns if x["y"]) / max(1, sum(x["n"] for x in muns if x["y"])), 3),
+            "fora": [f"{SIGLA[x['ibge'][:2]]}-{x['ibge']}-{c}" for x in muns if SIGLA[x["ibge"][:2]] != m["uf"]
+                     for c in le(f"municipios/{x['ibge']}.json")["cod"]],     # código de um estado, imóvel hoje na base de outro
             "etapas": etapas, "quadros": pedacos}
 
 
