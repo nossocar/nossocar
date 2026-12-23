@@ -172,7 +172,8 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
 .linhas .faixa{height:7px;margin:7px 0 0}
 #corpo .nota{color:var(--tinta2);font-size:16px;margin-top:12px}
 
-.sem3d{background:var(--noite) url(img/brasil.jpg) 92% 46%/auto 118% no-repeat}
+.sem3d{background:linear-gradient(90deg,transparent 76%,var(--noite) 95%),var(--noite) url(img/brasil.jpg) 92% 46%/auto 118% no-repeat}
+.sem3d #contagem span{display:none}
 .sem3d #mundo{display:none}
 
 @media (max-width:859px){
@@ -202,7 +203,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
  #zoom{left:auto;right:14px;bottom:calc(57% + 14px)}
  .ano{font-size:17px}
  #ano1{left:18px}#ano2{transform:translateX(calc(-100% - 18px))}
- .sem3d{background-position:62% 0;background-size:auto 78%}
+ .sem3d{background:linear-gradient(0deg,var(--noite) 24%,transparent 40%),var(--noite) url(img/brasil.jpg) 62% 0/auto 78% no-repeat}
  #credito{display:none}
  .no-chao #credito{display:block;left:14px;bottom:calc(57% + 6px);max-width:44vw;font-size:10px;line-height:1.25}
 }
