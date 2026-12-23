@@ -15,3 +15,4 @@ jobs:
       - run: python -m simulador.demo
       - run: python -m pytest -q
       - run: node --test testes/web.test.cjs
+      - run: node --experimental-strip-types --no-warnings leitor/prova.mjs   # a conversa com o Sicar, com casos que têm de falhar
