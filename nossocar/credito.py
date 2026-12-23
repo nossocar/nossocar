@@ -441,7 +441,7 @@ def municipio(tarefa):
     while len({c[11:11 + n] for c, _ in regs}) < len(regs):
         n += 2
     x, sit, cls = {}, [], []
-    t = {"temas": [0] * len(TEMAS), "acima": [0] * 4, "acima_m2": [0] * 4, "situacao": 0, "conferencia": [0] * 4, "fora": [], "ha": [], "ex": {},
+    t = {"temas": [0] * len(TEMAS), "acima": [0] * 4, "acima_m2": [0] * 4, "situacao": 0, "conferencia": [0] * 4, "fora": [], "ha": [], "ex": {}, "verde": [],
          # imóveis: embargo do Ibama, dos quais por desmatamento, floresta; embargo nas duas fontes, só Ibama, só Sicar;
          # com todos os embargos de 2017 em diante, e quantos destes o Sicar também marca
          "restricoes": [0] * 8,
@@ -523,6 +523,8 @@ def municipio(tarefa):
             t["temas"][i] += v > 0
         tipo = "3" if r[SIT] in ("CA", "SU") else "ibama" if rest and rest[3] and rest[1][0][2] == "d" else "floresta" if rest and rest[2] >= 1e5 else f"t{max(range(5), key=lambda i: tema[i])}" if tema and max(tema) >= 1000 else f"d{q}" if lim or oficial else "nada"
         t["ex"].setdefault(tipo, c)
+        if r[GEOM] and (rest and rest[3] or lim or oficial and vale):    # quem mais precisa do desenho da reserva e da APP: ver verde.py
+            t["verde"].append((0 if rest and rest[3] else 1, c))
         if lim or oficial and vale:
             t["acima"][q] += 1
             t["acima_m2"][q] += max(nosso, oficial)
@@ -654,5 +656,6 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=N
         for q in res[i][1]["onde"]:
             onde.setdefault(q, []).append(k)
     gravar(os.path.join(v1, "onde.json"), json.dumps({"raiz": man["raiz"], "passo": ONDE, "cel": [[x, y, *v] for (x, y), v in sorted(onde.items())]}, separators=(",", ":")) + "\n")
+    gravar(os.path.join(v1, "verde.txt"), "".join(f"{k} {c}\n" for k, c in sorted(x for i in ordem for x in res[i][1]["verde"])))
     gravar(os.path.join(v1, "credito.json"), json.dumps(c, ensure_ascii=False, separators=(",", ":")) + "\n")
     return c

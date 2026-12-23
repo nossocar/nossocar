@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
-from . import coletor, consulta, credito, funcionamento, mudancas, prodes, restricoes
+from . import coletor, consulta, credito, funcionamento, mudancas, prodes, restricoes, verde
 from .carimbo import carimbar
 from .carteira import acompanhar, ler_lista
 from .empacotar import empacotar, estado, portal, regiao
@@ -117,8 +117,23 @@ def main():
     a.add_argument("--n", type=int)
     a.add_argument("--confianca", type=int, choices=[90, 95, 99], default=95)
     a.add_argument("--margem", type=float, default=0.05)
+    a = s.add_parser("verde", help="guarda a reserva legal e as APP de mais alguns imóveis e monta o site do acervo (roda no repositório dados-ambientais)")
+    a.add_argument("acervo")
+    a.add_argument("site")
+    a.add_argument("--config", default="config/nossocar.toml")
+    a.add_argument("--dados", default="https://nossocar.github.io")
+    a.add_argument("--minutos", type=float, default=50)
+    a.add_argument("--megas", type=float, default=35, help="quanto a função pode entregar nesta noite")
     o = p.parse_args()
 
+    if o.cmd == "verde":
+        cfg = tomllib.load(open(o.config, "rb"))["leitor"]
+        r = verde.rodada(mudancas.Leitor(cfg["url"].rsplit("/", 1)[0] + "/verde/lote", mudancas.assinatura_do_github(), pausa=.1, tentativas=2, espera=6), o.dados, o.acervo, o.minutos, o.megas)
+        n = verde.montar(o.acervo, o.site, {k: v for k, v in r.items() if k not in ("dificeis", "mexeu")})
+        print(f"site: {n / 1e6:.1f} MB")
+        with open(os.path.join(o.acervo, "noite.json"), "w", encoding="utf-8") as f:
+            json.dump(r, f, ensure_ascii=False)
+        return 1 if n > LIMITE_SITE else 0
     if o.cmd == "atualizar":
         cfg = tomllib.load(open(o.config, "rb"))
         cfg["uf"] = (o.uf or cfg["uf"]).upper()

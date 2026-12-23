@@ -37,6 +37,7 @@ grant execute on function public.relogio_usa(uuid), public.relogio_anota(uuid, j
 -- Horas em UTC (Brasília é três a menos). A leitura do dia sai às 3h10; o reforço, às 7h10 e às 13h10, só pega o que ficou para trás.
 select cron.schedule('leitura', '10 6 * * *', $$select public.relogio_toca('leitura')$$);
 select cron.schedule('reforco', '10 10,16 * * *', $$select public.relogio_toca('reforco')$$);
+select cron.schedule('ambientais', '30 4 * * *', $$select public.relogio_toca('ambientais')$$);
 select cron.schedule('consulta', '40 5,17 * * *', $$select public.relogio_toca('consulta')$$);
 select cron.schedule('regioes', '35 6,10,16 * * *', $$select public.relogio_toca('regioes')$$);
 select cron.schedule('portal', '30 7,11,17 * * *', $$select public.relogio_toca('portal')$$);

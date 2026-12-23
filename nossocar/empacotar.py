@@ -195,6 +195,9 @@ def estado(origem, destino):
         for i, m in enumerate(c["municipios"]):
             with open(os.path.join(v1, "credito", m[0] + ".json"), encoding="utf-8") as f:
                 _grava(os.path.join(b, "c", f"{i}.json"), f.read(), True)
+        if os.path.exists(os.path.join(v1, "verde.txt")):
+            with open(os.path.join(v1, "verde.txt"), encoding="utf-8") as f:
+                _grava(os.path.join(b, "verde.txt"), f.read(), True)
         muns = json.load(open(os.path.join(v1, f"publicacoes/{r['publicacao']:06d}.json"), encoding="utf-8"))["municipios"]
         _grava(os.path.join(b, "problemas.json"), json.dumps(problemas(v1, c, muns), separators=(",", ":")), False)
         r["credito"] = {**c["total"], "conferencia": c["conferencia"], "lista": c["fontes"]["lista_inpe"][0]}

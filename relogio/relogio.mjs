@@ -5,6 +5,7 @@ export const TAREFAS = {
   leitura: [["nossocar", "leitura.yml", { atraso: "8" }]],            // a do dia: lê tudo o que foi lido há mais de 8 horas
   reforco: [["nossocar", "leitura.yml", { atraso: "18" }]],           // só pega o que a do dia não conseguiu
   regioes: DADOS.map((r) => [r, "atualizar.yml", {}]),                // publica; sem leitura nova, termina em segundos
+  ambientais: [["dados-ambientais", "noite.yml", {}]],               // mais alguns milhares de imóveis com reserva legal e APP
   consulta: [["nossocar", "consulta.yml", {}]],
   portal: [["nossocar", "portal.yml", {}]],
   vigia: [["nossocar", "vigia.yml", {}]],

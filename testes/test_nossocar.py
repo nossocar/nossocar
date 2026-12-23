@@ -1,4 +1,5 @@
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -720,6 +721,7 @@ def test_credito_rural_do_calculo_ao_site(tmp_path):
     b = empacotar.estado(str(tmp_path), str(tmp_path / "site"))
     r = json.loads(open(os.path.join(b, "resumo.json")).read())
     assert r["credito"]["acima"] == c["total"]["acima"] and verificar(b)[0] == []
+    assert f"1 {alvo[0]}" in gzip.open(os.path.join(b, "verde.txt.gz"), "rt").read().splitlines()          # entra na fila do acervo da reserva e da APP
     q = json.loads(open(os.path.join(b, "problemas.json")).read())
     assert len(q["municipios"]) == r["municipios"] and sum(m[0] for m in q["municipios"]) >= 1 and q["raiz"] == r["raiz"]
     empacotar.regiao(str(tmp_path / "site"))
@@ -1010,3 +1012,53 @@ def test_funcionamento_nao_esconde_dia_que_falhou():
     assert [d["completo"] for d in r["dias"]] == [True, False, False, True, True, False] and r["seguidos"] == 2 and r["completos"] == 3
     assert r["dias"][2]["lidos"] == {} and r["dias"][3]["publicados"] == {"SC": 7} and r["dias"][3]["conferidos"] == {"SC": 1000} and r["dias"][0]["lidos"]["SC"] == "06:05" and r["dias"][0]["imoveis"] == 270
     assert montar(l, {}, "2026-12-29")["seguidos"] == 0                       # o dia 28 terminou incompleto
+
+
+def test_acervo_da_reserva_legal(tmp_path, monkeypatch):
+    """A noite começa por quem tem embargo, divide o lote que não passa, respeita quem pede para parar e o site acha cada imóvel."""
+    from nossocar import verde
+    from nossocar.fonte import FonteIndisponivel
+    from nossocar.mudancas import FonteRecusou
+    cod = lambda uf, n: f"{uf}-{ {'SC': '4209102', 'PA': '1500602'}[uf]}-{hashlib.sha256(f'{uf}{n}'.encode()).hexdigest()[:32].upper()}"
+    filas = {"SC": [(0, cod("SC", n)) for n in range(70)] + [(1, cod("SC", n)) for n in range(70, 900)], "PA": [(0, cod("PA", 1)), (1, cod("PA", 2))]}
+    monkeypatch.setattr(verde, "fila", lambda dados: filas)
+    ruim = cod("SC", 300)
+
+    class Leitor:
+        def __init__(self, para=10**9, carga="2026-12-17"):
+            self.pedidos = self.bytes = 0
+            self.para, self.carga, self.lotes = para, carga, []
+
+        def pede(self, codigos):
+            self.pedidos += 1
+            if self.pedidos > self.para:
+                raise FonteRecusou("503: o limite do mês acabou")
+            if ruim in codigos:
+                raise FonteIndisponivel("504")
+            assert len(codigos) <= 60 and len({c[:2] for c in codigos}) == 1
+            self.lotes.append(codigos)
+            self.bytes += 100
+            return json.dumps({"carga": self.carga, "imoveis": {c: {"em": None, "c": [["arl_proposta", 10000, "abc"]]} for c in codigos}})
+    a, s = str(tmp_path / "acervo"), str(tmp_path / "site")
+    r = verde.rodada(Leitor(para=3), "", a, vez=0, avisa=lambda t: None)
+    assert r["novos"] == [71, 0, 0] and r["parou"].startswith("pediram") and r["acervo"] == 71
+    r = verde.rodada(Leitor(), "", a, vez=0, avisa=lambda t: None)
+    assert r["novos"] == [0, 830, 0] and r["dificeis"] == [ruim] and r["ufs"] == {"SC": [899, 900], "PA": [2, 2]}
+    l = Leitor()
+    r = verde.rodada(l, "", a, vez=0, avisa=lambda t: None)
+    assert r["novos"] == [0, 0, 0] and not l.lotes            # sem recarga e sem nada novo, só tenta o que faltou
+    verde.montar(a, s, r)
+    for uf, n in (("SC", 900), ("PA", 3)):
+        niveis = json.load(open(f"{s}/{uf.lower()}/indice.json"))
+        for _, c in filas[uf]:
+            if c != ruim:
+                m = c[3:10]
+                assert any(x[0] == c for x in json.loads(gzip.open(f"{s}/{uf.lower()}/{m}-{c[11:11 + niveis[m]]}.json.gz", "rt").read()))
+    assert json.load(open(f"{s}/situacao.json"))["acervo"] == 901
+    filas["SC"].append((0, cod("SC", 1000)))                   # o Sicar recarregou: primeiro o que falta, depois as cópias velhas
+    r = verde.rodada(Leitor(carga="2026-12-30"), "", a, vez=0, avisa=lambda t: None)
+    assert r["novos"][0] == 1 and r["novos"][2] == 0
+    r = verde.rodada(Leitor(carga="2026-12-30"), "", a, vez=0, avisa=lambda t: None)
+    assert r["novos"][2] == 901
+    r = verde.rodada(Leitor(), "", str(tmp_path / "outro"), vez=0, megas=.00015, avisa=lambda t: None)
+    assert r["parou"] == "acabou o limite da noite" and sum(r["novos"]) == 61

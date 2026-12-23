@@ -63,7 +63,7 @@ export function criar(amb) {
         const execucao = await amb.identidade(req.headers.get("authorization")), q = await req.json().catch(() => ({})), cods = [...new Set(Array.isArray(q.codigos) ? q.codigos.map(String) : [])];
         if (!cods.length || cods.length > LOTE || !cods.every(c => CODIGO.test(c))) throw new Erro(400, `Mande de 1 a ${LOTE} códigos do CAR.`); if ((await amb.gasto()).projeto > TETO_LOTE) throw new Erro(503, "O limite do mês acabou.");
         const [x, l] = await sicar(cods, { pedido: "verde", uf: cods[0].slice(0, 2), execucao, detalhe: { codigos: cods.length } }), b = await gz(JSON.stringify({ carga: await recarga().catch(() => null), imoveis: x })); await amb.registra({ ...l, registros: cods.length, enviados: b.length });
-        return new Response(b, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
+        return new Response(b, { headers: { "content-type": "application/octet-stream", "x-comprimido": "gzip", "cache-control": "no-store" } });
       }
       if (req.method !== "GET") throw new Erro(405, "Use GET."); const cod = decodeURIComponent(cam.slice(1)).trim().toUpperCase(); if (!CODIGO.test(cod)) throw new Erro(400, "Mande o código do CAR: /verde/SC-4209102-0123456789ABCDEF0123456789ABCDEF");
       freio(await amb.quem(req)); const g = await amb.gasto(); if (g.visitas > TETO_VISITAS || g.projeto > TETO_PROJETO) throw new Erro(503, "O limite do mês acabou. O mapa continua mostrando a imagem do próprio Sicar.");
