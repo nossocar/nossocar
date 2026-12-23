@@ -41,6 +41,7 @@ function baixa(p, como = "json") {
 }
 const NOME_UF = { ac: "Acre", al: "Alagoas", am: "Amazonas", ap: "Amapá", ba: "Bahia", ce: "Ceará", df: "Distrito Federal", es: "Espírito Santo", go: "Goiás", ma: "Maranhão", mg: "Minas Gerais", ms: "Mato Grosso do Sul", mt: "Mato Grosso", pa: "Pará", pb: "Paraíba", pe: "Pernambuco", pi: "Piauí", pr: "Paraná", rj: "Rio de Janeiro", rn: "Rio Grande do Norte", ro: "Rondônia", rr: "Roraima", rs: "Rio Grande do Sul", sc: "Santa Catarina", se: "Sergipe", sp: "São Paulo", to: "Tocantins" };
 const lugar = () => man.recorte ? `${man.municipios.length} municípios de ${NOME_UF[man.uf.toLowerCase()]}` : NOME_UF[man.uf.toLowerCase()];
+const siglaDe = ibge => N.codigo(ibge, "").slice(0, 2);
 const mun = i => man.municipios.find(m => m.ibge === i);
 async function copiar(t, b) { const v = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = "Copiado" } catch { b.textContent = "Não foi possível copiar" } setTimeout(() => b.textContent = v, 1800) }
 
@@ -355,7 +356,7 @@ function etapas(e) {
 /* ---------- Brasil: um quadrado de 0,25 grau por bloco; cada estado abre a própria base ---------- */
 async function brasil() {
   const lidos = await Promise.allSettled(Object.keys(REGIOES).map(r => fetch(`../../dados-${r}/indice.json`).then(x => x.ok ? x.json() : [])));
-  const ufs = lidos.flatMap(x => x.value || []).map(e => ({ ...e, ibge: e.uf.toLowerCase(), nome: NOME_UF[e.uf.toLowerCase()], n: e.total })), soma = f => ufs.reduce((s, m) => s + f(m), 0);
+  const ufs = lidos.flatMap(x => x.value || []).map(e => ({ ...e, nomes: e.ibges ? e.nomes.filter((_, i) => siglaDe(e.ibges[i]) === e.uf) : e.nomes, ibge: e.uf.toLowerCase(), nome: NOME_UF[e.uf.toLowerCase()], n: e.total })), soma = f => ufs.reduce((s, m) => s + f(m), 0);
   if (!ufs.length) { $("titulo").textContent = "Os estados não carregaram"; $("detalhe").textContent = "Verifique a conexão e recarregue a página."; return }
   const abre = (uf, frase) => location.href = `?uf=${uf}${frase ? "&q=" + encodeURIComponent(frase) : ""}`, tot = soma(m => m.total), fila = soma(m => m.fila.reduce((a, b) => a + b, 0)), falta = 27 - ufs.length;
   document.body.classList.add("brasil"); for (const i of ["tempo", "simulado"]) $(i).hidden = true; document.querySelector("details.filtros").hidden = true;
@@ -380,7 +381,7 @@ async function brasil() {
 }
 async function iniciar(guardado) {
   if (BR) return brasil(); if (UF) { $("volta").hidden = false; document.title = `NossoCAR, ${NOME_UF[UF] || ""}` }
-  try { atual = await pega("atual.json"); manTxt = await pega(`publicacoes/${n6(atual.publicacao)}.json`, "txt"); man = JSON.parse(manTxt); linhas = (await pega("diario.txt", "txt")).trim().split("\n"); diario = linhas.map(l => JSON.parse(l)); if (UF) { lotes = (await pega("lotes.json")).lotes; pega("resumo.json").then(r => { bola = r.etapas; mostraEtapas() }).catch(() => 0) } } catch { $("titulo").textContent = "A publicação não carregou"; $("detalhe").textContent = "Verifique a conexão e recarregue a página."; return }
+  try { atual = await pega("atual.json"); manTxt = await pega(`publicacoes/${n6(atual.publicacao)}.json`, "txt"); man = JSON.parse(manTxt); for (const m of man.municipios) { const s = siglaDe(m.ibge); if (s !== man.uf) m.nome += ` (código ${s})` } linhas = (await pega("diario.txt", "txt")).trim().split("\n"); diario = linhas.map(l => JSON.parse(l)); if (UF) { lotes = (await pega("lotes.json")).lotes; pega("resumo.json").then(r => { bola = r.etapas; mostraEtapas() }).catch(() => 0) } } catch { $("titulo").textContent = "A publicação não carregou"; $("detalhe").textContent = "Verifique a conexão e recarregue a página."; return }
   if (man.nota) $("simulado").textContent = man.nota; $("simulado").hidden = !man.simulado && !man.nota; const op = (l, z) => `<option value="">${z}</option>` + l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
   $("f-mun").innerHTML = op(man.municipios.map(m => [m.ibge, m.nome]).sort((a, b) => a[1].localeCompare(b[1], "pt")), "Todos"); $("f-sit").innerHTML = op(N.SIT.map(s => [s, N.NOME_SIT[s]]), "Todas"); $("f-porte").innerHTML = op(N.PORTES.map((p, i) => [i, p]), "Todos"); $("f-alerta").innerHTML = op([["*", "Qualquer alerta"], ...REGRAS.map(r => [r, REGRA[r][0]])], "Tanto faz"); for (const k of ["mun", "sit", "porte", "alerta"]) $("s-" + k).innerHTML = $("f-" + k).innerHTML; sincronizaAmostra();
   $("c-desde").innerHTML = `<option value="0">primeira publicação</option>` + diario.filter(d => d.resultado === "publicada" && d.publicacao > 1 && d.publicacao < man.publicacao).map(d => `<option value="${d.publicacao}">publicação ${d.publicacao}, de ${dia(d.data)}</option>`).join("");
