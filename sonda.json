@@ -1,0 +1,70 @@
+{
+ "consulta_publica": {
+  "ok": false,
+  "erro": "URLError: <urlopen error timed out>",
+  "segundos": 60.34,
+  "amostra": ""
+ },
+ "campos": {
+  "ok": false,
+  "erro": "URLError: <urlopen error timed out>",
+  "segundos": 60.24,
+  "amostra": ""
+ },
+ "um_registro": {
+  "ok": false,
+  "erro": "URLError: <urlopen error timed out>",
+  "segundos": 60.06,
+  "amostra": ""
+ },
+ "pagina_2000": {
+  "ok": false,
+  "erro": "URLError: <urlopen error [Errno 110] Connection timed out>",
+  "segundos": 135.71,
+  "json": "Expecting value: line 1 column 1 (char 0)"
+ },
+ "pagina_10000": {
+  "ok": false,
+  "erro": "URLError: <urlopen error [Errno 110] Connection timed out>",
+  "segundos": 136.26,
+  "json": "Expecting value: line 1 column 1 (char 0)"
+ },
+ "totais": {},
+ "freetsa": {
+  "ok": true,
+  "http": 200,
+  "tipo": "application/pem-certificate-chain",
+  "tamanho": "2833",
+  "bytes": 2833,
+  "segundos": 0.11
+ },
+ "ibama_zip": {
+  "ok": false,
+  "erro": "HTTPError: HTTP Error 403: Forbidden",
+  "corpo": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal",
+  "segundos": 0.22
+ },
+ "ibama_servicos": {
+  "ok": false,
+  "erro": "HTTPError: HTTP Error 403: Forbidden",
+  "corpo": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal",
+  "segundos": 0.23,
+  "amostra": ""
+ },
+ "ibama_camada": {
+  "ok": false,
+  "erro": "HTTPError: HTTP Error 403: Forbidden",
+  "corpo": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal",
+  "segundos": 0.04,
+  "amostra": ""
+ },
+ "prodes": {
+  "ok": true,
+  "http": 200,
+  "tipo": "application/json;charset=UTF-8",
+  "tamanho": null,
+  "bytes": 1451,
+  "segundos": 1.26,
+  "amostra": "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"id\":\"yearly_deforestation.cb951fd0-a879-493e-b6de-6c77ae85bcef\",\"geometry\":{\"type\":\"MultiPolygon\",\"coordinates\":[[[[-49.945,-26.4744],[-49.9449,-26.4744],[-49.9438,-26.4736],[-49.9436,-26.4753],[-49.9436,-26.4755],[-49.9438,-26.4757],[-49.9438,-26.4758],[-49.944,-26.4758],[-49.9442,-26.4758],[-49.9444,-26.476],[-49.9446,-26.476],[-49.9446,-26.4762],[-49.9446,-26.4764],[-49.9446,-26.4766],[-49.9446,-26.4768],[-49.9447,-26.4768],[-49.9449,-26.4768],[-49.9451,-26.4768],[-49.9451,-26.4767],[-49.9451,-26.4765],[-49.945,-26.4764],[-49.9451,-26.4756],[-49.9451,-26.4756],[-49.9451,-26.4754],[-49.9451,-26.4751],[-49.9451,-26.4749],[-49.9451,-26.4747],[-49.9451,-26.4745],[-49.9451,-26.4744],[-49.945,-26.4744],[-49.945,-26.4744]]]]},\"geometry_name\":\"geom\",\"properties\":{\"fid\":800154,\"state\":\"SC\",\"path_row\":\"22178\",\"main_class\":\"DESMATAMENTO\",\"class_name\":\"d2023\",\"def_cloud\":0,\"julian_day\":267,\"image_date\":\"2023-09-24\",\"year\":2023,\"area_km\":0.0329867353371964,\"scene_id\":369,\"source\":\"mata atlantica\",\"satellite\":\"sentinel 2B\",\"sensor\":\"MSIL 1 C\",\"uuid\":\"cb951fd0-a879-493e-b6de-6c77ae85bcef\",\"publish_year\":\"2023-01-01\"},\"bbox\":[-49.9451,-"
+ }
+}
