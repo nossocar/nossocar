@@ -19,7 +19,7 @@ main{max-width:1080px;margin:0 auto;padding:28px clamp(20px,4.4vw,56px) 72px}
 a{color:inherit;text-underline-offset:3px}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--sol);outline-offset:3px}
-.volta{display:inline-flex;align-items:center;min-height:44px;color:var(--tinta2);text-decoration:none}.volta:hover{color:var(--tinta)}
+.volta{display:inline-flex;align-items:center;min-height:44px;color:var(--tinta2);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}.volta:hover{color:var(--tinta)}
 h1,h2{font-family:"Titulo","Arial Narrow",sans-serif;font-weight:700;line-height:1;letter-spacing:-.012em;text-wrap:balance}
 h1{font-size:clamp(44px,7vw,84px);margin:20px 0 18px}
 h2{font-size:34px;margin:56px 0 12px;padding-top:28px;border-top:1px solid var(--fio)}
@@ -74,12 +74,12 @@ td:first-child{white-space:nowrap}
     <tr><td><code>formato</code></td><td><code>json</code>, <code>geojson</code>, <code>gpkg</code>, <code>shp</code>, <code>kml</code>, <code>csv</code></td></tr>
   </table></div>
   <h3>Em um programa</h3>
-  <pre id="codigo"></pre>
+  <pre id="codigo" tabindex="0" role="region" aria-label="O pedido pronto para copiar"></pre>
   <p style="margin-top:12px">São até 60 pedidos por minuto. A API não guarda quem consulta nem o que foi consultado, só o total de pedidos e de bytes do dia. No endereço da reserva legal, o imóvel pedido fica guardado, sem dizer quem pediu.</p>
 
   <h2>O que mudou, dia por dia</h2>
   <p>O <a href="diario.html">diário do CAR</a> também sai em arquivo, um por região e por dia. O primeiro endereço lista os dias e o segundo traz cada estado: cadastros novos, contornos refeitos, mudanças de situação, análises e a terra com embargo ou derrubada que ficou de fora.</p>
-  <pre>https://nossocar.github.io/dados-norte/novidades.json
+  <pre tabindex="0" role="region" aria-label="Endereços dos arquivos">https://nossocar.github.io/dados-norte/novidades.json
 https://nossocar.github.io/dados-norte/novidades/2026-12-23.json</pre>
   <p style="margin-top:12px">As regiões são <code>norte</code>, <code>nordeste</code>, <code>centro-oeste</code>, <code>sudeste</code> e <code>sul</code>. As áreas vêm em metros quadrados, e os contornos em miniatura usam o formato Encoded Polyline com 5 casas.</p>
 

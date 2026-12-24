@@ -228,7 +228,7 @@ function falhar(t) { falar(""); ir({ tipo: "casa" }).then(() => $("#recado").tex
 function nomeVoltar() { const a = pilha.at(-2), n = !a || a.tipo === "casa" ? "Voltar ao mapa" : a.tipo === "lista" ? "Voltar à lista" : a.tipo === "estado" ? `Voltar: ${NOME_UF[a.uf]}` : a.tipo === "municipio" ? "Voltar ao município" : "Voltar"; $("#voltar span").textContent = n }
 $("#voltar").addEventListener("click", () => pilha.length > 1 ? history.back() : ir({ tipo: "casa" }));
 addEventListener("keydown", e => { if (e.key === "Escape" && modo !== "casa" && modo !== "abrindo" && !$("#menu").open) $("#voltar").click() });
-function abrirFolha(tom, html) { const f = $("#folha"); f.dataset.tom = tom; $("#corpo").innerHTML = html; f.scrollTop = 0; nomeVoltar(); falar(""); corpo.classList.add("folha-aberta"); focaResposta($("#veredito")) }
+function abrirFolha(tom, html) { const f = $("#folha"); f.dataset.tom = tom; $("#corpo").innerHTML = html; const h = $("#veredito"); h?.setAttribute("role", "heading"); h?.setAttribute("aria-level", "1"); f.scrollTop = 0; nomeVoltar(); falar(""); corpo.classList.add("folha-aberta"); focaResposta(h) }
 /* Quem usa teclado ou leitor de tela vai direto para a resposta. A folha só aceita o foco depois de aparecer: num aparelho lento isso demora, então insiste por 3 segundos. */
 const focaResposta = (h, n = 0) => h && setTimeout(() => { if (!h.isConnected || $("#folha").contains(document.activeElement)) return; h.focus({ preventScroll: true }); if (document.activeElement !== h && n < 30) focaResposta(h, n + 1) }, 80 + (n && 20));
 /* Enquanto os dados não chegam, o mapa já vai na direção certa. */
@@ -354,7 +354,7 @@ async function copiar(t, b) { const o = b.textContent; try { await navigator.cli
 
 /* ---------- muitos imóveis de uma vez ---------- */
 const GRUPO = { agora: "brasa", documento: "sol", saber: "ok", nada: "ok", fora: "nao" }, ROTULO = { brasa: "têm algo para conferir já", sol: "vão precisar de documento para o crédito", ok: "sem nada que impeça o crédito", nao: "não estão na base" }, UM = { brasa: "tem algo para conferir já", sol: "vai precisar de documento para o crédito", ok: "sem nada que impeça o crédito", nao: "não está na base" };
-const faixa = (c, t = "") => `<div class="faixa" role="img" aria-label="${t}">${["brasa", "sol", "ok"].map(k => c[k] ? `<u class="${k}" style="flex:${c[k]}"></u>` : "").join("")}</div>`;
+const faixa = (c, t = `${c.brasa || 0} para conferir, ${c.sol || 0} com documento a apresentar, ${c.ok || 0} sem impedimento`) => `<div class="faixa" role="img" aria-label="${t}">${["brasa", "sol", "ok"].map(k => c[k] ? `<u class="${k}" style="flex:${c[k]}"></u>` : "").join("")}</div>`;
 const contas = (c, botao) => `<ul class="conta">${["brasa", "sol", "ok", "nao"].filter(k => c[k]).map(k => `<li><button type="button" ${botao ? `data-g="${k}" aria-pressed="true"` : "disabled style='cursor:default'"}><i class="${k}" aria-hidden="true"></i><b>${num(c[k])}</b><span>${(c[k] === 1 ? UM : ROTULO)[k]}</span></button></li>`).join("")}</ul>`;
 /* O que está na tela vira arquivo de mapa ou planilha aqui mesmo, no aparelho (ver formatos.js). */
 const opcoesDeBaixar = nota => `<details class="baixar"><summary>Baixar</summary><div class="acoes">${Object.entries(Formatos.TIPOS).map(([k, [n]]) => `<button type="button" data-f="${k}">${n}</button>`).join("")}</div><p class="nota" role="status">${nota}</p></details>`;

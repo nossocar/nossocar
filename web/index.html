@@ -244,10 +244,11 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
 </style>
 </head>
 <body class="casa" data-depois="tres.js globo.js">
+<main>
 <canvas id="mundo" role="img" aria-label="O Brasil à noite, visto do espaço. Cada luz marca um lugar com imóveis embargados que ainda não aparecem no cadastro."></canvas>
 <div id="chao" aria-hidden="true"><canvas id="hoje"></canvas><canvas id="antes"></canvas><canvas id="traco"></canvas></div>
 
-<main id="entrada">
+<div id="entrada">
   <p class="marca">NossoCAR</p>
   <div id="pergunta">
     <h1>Este imóvel rural tem problema?</h1>
@@ -263,7 +264,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
     </div>
   </div>
   <p id="contagem"><b id="n">0</b> imóveis têm embargo do Ibama que ainda não aparece no cadastro. <span>Cada luz é um lugar com esses imóveis. Quanto mais alta, mais imóveis.</span><a id="fresco" href="funcionamento.html" hidden></a></p>
-</main>
+</div>
 <nav id="topo"><a class="contorno" href="diario.html"><span class="longo">O que mudou hoje</span><span class="curto">Diário</span></a><button id="abre-menu" class="contorno" type="button">Ferramentas</button></nav>
 <button id="dica" type="button" hidden></button>
 <p id="lugar" role="status"></p>
@@ -280,6 +281,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
   <button id="voltar" type="button"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg><span></span></button>
   <div id="corpo"></div>
 </section>
+</main>
 
 <dialog id="menu" aria-labelledby="menu-t"><div>
   <button class="fecha" type="button">Fechar</button>
