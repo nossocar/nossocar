@@ -1,5 +1,6 @@
 // Liga o serviço de reserva legal e APP ao Supabase. O que está no ar é este código: a função publicada importa verde/index.ts de um commit deste repositório.
 import { identidade } from "../leitor/leitor.ts";
+import { AVISO } from "../leitor/manutencao.mjs";
 import { criar } from "./verde.mjs";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!, AGENTE = "NossoCAR/1.0 (projeto aberto, consulta de dados publicos; github.com/nossocar)";
@@ -22,7 +23,7 @@ Deno.serve(criar({
   espera: (ms: number) => new Promise((ok) => setTimeout(ok, ms)),
   async busca(url: string, corpo?: string) {
     const r = await fetch(url, { method: corpo ? "POST" : "GET", redirect: "manual", signal: AbortSignal.timeout(corpo && corpo.length > 6000 ? 90_000 : 20_000), body: corpo,
-      headers: { "user-agent": AGENTE, accept: "application/json", ...(corpo ? { "content-type": "application/x-www-form-urlencoded" } : {}) } });
+      headers: { "user-agent": AGENTE, accept: url === AVISO ? "text/html" : "application/json", ...(corpo ? { "content-type": "application/x-www-form-urlencoded" } : {}) } });
     return { http: r.status, tipo: r.headers.get("content-type") ?? "", destino: r.headers.get("location") ?? "", texto: await r.text() };
   },
   quem: async (req: Request) => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + (req.headers.get("x-forwarded-for") ?? "").split(",")[0])); return btoa(String.fromCharCode(...new Uint8Array(h).slice(0, 9))); },

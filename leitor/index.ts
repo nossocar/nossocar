@@ -2,6 +2,7 @@
 import { Buffer } from "node:buffer";
 import { rootCertificates } from "node:tls";
 import { atende, HOST } from "./leitor.ts";
+import { AVISO } from "./manutencao.mjs";
 import { lista } from "./tls.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -25,7 +26,7 @@ Deno.serve((req) => atende(req, {
     };
   },
   async busca(url, agente) {
-    const r = await fetch(url, { headers: { "user-agent": agente, accept: "application/json" }, redirect: "manual" });      // um desvio nunca é seguido: só se olha para onde ele aponta
+    const r = await fetch(url, { headers: { "user-agent": agente, accept: url === AVISO ? "text/html" : "application/json" }, redirect: "manual" });      // um desvio nunca é seguido: só se olha para onde ele aponta
     return { http: r.status, tipo: r.headers.get("content-type") ?? "", destino: r.headers.get("location") ?? "", corpo: Buffer.from(await r.arrayBuffer()) };
   },
   async chaves() {
