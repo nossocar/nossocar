@@ -1127,6 +1127,14 @@ def test_acervo_da_reserva_legal(tmp_path, monkeypatch):
     assert r["novos"][2] == 901
     r = verde.rodada(Leitor(), "", str(tmp_path / "outro"), vez=0, megas=.00015, avisa=lambda t: None)
     assert r["parou"] == "acabou o limite da noite" and sum(r["novos"]) == 61
+    hora = [0.0]
+
+    class Lento(Leitor):
+        def pede(self, codigos):
+            hora[0] += 2 if self.pedidos < 6 else 15          # começa bem e depois o Sicar pesa
+            return super().pede(codigos)
+    r = verde.rodada(Lento(), "", str(tmp_path / "lento"), vez=0, minutos=999, relogio=lambda: hora[0], avisa=lambda t: None)
+    assert r["parou"] == "o Sicar estava lento" and 300 < r["acervo"] < 840      # para antes do fim, e o que já veio fica guardado
 
 
 def test_diario_diz_o_que_havia_na_terra_que_saiu(amb):

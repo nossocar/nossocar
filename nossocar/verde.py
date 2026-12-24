@@ -12,13 +12,14 @@ import shutil
 import time
 import urllib.error
 import urllib.request
-from collections import Counter
+from collections import Counter, deque
 
 from .coletor import REGIOES
 from .fonte import FonteIndisponivel
 from .mudancas import FonteRecusou
 
 LOTE, POR_PEDACO = 60, 40
+FOLEGO, LENTO = 12, 10  # se a média dos últimos 12 lotes passa de 10 segundos (o normal é 2), para até a noite seguinte
 CHEIO = 900e6           # a hospedagem gratuita aceita 1 GB por site: antes disso, o acervo para de crescer e avisa
 UFS = " ".join(REGIOES.values()).split()
 
@@ -103,11 +104,13 @@ def _pede(leitor, codigos):
 
 
 def rodada(leitor, dados, pasta, minutos=50, megas=35, avisa=print, relogio=time.monotonic, vez=None):
+    """Uma pergunta por vez, sempre. Se o Sicar começa a demorar, a noite acaba ali: quem trabalha nele vem primeiro."""
     os.makedirs(pasta, exist_ok=True)
     fim, filas = relogio() + minutos * 60, fila(dados)
     acervos = {uf: abrir(pasta, uf) for uf in filas}
     carga = max((_carga(x) for d in acervos.values() for x in d.values()), default="")
     novos, dificeis, seguidos, parou, mexeu = Counter(), [], 0, "a fila acabou", set()
+    ritmo = deque(maxlen=FOLEGO)       # quanto demoraram os últimos lotes
     ja = sum(os.path.getsize(os.path.join(pasta, x)) for x in os.listdir(pasta) if x.startswith("verde-"))
     for grupo, uf, cods in ordem(filas, acervos, carga, int(time.time() // 86400) if vez is None else vez):
         if relogio() > fim or leitor.bytes > megas * 1e6:
@@ -116,12 +119,14 @@ def rodada(leitor, dados, pasta, minutos=50, megas=35, avisa=print, relogio=time
         if grupo < 2 and ja + leitor.bytes > CHEIO:
             parou = "o acervo chegou ao tamanho máximo do site"
             break
+        t = relogio()
         try:
             c, x, f = _pede(leitor, cods)
         except FonteRecusou as e:
             parou = f"pediram para parar: {e}"
             break
         dificeis += f
+        ritmo.append(relogio() - t)
         seguidos = seguidos + 1 if not x else 0
         if seguidos == 3:
             parou = "três lotes seguidos sem resposta"
@@ -130,6 +135,9 @@ def rodada(leitor, dados, pasta, minutos=50, megas=35, avisa=print, relogio=time
             acervos[uf][cod] = json.dumps([cod, c or time.strftime("%Y-%m-%d"), v["em"], v["c"]], ensure_ascii=False, separators=(",", ":"))
         novos[grupo] += len(x)
         mexeu.add(uf)
+        if len(ritmo) == FOLEGO and sum(ritmo) > LENTO * FOLEGO:
+            parou = "o Sicar estava lento"
+            break
     for uf in sorted(mexeu):
         gravar(pasta, uf, acervos[uf])
     r = {"em": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "novos": [novos[k] for k in range(3)], "pedidos": leitor.pedidos, "bytes": leitor.bytes, "dificeis": dificeis[:50], "parou": parou, "mexeu": sorted(mexeu),
