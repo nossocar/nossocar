@@ -1,15 +1,42 @@
-# A prova de carga, só quando alguém pede. O resultado sai no registro da execução e vai à mão para web/carga.json, com o endereço dela.
+# A prova de carga, só quando alguém pede. Cinco máquinas começam cada degrau na mesma hora. O resultado sai no registro da execução e vai à mão
+# para web/carga.json, com o endereço dela.
 name: Prova de carga
 on: workflow_dispatch
 permissions:
   contents: read
+concurrency: carga
 jobs:
-  carga:
+  hora:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 2
+    outputs:
+      inicio: ${{ steps.h.outputs.inicio }}
+    steps:
+      - id: h
+        run: echo "inicio=$(( $(date +%s) + 150 ))" >> "$GITHUB_OUTPUT"
+  parte:
+    needs: hora
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { maquina: [1, 2, 3, 4, 5] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: python ferramentas/carga.py > carga.json
+      - run: python ferramentas/carga.py parte ${{ matrix.maquina }} ${{ needs.hora.outputs.inicio }} > parte-${{ matrix.maquina }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: "parte-${{ matrix.maquina }}", path: "parte-*.json", retention-days: 14 }
+  junta:
+    needs: parte
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "parte-*", merge-multiple: true }
+      - run: python ferramentas/carga.py junta parte-*.json > carga.json
       - run: cat carga.json

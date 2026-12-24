@@ -1223,3 +1223,16 @@ def test_comprovante_selado_se_confere_sozinho():
         x = json.loads(json.dumps(c))
         muda(x)
         assert not comprovante_ok(x)
+
+
+def test_prova_de_carga_so_soma_o_degrau_que_todas_as_maquinas_fizeram_juntas():
+    import importlib.util
+    s = importlib.util.spec_from_file_location("carga", os.path.join(os.path.dirname(__file__), "..", "ferramentas", "carga.py"))
+    c = importlib.util.module_from_spec(s)
+    s.loader.exec_module(c)
+    um = lambda q, t0, ts, erros=(): {"pessoas": q, "feitos": [[t, True] for t in ts], "erros": list(erros), "bytes": 5e6, "comeco": t0, "fim": t0 + c.SEGUNDOS + 1, "pontos": ["IAD"]}
+    a = {"feito": "2026-12-24T21:00:00Z", "api": None, "cru": [um(25, 0, [.1, .2]), um(50, 90, [.1, .2]), um(100, 180, [.1])]}
+    b = {"feito": "2026-12-24T21:00:09Z", "api": {"consultas": 40}, "cru": [um(25, 0, [.3, .9]), um(50, 120, [.3]), um(100, 180, [.5], [429])]}
+    r = c.junta([a, b])
+    assert [(x["pessoas"], x["consultas"], x["metade_ms"], x["pior_ms"]) for x in r["site"]] == [(50, 4, 300, 900), (200, 2, 500, 500)]     # o do meio começou meio minuto depois na segunda
+    assert r["site"][1]["erros"] == {"429": 1} and r["maquinas"] == 2 and r["feito"].endswith("09Z") and r["api"] == {"consultas": 40}
