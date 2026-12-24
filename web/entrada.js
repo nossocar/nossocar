@@ -54,7 +54,7 @@ const v = { lo: 26, la: 4, mpp: 14000, inc: 8, ox: 0, oy: 0, torre: 1 }; let arr
 let modo = "abrindo", anima = null, varre = null, corte = 0, tracado = 1, sujo = true, rodando = false, ultimo = 0, inicio = 0, mexendo = 0;
 let cena = null;            // o que está desenhado no chão: {tipo: "imovel" ou "municipio", ...}
 /* no celular a folha cobre a parte de baixo: ali o mapa não é pedido nem pintado */
-const aVista = () => largo || !corpo.classList.contains("folha-aberta") ? H : Math.ceil(livre()[3]) + 22, saltos = () => largo ? [6, 4, 2, 0] : [5, 2, 0];
+const aVista = () => largo || !corpo.classList.contains("folha-aberta") ? H : Math.ceil(livre()[3]) + 22, saltos = () => largo ? [6, 4, 2, 0] : [7, 5, 2, 0];      // a mais larga cobre a tela inteira na troca do globo pela foto
 const livre = () => largo ? [0, 0, W - Math.min(520, W * .42) - 24, H] : [0, 0, W, H * .43];
 const casa = () => largo ? { lo: -53.5, la: -14.5, mpp: .86 * 6378137 / H / Math.cos(14.5 * Math.PI / 180), inc: 40, ox: W * .2, oy: H * .05, torre: 1 } : { lo: -54, la: -14, mpp: Math.max(.82 / W, .62 / H) * 6378137 / Math.cos(14 * Math.PI / 180), inc: 30, ox: 0, oy: -H * .22, torre: 1 };
 /* enquadra uma caixa [oeste, sul, leste, norte] na parte livre da tela */
