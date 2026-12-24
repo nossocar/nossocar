@@ -1,1 +1,62 @@
-{"formato":1,"site":[]}
+{
+ "formato": 1,
+ "feito": "2026-12-24T01:40:03Z",
+ "de": "um computador do GitHub nos Estados Unidos",
+ "segundos": 45,
+ "pausa": [
+  10,
+  20
+ ],
+ "site": [
+  {
+   "pessoas": 25,
+   "consultas": 67,
+   "certas": 67,
+   "por_minuto": 89,
+   "metade_ms": 339,
+   "95_de_100_ms": 548,
+   "pior_ms": 589,
+   "mb": 27,
+   "erros": {}
+  },
+  {
+   "pessoas": 50,
+   "consultas": 139,
+   "certas": 139,
+   "por_minuto": 184,
+   "metade_ms": 283,
+   "95_de_100_ms": 656,
+   "pior_ms": 761,
+   "mb": 55,
+   "erros": {}
+  },
+  {
+   "pessoas": 100,
+   "consultas": 282,
+   "certas": 282,
+   "por_minuto": 373,
+   "metade_ms": 277,
+   "95_de_100_ms": 523,
+   "pior_ms": 741,
+   "mb": 111,
+   "erros": {}
+  }
+ ],
+ "api": {
+  "consultas": 40,
+  "certas": 40,
+  "metade_ms": 434,
+  "95_de_100_ms": 919,
+  "pior_ms": 1827
+ },
+ "mb": 193,
+ "execucao": "https://github.com/nossocar/nossocar/actions/runs/51483778469",
+ "sem_pausa": {
+  "pessoas": 10,
+  "segundos": 15,
+  "consultas": 387,
+  "certas": 387,
+  "por_minuto": 1499,
+  "execucao": "https://github.com/nossocar/nossocar/actions/runs/51481402127"
+ }
+}
