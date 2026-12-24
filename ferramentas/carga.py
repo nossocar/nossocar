@@ -31,21 +31,28 @@ AGENTE = {"User-Agent": "NossoCAR-prova-de-carga (+https://github.com/nossocar/n
 
 class Pessoa:
     def __init__(self, base):
-        self.u, self.c, self.pontos = urlparse(base), None, set()
+        self.u, self.c, self.pontos, self.repetidas = urlparse(base), None, set(), []
 
     def pega(self, caminho):
+        """Como a página: se o servidor falhar, pede mais uma vez meio segundo depois. O corte por excesso (429) não se repete."""
         for vez in (0, 1):
+            if vez:
+                time.sleep(.5)
             try:
                 self.c = self.c or http.client.HTTPSConnection(self.u.netloc, timeout=30)
                 self.c.request("GET", self.u.path + caminho, headers=AGENTE)
                 r = self.c.getresponse()
                 b = r.read()
                 self.pontos.add((r.headers.get("X-Served-By") or "").split(",")[-1].strip()[-3:])       # a cidade da rede de entrega que respondeu
+                if r.status >= 500 and not vez:
+                    self.repetidas.append(r.status)
+                    continue
                 return r.status, b, gzip.decompress(b) if r.headers.get("Content-Encoding") == "gzip" else b
             except (OSError, http.client.HTTPException):
                 self.c = None
                 if vez:
                     return 0, b"", b""
+                self.repetidas.append(0)
 
 
 def imovel(p, alvo):
@@ -89,14 +96,14 @@ def roda(maquina=0, inicio=None):
     """Um degrau por vez. Com hora marcada, espera por ela; o degrau que já passou fica de fora, para não contar como junto o que não foi."""
     alvos, total, cru = alvos_de(maquina), 0, []
     for d, quantas in enumerate(DEGRAUS):
-        if total > TETO * .6 or cru and cru[-1]["erros"]:
+        if total > TETO * .6 or cru and (429 in cru[-1]["erros"] or len(cru[-1]["erros"]) > .02 * len(cru[-1]["feitos"])):
             break
         if inicio:
             falta = inicio + d * PASSO - time.time()
             if falta < 0:
                 continue
             time.sleep(falta)
-        trava, feitos, bytes_, erros, vez, pontos, comeco = threading.Lock(), [], [0], [], [0], set(), time.time()
+        trava, feitos, bytes_, erros, vez, pontos, de_novo, comeco = threading.Lock(), [], [0], [], [0], set(), [], time.time()
         fim = comeco + SEGUNDOS
 
         def vive(k):
@@ -113,13 +120,15 @@ def roda(maquina=0, inicio=None):
                     bytes_[0] += b
                     erros.extend(e)
                     pontos.update(eu.pontos)
+                    de_novo.extend(eu.repetidas)
+                    eu.repetidas.clear()
                 time.sleep(max(0, min(meu.uniform(*PAUSA), fim - time.time())))
         fs = [threading.Thread(target=vive, args=(k,)) for k in range(quantas)]
         [f.start() for f in fs]
         [f.join() for f in fs]
         total += bytes_[0]
-        cru.append({"pessoas": quantas, "feitos": feitos, "erros": erros, "bytes": bytes_[0], "comeco": comeco, "fim": time.time(), "pontos": sorted(pontos - {""})})
-        print({k: v for k, v in degrau(feitos, erros, bytes_[0], quantas, cru[-1]["fim"] - comeco).items()}, cru[-1]["pontos"], file=sys.stderr)
+        cru.append({"pessoas": quantas, "feitos": feitos, "erros": erros, "bytes": bytes_[0], "comeco": comeco, "fim": time.time(), "pontos": sorted(pontos - {""}), "de_novo": de_novo})
+        print({k: v for k, v in degrau(feitos, erros, bytes_[0], quantas, cru[-1]["fim"] - comeco).items()}, cru[-1]["pontos"], "de novo", de_novo, file=sys.stderr)
         if not inicio:
             time.sleep(10)
     return cru
@@ -148,7 +157,7 @@ def junta(partes):
             print(f"{quantas} por máquina ficou de fora: {len(d)} de {len(partes)} máquinas", file=sys.stderr)
             continue
         site.append({**degrau([f for c in d for f in c["feitos"]], [e for c in d for e in c["erros"]], sum(c["bytes"] for c in d), quantas * len(d),
-                              max(c["fim"] for c in d) - min(c["comeco"] for c in d)), "maquinas": len(d)})
+                              max(c["fim"] for c in d) - min(c["comeco"] for c in d)), "maquinas": len(d), "de_novo": sum(len(c["de_novo"]) for c in d)})
     return {"formato": 2, "feito": max(p["feito"] for p in partes), "maquinas": len(partes), "pontos": sorted({x for p in partes for c in p["cru"] for x in c["pontos"]}), "segundos": SEGUNDOS, "pausa": PAUSA,
             "site": site, "api": next((p["api"] for p in partes if p.get("api")), None), "mb": round(sum(c["bytes"] for p in partes for c in p["cru"]) / 1e6)}
 

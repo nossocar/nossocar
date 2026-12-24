@@ -289,3 +289,12 @@ test("cada fato diz de onde vem e de quando é, sem inventar data que falta", ()
   const R = require("../web/resposta.js"), r = { codigo: "RR", sit: "AT", porte: 3, ibama: "2026-12-23", temas: [5e4, 5e4, 5e4, 39600, 800], prodes: [[0, [2020, 90000]]], acima: true, oficial: 0, areas: [], alem: 0, floresta: 9e4, recompor: 900, semApp: false };
   for (const [t] of C.conferidos(r)) assert.match(C.origem(t, F), /\d{4}/, t); for (const k in R.ESTRANHO) assert.equal(C.origem(R.ESTRANHO[k][0], F), "Sicar, lido em 23/12/2026");
 });
+
+test("arquivo que o servidor falhou em entregar é pedido mais uma vez, e só uma", async () => {
+  const faz = (respostas, rede = false) => { const pedidos = []; return [pedidos, N.segundaChance(async u => { pedidos.push(u); const x = respostas[pedidos.length - 1]; if (x === 0) throw TypeError("rede"); return { status: x } }, "https://a.io", 1, () => rede)] };
+  for (const [respostas, fim, quantos, u = "d/1.json", o] of [[[200], 200, 1], [[503, 200], 200, 2], [[0, 200], 200, 2], [[503, 503, 200], 503, 2], [[404], 404, 1], [[429], 429, 1],
+    [[503], 503, 1, "https://b.io/x"], [[503, 200], 200, 2, "https://a.io/x"], [[503], 503, 1, "x", { method: "POST" }], [[503], 503, 1, "x", { signal: 1 }]]) {
+    const [p, busca] = faz(respostas); assert.equal((await busca(u, o)).status, fim); assert.equal(p.length, quantos, JSON.stringify([respostas, u, o]));
+  }
+  const [p, busca] = faz([0, 200], true); await assert.rejects(busca("x"), /rede/); assert.equal(p.length, 1);        // sem internet não espera
+});

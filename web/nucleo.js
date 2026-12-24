@@ -181,6 +181,14 @@ const Nucleo = (() => {
     for (const l of diario.split("\n")) { if (!l) continue; const x = JSON.parse(l); if (x.resultado !== "publicada" && x.resultado !== "sem_mudanca") continue; if (x.resultado === "publicada" && antes && antes >= corte) { pubs.add(x.publicacao); desde ||= antes } antes = ultima = x.data }
     return { pubs, desde: desde || (ultima && ultima > corte ? ultima : corte) };
   }
-  return { recentes, codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, quando, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, selar, conferirSelado, raizCredito, de64, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
+  /* Um arquivo do site que o servidor falhou em entregar é pedido mais uma vez, meio segundo depois. Sem internet, com prazo ou em outro endereço, vale o pedido como veio. */
+  const segundaChance = (busca, casa, espera = 500, semRede = () => navigator.onLine === false) => async (r, o) => {
+    const u = String(r?.url || r), so = o?.signal || (o?.method || r?.method || "GET") !== "GET" || /^\w+:/.test(u) && !u.startsWith(casa + "/");
+    if (so) return busca(r, o);
+    try { const x = await busca(r, o); if (x.status < 500) return x } catch (e) { if (semRede()) throw e }
+    await new Promise(f => setTimeout(f, espera)); return busca(r, o);
+  };
+  return { segundaChance, recentes, codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, quando, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, selar, conferirSelado, raizCredito, de64, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
 })();
+if (typeof document !== "undefined") window.fetch = Nucleo.segundaChance(window.fetch.bind(window), location.origin);
 if (typeof module !== "undefined") module.exports = Nucleo; else if (typeof Deno !== "undefined") globalThis.Nucleo = Nucleo;
