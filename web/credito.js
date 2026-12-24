@@ -75,6 +75,16 @@ const Credito = (() => {
     const p = r ? pontos(r).filter(x => x.quando) : [], d = p.find(x => /^\d/.test(x.quando));
     return [codigo, { fora: "não está na base", agora: "conferir agora", documento: "vai precisar de documento", saber: "bom saber", nada: "nada consta" }[grupo(r)], p.map(x => x.item).join(", "), p.map(x => x.titulo).concat(r?.semTemas ? "Terra indígena, quilombo e unidade de conservação ainda não conferidos" : []).join(" | "), d ? dia(d.quando) : "", r?.recompor ? (r.recompor / 1e4).toFixed(4).replace(".", ",") : ""].join(";");
   })).join("\r\n");
-  return { LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, conferidos, grupo, nomes, csv, ha, dia };
+  /* De onde vem cada fato, com a data daquela fonte. F: { lido, base, ibama, sicar, florestas, inpe }; a data que falta não é inventada. */
+  function origem(t, F) {
+    const d = (nome, v, liga = "de") => nome + (v ? /^\d{4}-\d\d-\d\d/.test(v) ? `, ${liga} ${dia(v)}` : `, ${liga} ${v}` : "");
+    if (/florestas? públicas?/i.test(t)) return d("Serviço Florestal Brasileiro, cadastro", F.florestas).replace("cadastro, de", "cadastro de");
+    if (/errubada/.test(t)) return d("Inpe, lista", F.inpe).replace("lista, de", "lista de");
+    if (/no Sicar|cadastro do CAR|erra indígena|nidade de conservação|erritório quilombola|quilombo|erras? da União|Beira de rio/.test(t)) return d("Sicar, cruzamento", F.sicar).replace("cruzamento, de", "cruzamento de");
+    if (/embargo/i.test(t)) return d("Ibama, lista", F.ibama).replace("lista, de", "lista de");
+    return F.lido ? d("Sicar", F.lido, "lido em") : d("Sicar, base", F.base).replace("base, de", "base de");
+  }
+  const datas = (cred, atual, man) => ({ lido: atual?.lido ? new Date(Date.parse(atual.lido) - 108e5).toISOString().slice(0, 10) : null, base: man?.data ?? null, ibama: cred?.total?.ibama_em ?? null, sicar: cred?.total?.carga ?? cred?.fontes?.sicar?.[0] ?? null, florestas: cred?.fontes?.florestas?.[0] ?? null, inpe: cred?.fontes?.lista_inpe?.[0] ?? null });
+  return { origem, datas, LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, conferidos, grupo, nomes, csv, ha, dia };
 })();
 if (typeof module !== "undefined") module.exports = Credito; else if (typeof Deno !== "undefined") globalThis.Credito = Credito;

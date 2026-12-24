@@ -278,3 +278,14 @@ test("diário: soma os estados, põe o embargo na frente e desenha os dois conto
   assert.equal(D.alcance(tres, ["PA"], {}), "Até agora, 3 estados de 27"); assert.equal(D.alcance(vinteESeis, ["BA"], { BA: "Bahia" }), "Os 27 estados, um sem mudança (Bahia)");
   assert.equal(D.alcance(tres, ["BA", "AC"], { BA: "Bahia", AC: "Acre" }), "Até agora, 5 estados de 27, 2 sem mudança (Bahia, Acre)");
 });
+
+test("cada fato diz de onde vem e de quando é, sem inventar data que falta", () => {
+  const C = require("../web/credito.js"), F = C.datas({ total: { ibama_em: "2026-12-23", carga: "2026-12-17" }, fontes: { florestas: ["2025/2", "x"], lista_inpe: ["2026-12-21", "x"] } }, { lido: "2026-12-24T01:30:00Z" }, { data: "2026-12-24" });
+  assert.equal(C.origem("Embargo do Ibama", F), "Ibama, lista de 23/12/2026"); assert.equal(C.origem("Embargo na lista do Ibama", F), "Ibama, lista de 23/12/2026"); assert.equal(C.origem("Um embargo encosta na divisa", F), "Ibama, lista de 23/12/2026");
+  for (const t of ["Terra indígena", "Área embargada, no Sicar", "Embargo, só no cadastro do CAR", "Terras da União", "Beira de rio ou nascente para recuperar"]) assert.equal(C.origem(t, F), "Sicar, cruzamento de 17/12/2026");
+  assert.equal(C.origem("Floresta pública sem destinação", F), "Serviço Florestal Brasileiro, cadastro de 2025/2"); assert.equal(C.origem("Vegetação derrubada", F), "Inpe, lista de 21/12/2026"); assert.equal(C.origem("Situação no cadastro", F), "Sicar, lido em 23/12/2026");
+  const S = C.datas(null, null, null); assert.equal(C.origem("Embargo do Ibama", S), "Ibama, lista"); assert.equal(C.origem("Situação no cadastro", S), "Sicar, base");
+  // todo item que a ficha mostra tem uma fonte com data
+  const R = require("../web/resposta.js"), r = { codigo: "RR", sit: "AT", porte: 3, ibama: "2026-12-23", temas: [5e4, 5e4, 5e4, 39600, 800], prodes: [[0, [2020, 90000]]], acima: true, oficial: 0, areas: [], alem: 0, floresta: 9e4, recompor: 900, semApp: false };
+  for (const [t] of C.conferidos(r)) assert.match(C.origem(t, F), /\d{4}/, t); for (const k in R.ESTRANHO) assert.equal(C.origem(R.ESTRANHO[k][0], F), "Sicar, lido em 23/12/2026");
+});

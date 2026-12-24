@@ -1,0 +1,29 @@
+# Abre cada tela num navegador de verdade e procura barreiras: WCAG 2.2 A e AA com o axe-core, mais teclado, tela estreita e texto espaçado.
+name: Acessibilidade
+on:
+  push:
+    branches: [main]
+    paths: [web/**, testes/acessibilidade.py, .github/workflows/acessibilidade.yml]
+  workflow_dispatch:
+concurrency: { group: acessibilidade, cancel-in-progress: true }
+permissions:
+  contents: read
+jobs:
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -q playwright==1.55.0
+      - run: cd /tmp && npm pack --silent axe-core@4.10.3 && tar xzf axe-core-4.10.3.tgz
+      - name: Montar o site como ele vai ao ar
+        run: |
+          git clone -q --depth 1 -b prodes "https://github.com/${{ github.repository }}" /tmp/prodes
+          for a in amazonia-extra embargos florestas; do cat /tmp/prodes/$a.gz.* > /tmp/prodes/$a.gz; done
+          mkdir -p /tmp/ar && python -m nossocar portal /tmp/ar/nossocar --prodes /tmp/prodes --dados https://${{ github.repository_owner }}.github.io
+      - name: Medir
+        run: |
+          python -m http.server 8099 -d /tmp/ar --bind 127.0.0.1 > /dev/null 2>&1 &
+          sleep 2; python -u testes/acessibilidade.py http://127.0.0.1:8099/nossocar/ --axe /tmp/package/axe.min.js --navegador chrome --dados https://${{ github.repository_owner }}.github.io --saida /tmp/acessibilidade.json

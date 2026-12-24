@@ -53,7 +53,7 @@
     ],
     "responses": {
      "200": {
-      "description": "Cadastro, achados, áreas protegidas, mudanças, desenho e fonte"
+      "description": "Cadastro, achados, áreas protegidas, mudanças e desenho. Cada achado e cada item conferido diz a fonte e a data dela"
      },
      "400": {
       "description": "Pedido fora do padrão; a mensagem diz como corrigir"

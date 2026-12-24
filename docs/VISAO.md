@@ -239,6 +239,8 @@ Preços consultados em 23/12/2026: [R2](https://developers.cloudflare.com/r2/pri
 - **O código guarda o primeiro cadastro.** Em 29 imóveis o código é de um estado e o registro está na base do vizinho. A busca nacional leva ao lugar certo.
 - **Cancelados.** O serviço ao vivo traz os cadastros cancelados; o arquivo do portal, não. Um cancelado que reaparece quando a fonte muda
   não é contado como cadastro novo. Os 2.835 que existiam em agosto e não vieram no arquivo de dezembro aparecem como "Cancelado, fora da base".
+  Em dezembro de 2026 o arquivo oficial mudou de formato e de regra. Conferimos em Goiás, em 24/12: a nossa leitura já segue a regra nova
+  (242.092 ativos e 1.400 pendentes) e ainda traz 2.920 cancelados que o arquivo não tem.
 - **O que a prova garante.** Que o registro é igual ao que foi publicado naquela data. Não garante que o cadastro original esteja certo.
 
 Detalhes em [docs/ARQUITETURA.md](ARQUITETURA.md). Licença AGPL-3.0.
