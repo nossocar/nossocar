@@ -307,7 +307,9 @@ async function irMunicipio({ uf, ibge }, eu) {
   const M = await buscando(municipio(uf, ibge), uf, eu, "Procurando…"); if (eu()) return; if (!M) { falhar("Este município não está na base publicada."); return }
   const { r, d, c, m } = M, mapas = d[`mapas/${ibge}.json`] || [], xs = r.x.filter(x => x != null).sort((a, b) => a - b), ys = r.y.filter(y => y != null).sort((a, b) => a - b), q = (l, p) => l[Math.floor((l.length - 1) * p)] / 1e5, cx = xs.length ? [q(xs, .01), q(ys, .01), q(xs, .99), q(ys, .99)] : [m.x - .2, m.y - .2, m.x + .2, m.y + .2];
   const X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, vias = { brasa: new Path2D(), sol: new Path2D(), ok: new Path2D() }, n = { brasa: 0, sol: 0, ok: 0 };
-  const itens = r.cod.map((k, i) => { const cod = N.codigo(ibge, k), x = c && C.achar(c, cod), g = GRUPO[C.grupo(x)] === "nao" ? "ok" : GRUPO[C.grupo(x)], pols = mapas[i] ? relativo(N.decodificar(mapas[i], 5), X0, Y0) : null; n[g]++; let b = null; if (pols) { b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of pols) for (const [a, e] of p[0]) { if (a < b[0]) b[0] = a; if (e < b[1]) b[1] = e; if (a > b[2]) b[2] = a; if (e > b[3]) b[3] = e } if (r.sit[i] !== 3) via(vias[g], pols) } return { cod, codigo: cod, r: x, g, pols: pols || [], cx: r.sit[i] !== 3 ? b : null, m2: r.area_m2[i] } });
+  const itens = r.cod.map((k, i) => { const cod = N.codigo(ibge, k), x = c && C.achar(c, cod), g = GRUPO[C.grupo(x)] === "nao" ? "ok" : GRUPO[C.grupo(x)]; n[g]++; return { cod, codigo: cod, r: x, g, pols: [], cx: null, m2: r.area_m2[i] } });
+  /* os desenhos vêm depois da resposta: em município grande são milhares, e a pessoa já está lendo */
+  const desenha = async () => { for (let i = 0; i < itens.length; i++) { if (i % 2000 === 1999) { await espera(0); if (eu()) return } if (!mapas[i]) continue; const t = itens[i], b = [Infinity, Infinity, -Infinity, -Infinity]; t.pols = relativo(N.decodificar(mapas[i], 5), X0, Y0); for (const p of t.pols) for (const [a, e] of p[0]) { if (a < b[0]) b[0] = a; if (e < b[1]) b[1] = e; if (a > b[2]) b[2] = a; if (e > b[3]) b[3] = e } if (r.sit[i] !== 3) t.cx = b } filtra() };
   const { pubs, desde } = N.recentes(M.E.diario, M.E.man.data), ana = R.analisados(d[`historico/${ibge}.json`], pubs), so = { recompor: false, ana: false }, conta = { recompor: 0, ana: 0 }; itens.forEach((t, i) => { t.i = i; t.ana = ana.has(t.cod); t.fora = false; if (t.r?.recompor) conta.recompor++; if (t.ana) conta.ana++ });
   /* os dois filtros que mais pedem a quem trabalha com o CAR: refaz os desenhos só com quem fica */
   const filtra = () => { for (const g in vias) vias[g] = new Path2D(); for (const t of itens) { t.fora = so.recompor && !t.r?.recompor || so.ana && !t.ana; if (!t.fora && t.cx) via(vias[t.g], t.pols) } marca(null); sujo = true };
@@ -327,7 +329,8 @@ async function irMunicipio({ uf, ibge }, eu) {
     $("#corpo [data-verdes]").onclick = e => { cena.verdes = !cena.verdes; e.currentTarget.setAttribute("aria-pressed", cena.verdes); sujo = true; if (!cena.verdes) { nv.dataset.t = ""; nv.textContent = antes; return } if (v.mpp > Verde.PERTO && !anima) { const de = v.mpp, ate = Verde.PERTO * .6; animar(900, t => { v.mpp = de * (ate / de) ** vaivem(t); mexe() }) } };
     ligarBaixar(`nossocar-${uf}-${Pergunta.limpa(m.nome).replace(/[^a-z0-9]+/g, "-")}${so.recompor ? "-recompor" : ""}`, async () => { const regs = registros(M); return itens.filter(t => cena.ligados?.[t.g] && !t.fora).map(t => paraArquivo(M, regs.get(t.cod), t.r, t.ana)) }); $("#corpo [data-uf]").onclick = () => ir({ tipo: "estado", uf });
   };
-  responde(); voar(longe(), { noChao: true, fim: () => { if (eu()) return; poeModo("municipio", "folha-aberta"); op = 1; sujo = true } });
+  responde(); await espera(30); if (eu()) return; await desenha(); if (eu()) return;
+  voar(longe(), { noChao: true, fim: () => { if (eu()) return; poeModo("municipio", "folha-aberta"); op = 1; sujo = true } });
 }
 
 /* ---------- um estado: a situação de cada município ---------- */
