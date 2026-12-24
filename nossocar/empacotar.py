@@ -13,7 +13,7 @@ import shutil
 import urllib.request
 from datetime import date, timedelta
 
-from . import geo
+from . import geo, novidades
 from .modelo import SIGLA, etapa, na_fila
 
 LOTE = 4_000_000
@@ -190,6 +190,8 @@ def estado(origem, destino):
         shutil.copyfile(p, os.path.join(b, "credito.json"))
         cel = json.load(open(os.path.join(v1, "onde.json"), encoding="utf-8"))["cel"]
         shutil.copyfile(os.path.join(v1, "onde.json"), os.path.join(b, "onde.json"))
+        if os.path.exists(os.path.join(v1, "novidades.json")):
+            shutil.copyfile(os.path.join(v1, "novidades.json"), os.path.join(b, "novidades.json"))
         if cel:             # a caixa do estado, em quadrados de 0,1 grau: diz se vale a pena procurar um ponto aqui
             r["onde"] = [min(q[0] for q in cel), min(q[1] for q in cel), max(q[0] for q in cel), max(q[1] for q in cel)]
         for i, m in enumerate(c["municipios"]):
@@ -215,6 +217,7 @@ def regiao(destino):
         l = luzes([(x["uf"], x["nomes"], json.load(open(p, encoding="utf-8"))) for x, p in tem])
         l["lido"] = min(x.get("lido") or x["data"] for x in r)         # a leitura mais antiga entre os estados: a promessa vale para todos
         _grava(os.path.join(destino, "luzes.json"), json.dumps(l, ensure_ascii=False, separators=(",", ":")), False)
+    novidades.juntar(destino, [x["uf"] for x in r])
     open(os.path.join(destino, ".nojekyll"), "w").close()
     peso = sum(os.path.getsize(os.path.join(p, f)) for p, _, fs in os.walk(destino) for f in fs)
     return [x["uf"] for x in r], peso

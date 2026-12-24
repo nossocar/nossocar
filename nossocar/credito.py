@@ -21,7 +21,7 @@ import os
 import shutil
 from concurrent.futures import ProcessPoolExecutor
 
-from . import geo
+from . import geo, novidades
 from .consulta import tabela
 from .modelo import AREA, ATU, CRI, GEOM, MOD, SIT, TIPO, sha
 from .prodes import ORDEM
@@ -658,4 +658,21 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=N
     gravar(os.path.join(v1, "onde.json"), json.dumps({"raiz": man["raiz"], "passo": ONDE, "cel": [[x, y, *v] for (x, y), v in sorted(onde.items())]}, separators=(",", ":")) + "\n")
     gravar(os.path.join(v1, "verde.txt"), "".join(f"{k} {c}\n" for k, c in sorted(x for i in ordem for x in res[i][1]["verde"])))
     gravar(os.path.join(v1, "credito.json"), json.dumps(c, ensure_ascii=False, separators=(",", ":")) + "\n")
+    novidades.gerar(v1, _emb, LADO, em_que_grupo(v1, bool(fr)))        # o diário do CAR, com os mesmos mapas ainda na memória
     return c
+
+
+def em_que_grupo(v1, ibama):
+    """Diz o grupo (empacotar.grupo) de um imóvel pelo arquivo do município, lido uma vez só. None se ele não está na base."""
+    from .empacotar import grupo
+    lidos = {}
+
+    def f(ibge, cod):
+        if ibge not in lidos:
+            p = os.path.join(v1, "credito", ibge + ".json")
+            m = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"k": 10, "cod": "", "sit": "", "x": {}}
+            lidos[ibge] = m["k"], {m["cod"][i * m["k"]:(i + 1) * m["k"]]: s for i, s in enumerate(m["sit"])}, m["x"]
+        k, sit, x = lidos[ibge]
+        c = cod[11:11 + k]
+        return grupo(sit[c], x.get(c) or [0, 0, 0, 0], ibama) if c in sit else None
+    return f

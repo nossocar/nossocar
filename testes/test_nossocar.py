@@ -1049,3 +1049,34 @@ def test_acervo_da_reserva_legal(tmp_path, monkeypatch):
     assert r["novos"][2] == 901
     r = verde.rodada(Leitor(), "", str(tmp_path / "outro"), vez=0, megas=.00015, avisa=lambda t: None)
     assert r["parou"] == "acabou o limite da noite" and sum(r["novos"]) == 61
+
+
+def test_diario_diz_o_que_havia_na_terra_que_saiu(amb):
+    """Um contorno encolhe pela metade; um embargo cobre só a parte leste. O diário precisa dizer quanto do embargo ficou de fora, e não mudar mais aquele dia."""
+    from nossocar import novidades
+    s, im, g, roda, tmp, cfg = amb
+    roda()
+    novo = [dict(f) for f in im]
+    alvo = next(f for f in novo if f["geom"] and f["area"] > 5)
+    x0, y0, x1, y1 = -50.0, -27.0, -49.99, -26.99
+    caixa = lambda a, b: [[(a, y0), (b, y0), (b, y1), (a, y1), (a, y0)]]
+    alvo["geom"] = [list(p) for p in caixa(x0, x1)[0]]
+    s.usar(novo)
+    roda("2026-11-09")
+    depois = [dict(f) for f in novo]
+    a = next(f for f in depois if f["cod_imovel"] == alvo["cod_imovel"])
+    a["geom"] = [list(p) for p in caixa(x0, (x0 + x1) / 2)[0]]
+    s.usar(depois)
+    roda("2026-11-10")
+    v1 = str(tmp / "a" / "v1")
+    peca = caixa(x0 + .004, x1)
+    ind = {}
+    credito._guarda(ind, 0, peca)
+    dias = novidades.gerar(v1, ind, credito.LADO)
+    hoje, area = dias[0], geo.area([caixa(x0, x1)])
+    assert [d["data"] for d in dias] == ["2026-11-10", "2026-11-09"] and hoje["de"] == "2026-11-09"
+    linha = next(x for x in hoje["fora"] if x[0] == alvo["cod_imovel"])
+    assert abs(linha[2] / area - .5) < .01 and abs(linha[3] / area - .1) < .01 and abs(linha[8] / area - .5) < .01        # saiu metade, toda embargada; ficou um décimo
+    assert hoje["embargo"][0] == 1 and hoje["redesenho"][0] >= 1 and hoje["embargo_entrou"] == [0, 0]
+    # A lista do Ibama muda amanhã, mas o que o diário disse hoje continua igual.
+    assert novidades.gerar(v1, {}, credito.LADO) == dias

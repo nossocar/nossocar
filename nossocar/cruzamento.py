@@ -82,11 +82,17 @@ def cruzar(antes, depois, linhas=400):
     x0, y0, x1, y1 = geo.limites(antes + depois)
     perto = {k for i in range(math.floor(x0 / CELULA), math.floor(x1 / CELULA) + 1)
              for j in range(math.floor(y0 / CELULA), math.floor(y1 / CELULA) + 1) for k in ind.get((i, j), ())}
-    perto = [pols[k] for k in sorted(perto) if pols[k][1] <= x1 and pols[k][3] >= x0 and pols[k][2] <= y1 and pols[k][4] >= y0]
+    return medir(antes, depois, [pols[k] for k in sorted(perto) if pols[k][1] <= x1 and pols[k][3] >= x0 and pols[k][2] <= y1 and pols[k][4] >= y0], linhas)[:3]
+
+
+def medir(antes, depois, perto, linhas=400):
+    """A conta, por varredura: `perto` são peças (ano ou termo, x0, y0, x1, y1, anéis). Devolve os m² das peças na terra que saiu do contorno, na que
+    entrou, o que apareceu na terra que saiu e os m² que continuam dentro."""
     if not perto:
-        return 0, 0, []
+        return 0, 0, [], 0
+    x0, y0, x1, y1 = geo.limites(antes + depois)
     a, d = ([anel for p in q for anel in p] for q in (antes, depois))
-    passo, fora, dentro, anos = (y1 - y0) / linhas, 0.0, 0.0, {}
+    passo, fora, dentro, ficou, anos = (y1 - y0) / linhas, 0.0, 0.0, 0.0, {}
     for i in range(linhas):
         y = y0 + (i + .5) * passo
         s = [(p[0], t) for p in perto if p[2] <= y <= p[4] for t in [_trechos(p[5], y)] if t]
@@ -98,11 +104,12 @@ def cruzar(antes, depois, linhas=400):
         junto = _une([t for _, v in s for t in v])
         fora += k * _comum(saiu, junto)
         dentro += k * _comum(entrou, junto)
+        ficou += k * _comum(td, junto)
         for ano, t in s:
             v = k * _comum(saiu, t)
             if v:
                 anos[ano] = anos.get(ano, 0) + v
-    return round(fora), round(dentro), sorted(x for x, v in anos.items() if v > 100)
+    return round(fora), round(dentro), sorted(x for x, v in anos.items() if v > 100), round(ficou)
 
 
 MINIMO = 1000           # m²: abaixo de 0,1 ha a diferença pode ser só de escala entre os mapas
