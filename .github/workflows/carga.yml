@@ -1,0 +1,15 @@
+# A prova de carga, só quando alguém pede. O resultado sai no registro da execução e vai à mão para web/carga.json, com o endereço dela.
+name: Prova de carga
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  carga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: python ferramentas/carga.py > carga.json
+      - run: cat carga.json

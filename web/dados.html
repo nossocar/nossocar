@@ -77,6 +77,12 @@ td:first-child{white-space:nowrap}
   <pre id="codigo"></pre>
   <p style="margin-top:12px">São até 60 pedidos por minuto. A API não guarda quem consulta nem o que foi consultado, só o total de pedidos e de bytes do dia. No endereço da reserva legal, o imóvel pedido fica guardado, sem dizer quem pediu.</p>
 
+  <h2>O que mudou, dia por dia</h2>
+  <p>O <a href="diario.html">diário do CAR</a> também sai em arquivo, um por região e por dia. O primeiro endereço lista os dias e o segundo traz cada estado: cadastros novos, contornos refeitos, mudanças de situação, análises e a terra com embargo ou derrubada que ficou de fora.</p>
+  <pre>https://nossocar.github.io/dados-norte/novidades.json
+https://nossocar.github.io/dados-norte/novidades/2026-12-23.json</pre>
+  <p style="margin-top:12px">As regiões são <code>norte</code>, <code>nordeste</code>, <code>centro-oeste</code>, <code>sudeste</code> e <code>sul</code>. As áreas vêm em metros quadrados, e os contornos em miniatura usam o formato Encoded Polyline com 5 casas.</p>
+
   <h2>Baixar sem programar</h2>
   <p>Abra um imóvel, um município ou a sua lista no <a href="./">mapa</a> e toque em “Baixar”. O arquivo sai só com o que está à mostra, em GeoPackage, Shapefile, KML, GeoJSON ou planilha, e é montado no seu aparelho.</p>
 

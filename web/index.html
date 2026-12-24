@@ -75,8 +75,8 @@ h1{font-size:clamp(46px,6.1vw,92px)}
 .cursor-fino #dica{pointer-events:none}.cursor-fino #dica u{display:none}
 
 /* ferramentas */
-#abre-menu{position:fixed;right:var(--margem);top:32px;transition:opacity .45s,visibility .45s}
-body:not(.casa) #abre-menu{opacity:0;visibility:hidden}
+#topo{position:fixed;right:var(--margem);top:32px;display:flex;gap:10px;transition:opacity .45s,visibility .45s}#topo a{text-decoration:none;color:inherit;display:flex;align-items:center}#topo .curto{display:none}
+body:not(.casa) #topo{opacity:0;visibility:hidden}
 #menu{border:0;padding:0;margin:0 0 0 auto;width:min(520px,100vw);height:100dvh;max-height:none;max-width:none;background:var(--papel);color:var(--tinta);color-scheme:light}
 #menu::backdrop{background:rgba(5,15,20,.6)}
 #menu>div{padding:26px 32px 36px}
@@ -199,7 +199,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
  #entrada{padding:calc(14px + env(safe-area-inset-top)) 22px calc(16px + env(safe-area-inset-bottom));justify-content:flex-end;gap:12px}
  #entrada::before{background:linear-gradient(0deg,rgba(5,15,20,.96) 46%,rgba(5,15,20,.72) 58%,transparent 72%)}
  .marca{position:absolute;top:calc(12px + env(safe-area-inset-top));left:22px}
- #abre-menu{right:16px;top:calc(12px + env(safe-area-inset-top));padding:7px 12px}
+ #topo{right:16px;top:calc(12px + env(safe-area-inset-top));gap:8px}#topo .contorno{padding:7px 12px}#topo .longo{display:none}#topo .curto{display:inline}
  #menu>div{padding:14px 22px 30px}
  h1{font-size:clamp(38px,12vw,56px)}
  #busca{margin-top:14px}
@@ -227,7 +227,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
  .no-chao #credito{display:block;left:14px;bottom:calc(57% + 6px);max-width:44vw;font-size:10px;line-height:1.25}
 }
 @media (max-width:859px) and (max-height:740px){#contagem span{display:none}h1{font-size:38px}}
-@media (max-height:760px) and (min-width:860px){#entrada{padding-top:22px;padding-bottom:20px}#abre-menu{top:22px}#busca{margin-top:18px}h1{font-size:62px}}
+@media (max-height:760px) and (min-width:860px){#entrada{padding-top:22px;padding-bottom:20px}#topo{top:22px}#busca{margin-top:18px}h1{font-size:62px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 </style>
 </head>
@@ -252,7 +252,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
   </div>
   <p id="contagem"><b id="n">0</b> imóveis têm embargo do Ibama que ainda não aparece no cadastro. <span>Cada luz é um lugar com esses imóveis. Quanto mais alta, mais imóveis.</span><a id="fresco" href="funcionamento.html" hidden></a></p>
 </main>
-<button id="abre-menu" class="contorno" type="button">Ferramentas</button>
+<nav id="topo"><a class="contorno" href="diario.html"><span class="longo">O que mudou hoje</span><span class="curto">Diário</span></a><button id="abre-menu" class="contorno" type="button">Ferramentas</button></nav>
 <button id="dica" type="button" hidden></button>
 <p id="lugar" role="status"></p>
 
@@ -272,6 +272,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
   <button class="fecha" type="button">Fechar</button>
   <h2 id="menu-t">Ferramentas</h2>
   <label for="menu-uf">Estado<select id="menu-uf"></select></label>
+  <a href="o-que-faz.html"><b>O que já funciona</b><span>Cada coisa que o site faz, com um botão para testar</span></a>
   <h3>Tenho um imóvel</h3>
   <a href="painel.html#credito"><b>Crédito rural</b><span>O que o banco vai olhar antes de emprestar</span></a>
   <a href="painel.html#guia"><b>O CAR em poucas palavras</b><span>O que significa cada situação</span></a>
@@ -280,7 +281,8 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
   <a href="#" id="menu-lista"><b>Abrir uma planilha</b><span>Veja a situação de todos os códigos de uma vez</span></a>
   <h3>Fiscalizo ou pesquiso</h3>
   <a data-uf=""><b>Mapa em três dimensões</b><span>Todos os imóveis, com filtros por situação, tamanho e alerta</span></a>
-  <a data-uf="#mudancas"><b>Mudanças</b><span>O que mudou no cadastro e a terra que saiu do desenho</span></a>
+  <a href="diario.html"><b>O que mudou no CAR</b><span>O diário do país, com a terra que saiu de cada contorno</span></a>
+  <a data-uf="#mudancas"><b>Mudanças de um estado</b><span>Cada publicação, a película dos imóveis e os municípios parecidos</span></a>
   <a data-uf="#amostra"><b>Amostra</b><span>Um sorteio que ninguém escolhe e qualquer pessoa refaz</span></a>
   <a href="funcionamento.html"><b>Funcionamento</b><span>O calendário de cada dia em que o país inteiro foi lido</span></a>
   <a href="dados.html"><b>Dados e API</b><span>Baixar, consultar por programa e o que significa cada coluna</span></a>

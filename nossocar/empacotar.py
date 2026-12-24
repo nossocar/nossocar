@@ -231,7 +231,7 @@ def _junta(v1, nomes):
     return "{\n" + ",\n".join(partes) + "\n}\n"
 
 
-PAGINAS = ("index.html", "painel.html", "funcionamento.html", "dados.html")       # a entrada, para qualquer pessoa; o painel com todas as funções; o calendário das leituras
+PAGINAS = ("index.html", "painel.html", "diario.html", "o-que-faz.html", "funcionamento.html", "dados.html")
 
 
 def _marcar(destino, marca):

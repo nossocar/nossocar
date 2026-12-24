@@ -15,8 +15,8 @@ from . import cruzamento, geo
 from .modelo import DESENHO, GEOM, etapa
 from .publicar import gravar, ler_particoes
 
-FORMATO, DIAS, LISTA = 2, 90, 15       # versão do cálculo, publicações guardadas e imóveis citados em cada lista
-DESENHOS = 6                           # quantos imóveis da lista levam o contorno de antes e o de agora, em miniatura
+FORMATO, DIAS, LISTA = 3, 90, 40       # versão do cálculo, publicações guardadas e imóveis citados em cada lista
+DESENHOS = 8                           # quantos imóveis da lista levam o contorno de antes e o de agora, em miniatura
 MINIMO = 5000                          # m²: menos de meio hectare pode ser só diferença de escala entre os mapas
 
 
@@ -68,8 +68,8 @@ def _publicacao(num, man, de, eventos, contornos, satelite, nomes, ind, lado, gr
     # O cadastro novo que já nasce com alguma coisa para conferir, pelas mesmas regras da resposta do site.
     g = [(m2, ibge, c, grupo_de(ibge, c)) for ibge, c, m2 in novos]
     r["novos"] = {"conferir": sum(x[3] == 0 for x in g), "documento": sum(x[3] == 1 for x in g),
-                  "lista": [[c, nomes.get(i, i), m2] for m2, i, c, k in sorted(g, key=lambda x: (-x[0], x[2])) if k == 0][:LISTA]}
-    r["parados"] = sorted(parados)[:LISTA]
+                  "lista": [[c, nomes.get(i, i), m2] for m2, i, c, k in sorted(g, key=lambda x: (-x[0], x[2])) if k == 0][:15]}
+    r["parados"] = sorted(parados)[:15]
     # Contornos: quanto saiu, quanto entrou, e o que havia na terra que saiu. [código, município, embargo que saiu, embargo que ficou, derrubada que saiu,
     # anos da derrubada, área antes, área depois, terra que saiu, [contorno de antes, de agora]]
     r["redesenho"] = [len(contornos), sum(x[6] for x in contornos), sum(x[7] for x in contornos)]
@@ -96,7 +96,7 @@ def _publicacao(num, man, de, eventos, contornos, satelite, nomes, ind, lado, gr
         a, d = (geo.decodificar(v) if v else [] for v in par[x[0]])
         x0, y0, x1, y1 = geo.limites(a + d)
         x.append([miniatura(v, max(x1 - x0, y1 - y0) / 150) for v in (a, d)])
-    r["municipios"] = [[nomes.get(i, i), i, n] for i, n in sorted(muns.items(), key=lambda x: (-x[1], x[0]))[:LISTA]]
+    r["municipios"] = [[nomes.get(i, i), i, n] for i, n in sorted(muns.items(), key=lambda x: (-x[1], x[0]))[:15]]
     return r
 
 

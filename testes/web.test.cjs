@@ -241,3 +241,16 @@ test("reserva legal e APP: as mesmas camadas na página e no servidor, e os peda
   assert.deepEqual([g.reserva.m2, g.reserva.cerca, g.app.m2, g.app.cerca, V.lista(g.app.tipos)], [5000, false, 150, true, "vereda e banhado"]); assert.equal(V.grupos({ camadas: [] }, N.decodificar).reserva, null);
   const u = new URL(V.figura("app", [0, 0, 1, 1], 512, 512, "SC-4209102-0123456789ABCDEF0123456789ABCDEF")); assert.equal(u.searchParams.get("cql_filter").split(";").length, u.searchParams.get("layers").split(",").length);
 });
+test("o que mudou num cadastro: junta o dia, diz a derrubada na terra que saiu e não repete a área", () => {
+  const R = require("../web/resposta.js"), c = "SC-4209102-A", dias = new Map([[2, "2026-12-22"], [3, "2026-12-23"]]);
+  const h = R.historia(c, [[2, c, "situacao", "PE", "AT"], [3, c, "area", 5e6, 2e6], [3, c, "condicao", "Em análise", "Aguardando análise"], [3, "SC-4209102-B", "novo", null, 1]], [[3, "x", 5e6, 3e6, 50]], [[c, 3, 2e6, 0, [2010, 2022], 3e6]], dias);
+  assert.deepEqual(h.map(x => x.dia), ["2026-12-23", "2026-12-22"]); assert.equal(h[0].textos.length, 2);
+  assert.equal(h[0].textos[0], "O contorno mudou: saíram 300 hectares. Na terra que saiu, o satélite viu 200 hectares de derrubada entre 2010 e 2022."); assert.equal(h[1].textos[0], "A situação passou de Pendente para Ativo.");
+  assert.deepEqual(R.historia(c, [], [[1, "x", 1, 1, 1]], [], dias), [], "sem dia conhecido, não aparece");
+});
+test("diário: soma os estados, põe o embargo na frente e desenha os dois contornos", () => {
+  const D = require("../web/diario.js"), e = (uf, fora, mais) => ({ uf, data: "2026-12-23", de: "2026-12-22", novo: [2, 3e4], saiu: [0, 0], cancelado: [0, 0], situacao: { "PE>AT": 3 }, analisados: 1, sem_pendencia: 0, voltaram: 2, novos: { conferir: 1, documento: 0, lista: [] }, redesenho: [1, 5, 6], embargo: [0, 0], derrubada: [0, 0], fora_n: fora.length, fora, municipios: [["X", "1", 4]], ...mais });
+  const q = "_seK_seK_seK?_seK_seK~reQ~reQ", t = D.somar([e("PA", [["PA-1", "Portel", 0, 0, 9e5, [2010], 2e6, 1e6, 1e6]]), e("MT", [["MT-1", "Juína", 6e4, 0, 0, [], 3e6, 1e6, 2e6, [q, q]]], { de: "2026-12-20" }), e("PA", [])]);
+  assert.deepEqual([t.ufs.size, t.novo[0], t.mudaram, t.fora_n, t.de, t.fora[0].cod], [2, 6, 9, 2, "2026-12-20", "MT-1"]); assert.match(D.frase(t), /^6 cadastros novos, 3 contornos refeitos, 9 mudanças de situação e 3 cadastros analisados\.$/);
+  assert.equal(D.historia(t.fora[0]), "O imóvel passou de 300 hectares para 100 hectares. Na terra que saiu há 6 hectares com embargo do Ibama."); assert.match(D.selo(t.fora[0]), /class="emb"[^>]+M/); assert.equal(D.selo(t.fora[1]), "");
+});

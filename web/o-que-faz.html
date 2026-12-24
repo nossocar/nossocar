@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NossoCAR</title>
+<meta name="description" content="O que o NossoCAR já faz, o que ainda falta e como testar cada coisa.">
+<meta name="theme-color" content="#eff4f0">
+<link rel="icon" href="icone.svg">
+<style>
+@font-face{font-family:"Titulo";src:url(fontes/titulo.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"Texto";src:url(fontes/texto.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Texto";src:url(fontes/forte.woff) format("woff");font-weight:600;font-display:swap}
+:root{--papel:#eff4f0;--tinta:#0e2620;--tinta2:#49615a;--fio:#cfdcd5;--brasa:#bb3118;--sol:#e59a1c;--mata:#17724a;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:400 17px/1.5 "Texto",system-ui,sans-serif;color:var(--tinta);background:var(--papel);-webkit-font-smoothing:antialiased}
+main{max-width:1080px;margin:0 auto;padding:28px clamp(20px,4.4vw,56px) 72px}
+a{color:inherit;text-underline-offset:3px}
+button,select{font:inherit;color:inherit;touch-action:manipulation}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sol);outline-offset:3px}
+.volta{display:inline-flex;align-items:center;min-height:44px;color:var(--tinta2);text-decoration:none}.volta:hover{color:var(--tinta)}
+h1,h2{font-family:"Titulo","Arial Narrow",sans-serif;font-weight:700;line-height:1;letter-spacing:-.012em;text-wrap:balance}
+h1{font-size:clamp(44px,7vw,84px);margin:20px 0 22px}
+h2{font-size:34px;margin-bottom:12px}
+p{max-width:66ch}
+.abre{font-size:20px;max-width:52ch}
+.botao{min-height:50px;border:0;border-radius:8px;background:var(--tinta);color:#fff;padding:0 22px;font-weight:600;margin-top:22px}.botao:hover{background:#17724a}.botao:disabled{opacity:.6;cursor:default}
+#placar{margin-top:14px;color:var(--tinta2);min-height:1.5em}
+section{margin-top:52px}
+section>h2{margin-bottom:4px}
+.lista{list-style:none;padding:0}
+.lista>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) 196px;gap:6px clamp(20px,3vw,44px);padding:20px 0;border-top:1px solid var(--fio);align-items:start}
+.lista h3{font-size:19px;font-weight:600;line-height:1.3;text-wrap:balance}
+.lista .falta{color:var(--tinta2);font-size:16px;margin-top:6px}
+.sit{display:inline-flex;align-items:center;gap:8px;margin-top:7px;font-size:16px;color:var(--tinta2)}
+.sit i{width:14px;height:14px;border-radius:4px;background:var(--mata)}.sit.parte i{background:linear-gradient(90deg,var(--sol) 50%,#fff 50%);border:1px solid var(--sol)}
+.ir{display:inline-flex;align-items:center;min-height:44px;border:1px solid #9bb0a8;border-radius:8px;background:#fff;padding:0 16px;text-decoration:none;white-space:nowrap;justify-self:end}.ir:hover{border-color:var(--tinta)}
+.prova{font-size:16px;margin-top:8px;font-weight:600;color:var(--mata)}.prova.ruim{color:var(--brasa)}.prova:empty{display:none}
+table{border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:9px 28px 9px 0;border-bottom:1px solid var(--fio);font-weight:400}thead th{color:var(--tinta2);font-size:15px;line-height:1.2;vertical-align:bottom}th:first-child{text-align:left}.rola{overflow-x:auto}
+.nota{color:var(--tinta2);font-size:16px;margin-top:14px}
+@media (max-width:820px){.lista>li{grid-template-columns:1fr;gap:10px}.ir{justify-self:start}th,td{padding-right:18px}}
+</style>
+</head>
+<body>
+<main>
+  <a class="volta" href="./">Voltar ao NossoCAR</a>
+  <h1>O que já funciona</h1>
+  <p class="abre">Treze coisas que uma consulta pública ao CAR precisa fazer. Aqui está a situação de cada uma, com o que ainda falta e um botão para você testar.</p>
+  <button class="botao" id="testar" type="button">Testar agora</button>
+  <p id="placar" role="status">Cinco conferências, feitas no seu aparelho em poucos segundos.</p>
+
+  <section><h2>Consultar</h2><ul class="lista">
+    <li data-prova="api"><div><h3>Perguntar por programa, sem baixar a base</h3><p class="sit"><i></i>Pronto</p></div><div><p>Uma API aberta devolve um imóvel, um ponto ou um município, com a resposta em palavras.</p><p class="falta">Aceita até 60 pedidos por minuto.</p><p class="prova"></p></div><a class="ir" href="dados.html">Abrir a API</a></li>
+    <li><div><h3>Filtrar antes de baixar</h3><p class="sit"><i></i>Pronto</p></div><div><p>Situação, tamanho, embargo, derrubada, terra indígena, beira de rio a recuperar e cadastro analisado no último mês. O arquivo sai só com o que ficou na tela.</p><p class="falta">O filtro de análise conta desde 22 de dezembro de 2026, quando o país inteiro começou a ser guardado.</p></div><a class="ir" href="./#sc-4200606">Filtrar um município</a></li>
+    <li><div><h3>Perguntar com as próprias palavras</h3><p class="sit parte"><i></i>Em parte</p></div><div><p>A busca entende frases como “pendentes com mais de 100 hectares em Santarém”, além de código, lugar, coordenada e lista.</p><p class="falta">Ela segue regras fixas. Ainda não conversa nem se liga a assistentes.</p></div><a class="ir" href="painel.html?uf=pa&amp;q=pendentes%20com%20mais%20de%20100%20hectares%20em%20Santar%C3%A9m">Ver esta pergunta</a></li>
+    <li><div><h3>Usar sem ser especialista</h3><p class="sit"><i></i>Pronto</p></div><div><p>A primeira linha diz se há problema. As outras dizem o que isso muda e quem precisa agir.</p></div><a class="ir" href="./#BA-2928901-7F6754275A5D4B478183B1C6A3E87C3F">Abrir um imóvel</a></li>
+  </ul></section>
+
+  <section><h2>Entender</h2><ul class="lista">
+    <li><div><h3>Classificar e agrupar</h3><p class="sit"><i></i>Pronto</p></div><div><p>Sete regras marcam o cadastro que tem algo estranho, três cores separam o que pede atenção e os municípios de perfil parecido formam grupos.</p><p class="falta">A sobreposição com vizinhos é uma estimativa por amostra de pontos, não a área exata.</p></div><a class="ir" href="./#pa">Ver os grupos no Pará</a></li>
+    <li><div><h3>Ver onde a fila parou</h3><p class="sit"><i></i>Pronto</p></div><div><p>Em cada estado e município: quem precisa agir agora, há quantos anos o cadastro espera e o que andou de um dia para o outro.</p><p class="falta">O Sicar informa quando o cadastro foi enviado, não quando entrou em cada etapa.</p></div><a class="ir" href="painel.html">Abrir o mapa da espera</a></li>
+    <li data-prova="diario"><div><h3>Saber o que mudou</h3><p class="sit"><i></i>Pronto</p></div><div><p>Um diário mostra, em cada dia, o que entrou, saiu, mudou de situação ou teve o contorno refeito, e o que havia na terra que ficou de fora.</p><p class="prova"></p></div><a class="ir" href="diario.html">Abrir o diário</a></li>
+    <li><div><h3>Aprender o que é o CAR</h3><p class="sit parte"><i></i>Em parte</p></div><div><p>Um guia curto explica cada situação, e cada coluna dos dados tem significado e fonte.</p><p class="falta">Faltam as leis e exemplos passo a passo.</p></div><a class="ir" href="painel.html#guia">Abrir o guia</a></li>
+  </ul></section>
+
+  <section><h2>Confiar</h2><ul class="lista">
+    <li data-prova="fresco"><div><h3>Estar em dia sem pesar no Sicar</h3><p class="sit"><i></i>Pronto</p></div><div><p>Todo dia, só o que mudou é lido. Uma vez por semana, tudo é conferido de novo.</p><p class="falta">Reserva legal e APP vêm do Sicar na hora em que alguém abre o imóvel, e ficam guardadas.</p><p class="prova"></p></div><a class="ir" href="funcionamento.html">Ver o calendário</a></li>
+    <li data-prova="prova"><div><h3>Mostrar o código e a prova</h3><p class="sit"><i></i>Pronto</p></div><div><p>O código é aberto, com licença MIT. Cada publicação tem uma impressão digital que o seu aparelho refaz, e uma autoridade de fora carimba a hora.</p><p class="falta">O programa ainda não tem versões numeradas.</p><p class="prova"></p></div><a class="ir" href="https://github.com/nossocar/nossocar" rel="noopener">Ver o código</a></li>
+    <li><div><h3>Proteger as pessoas</h3><p class="sit"><i></i>Pronto</p></div><div><p>Nenhum nome nem CPF entra na base. A lista de imóveis de um banco ou de uma prefeitura é conferida no aparelho dela, sem ser enviada.</p></div><a class="ir" href="painel.html?uf=sc#carteira">Testar com uma lista</a></li>
+  </ul></section>
+
+  <section><h2>Reaproveitar</h2><ul class="lista">
+    <li data-prova="base"><div><h3>Baixar os dados completos</h3><p class="sit parte"><i></i>Em parte</p></div><div><p>O país inteiro está em arquivos abertos, por estado e município, com cadastro, contorno, embargo, derrubada e áreas protegidas.</p><p class="falta">Falta um arquivo único por estado, pronto para análise.</p><p class="prova"></p></div><a class="ir" href="dados.html">Ver os endereços</a></li>
+    <li><div><h3>Seguir padrões abertos</h3><p class="sit parte"><i></i>Em parte</p></div><div><p>GeoPackage, GeoJSON, Shapefile, KML e planilha em SIRGAS 2000, com a API descrita em OpenAPI.</p><p class="falta">Ainda não há serviço de mapas no padrão OGC.</p></div><a class="ir" href="openapi.json">Ver a descrição</a></li>
+    <li id="aguenta"><div><h3>Aguentar muita gente</h3><p class="sit parte"><i></i>Em parte</p></div><div><p id="carga-frase">O site é feito de arquivos prontos, sem servidor para cair.</p><p class="falta">A hospedagem gratuita tem limite de tráfego por mês.</p></div><a class="ir" href="#carga" id="ver-carga" hidden>Ver a medição</a></li>
+  </ul></section>
+
+  <section id="carga" hidden><h2>Prova de carga</h2><p id="carga-como"></p><div class="rola"><table id="carga-t"><thead><tr><th scope="col">Pessoas ao<br>mesmo tempo</th><th scope="col">Consultas<br>por minuto</th><th scope="col">Certas</th><th scope="col">Metade em<br>até</th><th scope="col">95 de 100<br>em até</th></tr></thead><tbody></tbody></table></div><p class="nota" id="carga-nota"></p></section>
+</main>
+<script src="nucleo.js" defer></script>
+<script src="faz.js" defer></script>
+</body>
+</html>

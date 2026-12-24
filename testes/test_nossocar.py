@@ -527,7 +527,7 @@ def test_site_da_regiao(tmp_path):
     assert any("diferente do publicado" in e for e in verificar(str(pasta))[0])
     portal("web", str(tmp_path / "site"))
     casca = (tmp_path / "site/sw.js").read_text()
-    for nome, quantos in (("index.html", 12), ("painel.html", 10), ("dados.html", 4)):
+    for nome, quantos in (("index.html", 12), ("painel.html", 10), ("dados.html", 4), ("diario.html", 4), ("o-que-faz.html", 2)):
         pagina = (tmp_path / "site" / nome).read_text()
         versoes = re.findall(r'<script src="([a-z0-9]+\.js)\?v=([0-9a-f]{10})"(?: defer)?>', pagina)
         assert len(versoes) == quantos == len(re.findall(r"<script src=", pagina)) and "nossocar-brasil" in pagina
