@@ -17,8 +17,12 @@ const Verde = (() => {
     const p = `${b}${ibge}-${cod.slice(11, 11 + nivel[ibge])}.json.gz`, l = await junto(p, async () => { const r = await fetch(p); if (r.status === 404) return []; if (!r.ok) throw Error(r.status); return gz(r) }), x = l.find(q => q[0] === cod); return x && { carga: x[1], em: x[2], camadas: x[3] };
   }
   async function naHora(cod) {
-    const r = await fetch(`${FUNCAO}${cod}?forceFunctionRegion=sa-east-1`, { signal: AbortSignal.timeout(25000) }), j = await r.json(); if (!r.ok) throw Error(j.erro || r.status); return { carga: j.carga, em: j.em, camadas: j.c, antigo: !!j.antigo };
+    const r = await fetch(`${FUNCAO}${cod}?forceFunctionRegion=sa-east-1`, { signal: AbortSignal.timeout(25000) }), j = await r.json(); if (!r.ok) throw Object.assign(Error(j.erro || r.status), { fora: j.manutencao }); return { carga: j.carga, em: j.em, camadas: j.c, antigo: !!j.antigo };
   }
+  /* O governo às vezes tira o Sicar do ar, com aviso. Então dizemos isso, com a volta prevista, em vez de "tente de novo em um minuto". */
+  const MESES = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split(" ");
+  const aviso = m => `O Sicar está em manutenção${m.ate ? `, e o governo prevê a volta em ${+m.ate.slice(8, 10) === 1 ? "1º" : +m.ate.slice(8, 10)} de ${MESES[+m.ate.slice(5, 7) - 1]}, às ${+m.ate.slice(11, 13)}h${m.ate.slice(14, 16) === "00" ? "" : m.ate.slice(14, 16)}` : ""}.`;
+  let olhou = 0, fora = null; const situacao = async () => { if (Date.now() - olhou > 3e5) { olhou = Date.now(); fora = await fetch(FUNCAO + "situacao?forceFunctionRegion=sa-east-1", { signal: AbortSignal.timeout(20000) }).then(r => r.json()).then(j => j.manutencao || null, () => null) } return fora };
   const buscar = cod => junto(cod, async () => await noAcervo(cod).catch(() => null) || naHora(cod));
 
   /* Área de vários desenhos que podem se cobrir (uma nascente cai dentro da faixa do rio): conta os pontos pintados. */
@@ -64,6 +68,6 @@ const Verde = (() => {
       },
     };
   }
-  return { RESERVA, APP, CAMADAS, PERTO, CAMPOS, itens, buscar, uniao, grupos, lista, COR, figura, pintadas, pedacos, mosaico };
+  return { RESERVA, APP, CAMADAS, PERTO, CAMPOS, itens, buscar, aviso, situacao, uniao, grupos, lista, COR, figura, pintadas, pedacos, mosaico };
 })();
 if (typeof module !== "undefined") module.exports = Verde;

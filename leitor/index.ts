@@ -25,8 +25,8 @@ Deno.serve((req) => atende(req, {
     };
   },
   async busca(url, agente) {
-    const r = await fetch(url, { headers: { "user-agent": agente, accept: "application/json" }, redirect: "error" });
-    return { http: r.status, tipo: r.headers.get("content-type") ?? "", corpo: Buffer.from(await r.arrayBuffer()) };
+    const r = await fetch(url, { headers: { "user-agent": agente, accept: "application/json" }, redirect: "manual" });      // um desvio nunca é seguido: só se olha para onde ele aponta
+    return { http: r.status, tipo: r.headers.get("content-type") ?? "", destino: r.headers.get("location") ?? "", corpo: Buffer.from(await r.arrayBuffer()) };
   },
   async chaves() {
     if (!chaves || Date.now() - chaves.em > 3600_000) {

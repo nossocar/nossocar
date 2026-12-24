@@ -21,9 +21,9 @@ Deno.serve(criar({
   agora: () => Date.now(),
   espera: (ms: number) => new Promise((ok) => setTimeout(ok, ms)),
   async busca(url: string, corpo?: string) {
-    const r = await fetch(url, { method: corpo ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(corpo && corpo.length > 6000 ? 90_000 : 20_000), body: corpo,
+    const r = await fetch(url, { method: corpo ? "POST" : "GET", redirect: "manual", signal: AbortSignal.timeout(corpo && corpo.length > 6000 ? 90_000 : 20_000), body: corpo,
       headers: { "user-agent": AGENTE, accept: "application/json", ...(corpo ? { "content-type": "application/x-www-form-urlencoded" } : {}) } });
-    return { http: r.status, tipo: r.headers.get("content-type") ?? "", texto: await r.text() };
+    return { http: r.status, tipo: r.headers.get("content-type") ?? "", destino: r.headers.get("location") ?? "", texto: await r.text() };
   },
   quem: async (req: Request) => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + (req.headers.get("x-forwarded-for") ?? "").split(",")[0])); return btoa(String.fromCharCode(...new Uint8Array(h).slice(0, 9))); },
   identidade: (a: string | null) => identidade(a, { chaves: chavesDoGitHub, agora: () => Date.now() } as any, "nossocar/dados-ambientais"),

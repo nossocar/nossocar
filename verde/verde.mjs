@@ -1,7 +1,9 @@
 // Reserva legal e APP de um imóvel, como o dono declarou e o Sicar calculou. Lê a Consulta Pública do CAR, uma pergunta por vez, e guarda a resposta.
 //   GET  /verde/CODIGO   um imóvel: da cópia guardada, se ela é da última recarga do Sicar; se não, pergunta agora
+//   GET  /verde/situacao se o Sicar está em manutenção agora e quando o governo prevê a volta
 //   POST /verde/lote     até 60 imóveis de uma vez, só para a rotina da noite do repositório dados-ambientais, provada pela assinatura do GitHub
 // Guarda o imóvel e o dia, nunca quem pediu. Se o Sicar recusar um pedido, para por 24 horas.
+import { emManutencao } from "../leitor/manutencao.mjs";
 export const RESERVA = { arl_averbada: "Averbada em cartório", arl_aprovada_nao_averbada: "Aprovada e não averbada", arl_proposta: "Proposta" };
 export const APP = { app_rio_ate_10: "Rio de até 10 m de largura", app_rio_10_a_50: "Rio de 10 a 50 m", app_rio_50_a_200: "Rio de 50 a 200 m", app_rio_200_a_600: "Rio de 200 a 600 m", app_rio_acima_600: "Rio com mais de 600 m",
   app_nascente_olho_dagua: "Nascente", app_lago_natural: "Lago ou lagoa", app_vereda: "Vereda", app_banhado: "Banhado", app_manguezal: "Manguezal", app_restinga: "Restinga",
@@ -10,9 +12,10 @@ export const APP = { app_rio_ate_10: "Rio de até 10 m de largura", app_rio_10_a
 export const CAMADAS = [...Object.keys(RESERVA), ...Object.keys(APP)];
 const CONSULTA = "https://consulta.car.gov.br", WFS = CONSULTA + "/geoserver/consulta_publica/wfs";
 export const CODIGO = /^[A-Z]{2}-\d{7}-[0-9A-F]{32}$/, LOTE = 60;
-const POR_MINUTO = 30, TETO_VISITAS = 700e6, TETO_PROJETO = 3.5e9, TETO_LOTE = 3e9, PAUSA = 1200, FILA = 9000, VALE = 6 * 3600e3;
+const POR_MINUTO = 30, TETO_VISITAS = 700e6, TETO_PROJETO = 3.5e9, TETO_LOTE = 3e9, PAUSA = 1200, FILA = 9000, VALE = 6 * 3600e3, DESCANSO = 10 * 6e4;
 
-export class Erro extends Error { constructor(codigo, m) { super(m); this.codigo = codigo } }
+export class Erro extends Error { constructor(codigo, m, manutencao) { super(m); this.codigo = codigo; if (manutencao) this.manutencao = manutencao } }
+const parado = m => new Erro(503, `O Sicar está em manutenção.${m.ate ? ` A volta está prevista para ${m.ate.slice(8, 10)}/${m.ate.slice(5, 7)}/${m.ate.slice(0, 4)}, às ${+m.ate.slice(11, 13)}h${m.ate.slice(14) === "00" ? "" : m.ate.slice(14)}.` : ""}`, m);
 
 /* O mesmo formato dos contornos da base: anéis separados por espaço, polígonos por "!", 5 casas (cerca de 1 m). Ver codificar em nossocar/geo.py. */
 const letra = (v, s) => { v = v < 0 ? -2 * v - 1 : 2 * v; while (v >= 32) { s.push(String.fromCharCode((v % 32 | 32) + 63)); v = Math.floor(v / 32) } s.push(String.fromCharCode(v + 63)) };
@@ -34,16 +37,21 @@ export function resumir(json, codigos) {
 }
 
 export function criar(amb) {
-  let carga = null; const vezes = new Map(), andando = new Map();
+  let carga = null, fora = null; const vezes = new Map(), andando = new Map();
   function freio(quem) { const m = Math.floor(amb.agora() / 6e4), v = vezes.get(quem); if (vezes.size > 5000) vezes.clear(); if (!v || v.m !== m) { vezes.set(quem, { m, n: 1 }); return } if (++v.n > POR_MINUTO) throw new Erro(429, `São no máximo ${POR_MINUTO} pedidos por minuto. Espere um pouco.`) }
+  /* Em manutenção, pergunta de novo só a cada dez minutos. */
+  const descansa = () => { if (fora && amb.agora() - fora.t < DESCANSO) throw parado(fora.m) };
+  async function confereManutencao(r) { const m = await emManutencao(r, async u => (await amb.busca(u)).texto); fora = m && { t: amb.agora(), m }; if (m) throw parado(m) }
   /* quando o Sicar recarregou a Consulta Pública pela última vez: uma cópia de antes disso já não vale */
   async function recarga() {
-    if (carga && amb.agora() - carga.t < VALE) return carga.v; const r = await amb.busca(CONSULTA + "/api/batchJob/getLastEndTime"), v = r.texto.replace(/"/g, "").trim().slice(0, 10);
+    if (carga && amb.agora() - carga.t < VALE) return carga.v; descansa(); const r = await amb.busca(CONSULTA + "/api/batchJob/getLastEndTime"), v = r.texto.replace(/"/g, "").trim().slice(0, 10);
+    if (r.http !== 200) await confereManutencao(r);
     if (r.http !== 200 || !/^\d{4}-\d{2}-\d{2}$/.test(v)) { if (carga) return carga.v; return null } carga = { t: amb.agora(), v }; return v;
   }
   async function sicar(codigos, linha) {
-    const s = await amb.situacao(); if (s.recusa) throw new Erro(503, "O Sicar pediu uma pausa. Voltamos a perguntar amanhã."); const espera = await amb.vez(PAUSA); if (espera > FILA) throw new Erro(503, "Muita gente perguntando ao mesmo tempo. Tente de novo em um minuto."); if (espera > 0) await amb.espera(espera);
+    descansa(); const s = await amb.situacao(); if (s.recusa) throw new Erro(503, "O Sicar pediu uma pausa. Voltamos a perguntar amanhã."); const espera = await amb.vez(PAUSA); if (espera > FILA) throw new Erro(503, "Muita gente perguntando ao mesmo tempo. Tente de novo em um minuto."); if (espera > 0) await amb.espera(espera);
     const t = amb.agora(); let r; try { r = await amb.busca(WFS, String(pergunta(codigos))) } catch (e) { await amb.registra({ ...linha, http: 0, ms: amb.agora() - t, erro: String(e?.message || e).slice(0, 200) }); throw new Erro(504, "O Sicar não respondeu a tempo.") }
+    if (r.http !== 200) try { await confereManutencao(r) } catch (e) { await amb.registra({ ...linha, http: 503, ms: amb.agora() - t, erro: "Sicar em manutenção" }); throw e }
     const certo = r.http === 200 && /json/i.test(r.tipo), l = { ...linha, http: /Acesso negado/i.test(r.texto.slice(0, 2000)) ? 403 : r.http, recebidos: r.texto.length, ms: amb.agora() - t }; if (!certo) { await amb.registra({ ...l, erro: r.texto.slice(0, 200) }); throw new Erro(502, "O Sicar não entregou o desenho agora.") }
     const x = resumir(JSON.parse(r.texto), codigos); return [x, l];
   }
@@ -65,10 +73,11 @@ export function criar(amb) {
         const [x, l] = await sicar(cods, { pedido: "verde", uf: cods[0].slice(0, 2), execucao, detalhe: { codigos: cods.length } }), b = await gz(JSON.stringify({ carga: await recarga().catch(() => null), imoveis: x })); await amb.registra({ ...l, registros: cods.length, enviados: b.length });
         return new Response(b, { headers: { "content-type": "application/octet-stream", "x-comprimido": "gzip", "cache-control": "no-store" } });
       }
-      if (req.method !== "GET") throw new Erro(405, "Use GET."); const cod = decodeURIComponent(cam.slice(1)).trim().toUpperCase(); if (!CODIGO.test(cod)) throw new Erro(400, "Mande o código do CAR: /verde/SC-4209102-0123456789ABCDEF0123456789ABCDEF");
+      if (req.method !== "GET") throw new Erro(405, "Use GET."); if (cam === "/situacao") { freio(await amb.quem(req)); carga = null; let m = null; try { await recarga() } catch (e) { m = e?.manutencao || null } return json({ manutencao: m }, 200, { "cache-control": "public, max-age=300" }) }
+      const cod = decodeURIComponent(cam.slice(1)).trim().toUpperCase(); if (!CODIGO.test(cod)) throw new Erro(400, "Mande o código do CAR: /verde/SC-4209102-0123456789ABCDEF0123456789ABCDEF");
       freio(await amb.quem(req)); const g = await amb.gasto(); if (g.visitas > TETO_VISITAS || g.projeto > TETO_PROJETO) throw new Erro(503, "O limite do mês acabou. O mapa continua mostrando a imagem do próprio Sicar.");
       if (!andando.has(cod)) andando.set(cod, um(cod).finally(() => andando.delete(cod))); const t = JSON.stringify(await andando.get(cod)), z = t.length > 1500 && /gzip/.test(req.headers.get("accept-encoding") || "") ? await gz(t) : null; amb.conta((z || t).length);
       return new Response(z || t, { headers: { ...CAB, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=21600", vary: "accept-encoding", ...(z ? { "content-encoding": "gzip" } : {}) } });
-    } catch (e) { const c = e instanceof Erro || e?.codigo ? e.codigo : 502; if (c === 502) amb.erro?.(e); return json({ erro: c === 502 && !(e instanceof Erro) ? "Não deu para ler agora. Tente de novo em um minuto." : e.message }, c) }
+    } catch (e) { const c = e instanceof Erro || e?.codigo ? e.codigo : 502; if (c === 502) amb.erro?.(e); return json({ erro: c === 502 && !(e instanceof Erro) ? "Não deu para ler agora. Tente de novo em um minuto." : e.message, ...(e?.manutencao ? { manutencao: e.manutencao } : {}) }, c) }
   };
 }

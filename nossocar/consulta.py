@@ -19,7 +19,7 @@ import re
 from . import geo
 from .fonte import FonteIndisponivel
 from .modelo import sha
-from .mudancas import FonteRecusou, agora, dia_brasilia
+from .mudancas import FonteRecusou, SicarEmManutencao, agora, dia_brasilia
 from .restricoes import fatiar
 
 CAMADAS = ("iru", "ast", "pct")
@@ -183,6 +183,9 @@ def rodada(leitor, pasta, forcar=False, avisa=print):
                     ruim = 3
                     avisa(f"PARADA em {k}. {e}")
         return ruim
+    except SicarEmManutencao as e:
+        avisa(f"{e}. Fica para a próxima rodada.")
+        return 0
     except FonteIndisponivel as e:
         avisa(f"PARADA. {e}")
         return 3

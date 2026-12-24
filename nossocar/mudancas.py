@@ -34,6 +34,13 @@ class FonteRecusou(FonteIndisponivel):
     """O Sicar ou o leitor pediu para parar: a rodada inteira termina aqui."""
 
 
+class SicarEmManutencao(FonteRecusou):
+    """O governo tirou o Sicar do ar, com aviso. Não é falha nossa nem recusa: a próxima rodada tenta de novo."""
+    def __init__(self, ate):
+        super().__init__("o Sicar está em manutenção" + (f", com volta prevista para {ate}" if ate else ""))
+        self.ate = ate
+
+
 def agora():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -84,6 +91,8 @@ class Leitor:
                     return gzip.decompress(b) if r.headers.get("x-comprimido") == "gzip" else b
             except urllib.error.HTTPError as e:
                 texto = e.read(500).decode("utf-8", "replace")
+                if e.code == 503 and '"manutencao":{' in texto:
+                    raise SicarEmManutencao((json.loads(texto)["manutencao"] or {}).get("ate")) from None
                 if e.code in (400, 401, 403, 405, 503) or '"http":403' in texto or '"http":429' in texto or '"http":401' in texto:
                     raise FonteRecusou(f"{e.code}: {texto}") from None
                 erro = f"{e.code}: {texto}"
@@ -243,6 +252,16 @@ def anota(pasta, f):
     return ind
 
 
+def anota_manutencao(pasta, ate, instante=None):
+    """Uma linha por dia (ou por aviso novo) em que o Sicar estava fora do ar quando fomos ler. A página de funcionamento mostra."""
+    p, instante = os.path.join(pasta, "manutencoes.jsonl"), instante or agora()
+    x = {"dia": dia_brasilia(instante), "visto": instante, "ate": ate}
+    feitas = [json.loads(v) for v in open(p, encoding="utf-8") if v.strip()] if os.path.exists(p) else []
+    if not any(f["dia"] == x["dia"] and f["ate"] == ate for f in feitas):
+        with open(p, "a", encoding="utf-8") as s:
+            s.write(json.dumps(x, separators=(",", ":")) + "\n")
+
+
 def desde_quando(ind, uf, base):
     """Um dia antes do começo da última leitura do dia: a sobra garante que nada caia entre uma leitura e outra."""
     ult = ind.get("ufs", {}).get(uf, {}).get("dia", {}).get("de") or base
@@ -271,6 +290,10 @@ def rodada(leitor, cfg, pasta, ufs=(), atraso=0, bases=None, avisa=print):
                 _, f = repasso(leitor, FonteAcompanhada(os.path.join(bases, base), arquivos(pasta, uf)), pasta, avisa)
             else:
                 _, f = dia(leitor, uf, "data_atualizacao" if uf in cfg["com_data"] else "dat_criacao", desde_quando(ind, uf, cfg["base"]), pasta)
+        except SicarEmManutencao as e:
+            anota_manutencao(pasta, e.ate)
+            avisa(f"{uf}: {e}. A próxima rodada começa de onde a última leitura parou.")
+            break
         except FonteRecusou as e:
             avisa(f"{uf}: PARADA. {e}")
             return 3

@@ -85,4 +85,10 @@ const guarda = amb.registra; amb.registra = async () => { throw new Error("banco
 resposta = http(Buffer.from("proibido"), "Content-Type: text/html\r\n", "403 Forbidden"); r = await chama(T); assert.equal(r.status, 502); assert.equal((await r.json()).http, 403); assert.equal(linhas.at(-1).http, 403);
 resposta = http(Buffer.from("<ows:ExceptionReport/>"), "Content-Type: application/xml\r\n"); assert.equal((await chama(T)).status, 502);
 resposta = http(Buffer.from('{"features":[')," Content-Type: application/json\r\n".trimStart()); assert.equal((await chama(T)).status, 502);
+// 5. Em manutenção: para na primeira, diz a volta e não conta como recusa.
+const AVISO = '<title>Acesso Negado</title><p>O sistema encontra-se temporariamente indisponível para manutenção, com previsão de restabelecimento às 7h30 do dia 26/12/2026.</p>', volta = { ate: "2026-12-26T07:30" };
+devolve = { http: 500, tipo: "text/html", corpo: AVISO };
+for (const [x, y] of [[http(Buffer.from(""), "Location: manutencao\r\n", "302 Found"), "desvio"], [http(Buffer.from(AVISO), "Content-Type: text/html\r\n", "500 Internal Server Error"), "aviso direto"]]) { resposta = x; r = await chama(T); assert.equal(r.status, 503, y); assert.deepEqual((await r.json()).manutencao, volta, y); assert.equal(linhas.at(-1).http, 503); assert.ok(linhas.at(-1).erro.includes("manutenção")); }
+r = await chama({ pedido: "carga" }); assert.equal(r.status, 503); assert.deepEqual((await r.json()).manutencao, volta);
+resposta = http(Buffer.from(""), "Location: https://outro.exemplo/entrar\r\n", "302 Found"); assert.equal((await chama(T)).status, 502, "outro desvio continua sendo erro");
 s.close(); console.log("leitor: tudo certo"); process.exit(0);

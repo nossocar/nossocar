@@ -12,6 +12,7 @@
 // Quem pode pedir: apenas a rotina do repositório nossocar/nossocar, provada pela assinatura do GitHub. Não há senha guardada.
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
+import { emManutencao } from "./manutencao.mjs";
 import { abrir, fecha, pede, type Canal, type Raizes } from "./tls.ts";
 
 export const HOST = "geoserver.car.gov.br";
@@ -36,7 +37,7 @@ const EMISSOR = "https://token.actions.githubusercontent.com", AUDIENCIA = "noss
 
 export interface Ambiente {
   canal(): Promise<Canal>;
-  busca(url: string, agente: string): Promise<{ http: number; tipo: string; corpo: Buffer }>;      // serviços com criptografia comum
+  busca(url: string, agente: string): Promise<{ http: number; tipo: string; corpo: Buffer; destino?: string }>;      // serviços com criptografia comum
   raizes: Raizes;
   chaves(): Promise<(JsonWebKey & { kid?: string })[]>;
   situacao(): Promise<{ enviados_mes: number; recusa: string | null; ha_ms: number | null }>;
@@ -147,6 +148,15 @@ function prazo<T>(p: Promise<T>, ms: number): Promise<T> {
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
+/** Em manutenção, a rotina para na primeira pergunta e volta depois. O registro guarda o motivo, sem contar como recusa. */
+async function manutencao(amb: Ambiente, linha: Record<string, unknown>, http: number, destino: string | undefined, texto: string): Promise<Response | null> {
+  const m = await emManutencao({ http, destino, texto }, async (u: string) => (await prazo(amb.busca(u, AGENTE), 20_000)).corpo.toString("utf8"));
+  if (!m) return null;
+  linha.http = 503;
+  linha.erro = "Sicar em manutenção" + (m.ate ? `, volta prevista para ${m.ate}` : "");
+  return json({ erro: "o Sicar está em manutenção", manutencao: m }, 503);
+}
+
 export async function atende(req: Request, amb: Ambiente): Promise<Response> {
   let linha: Record<string, unknown> | null = null;
   const t = amb.agora();
@@ -167,6 +177,8 @@ export async function atende(req: Request, amb: Ambiente): Promise<Response> {
       linha.recebidos = r.corpo.length;
       const carga = q.pedido === "carga";
       if (r.http !== 200 || !(carga ? /^"?\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(r.corpo.toString("latin1")) : /^application\/json/i.test(r.tipo))) {
+        const fora = await manutencao(amb, linha, r.http, r.destino, r.corpo.toString("utf8"));
+        if (fora) return fora;
         const trecho = r.corpo.toString("utf8").slice(0, 300);
         linha.erro = trecho;
         return json({ erro: "a Consulta Pública não entregou os dados", http: r.http, trecho }, 502);
@@ -187,7 +199,9 @@ export async function atende(req: Request, amb: Ambiente): Promise<Response> {
     linha.recebidos = r.corpo.length;
     const eJson = /^content-type:\s*application\/json/im.test(r.cabecalho);
     if (r.http !== 200 || !eJson) {
-      const trecho = (r.gzip ? await abrir(r.corpo) : r.corpo).toString("utf8").slice(0, 300);
+      const texto = (r.gzip ? await abrir(r.corpo) : r.corpo).toString("utf8"), fora = await manutencao(amb, linha, r.http, /^location:\s*(\S+)/im.exec(r.cabecalho)?.[1], texto);
+      if (fora) return fora;
+      const trecho = texto.slice(0, 300);
       if (trecho.includes("Acesso negado")) linha.http = 403;
       linha.erro = trecho;
       return json({ erro: "o Sicar não entregou os dados", http: linha.http, trecho }, 502);

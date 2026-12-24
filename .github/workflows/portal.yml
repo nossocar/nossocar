@@ -36,9 +36,10 @@ jobs:
         run: |
           curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/mudancas/leituras.jsonl" -o /tmp/leituras.jsonl
           curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/mudancas/indice.json" -o /tmp/indice.json || true
+          curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/mudancas/manutencoes.jsonl" -o /tmp/manutencoes.jsonl || true
           mkdir -p /tmp/diarios
           while read -r r u; do curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository_owner }}/dados-$r/main/diarios/$u/diario.txt" -o "/tmp/diarios/$u.txt" || true; done < <(python -c "from nossocar.coletor import REGIOES; [print(r, u) for r, us in REGIOES.items() for u in us.split()]")
-          python -m nossocar funcionamento /tmp/site/funcionamento.json --leituras /tmp/leituras.jsonl --diarios /tmp/diarios --indice /tmp/indice.json
+          python -m nossocar funcionamento /tmp/site/funcionamento.json --leituras /tmp/leituras.jsonl --diarios /tmp/diarios --indice /tmp/indice.json --manutencoes /tmp/manutencoes.jsonl
       - uses: actions/upload-pages-artifact@v3
         with: { path: /tmp/site }
       - run: sleep 10               # dá tempo de o pacote aparecer para a publicação

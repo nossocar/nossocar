@@ -1011,6 +1011,31 @@ def test_funcionamento_nao_esconde_dia_que_falhou():
     assert montar(l, {}, "2026-12-29")["seguidos"] == 0                       # o dia 28 terminou incompleto
 
 
+def test_sicar_fora_do_ar_e_dito_como_e(tmp_path, monkeypatch):
+    """O governo tirou o Sicar do ar, com aviso: uma pergunta só, nenhum alarme, e o calendário mostra o motivo sem contar o dia como lido."""
+    import io
+    import urllib.error
+    from nossocar import consulta, mudancas
+    from nossocar.funcionamento import UFS, montar
+    vezes = []
+
+    def fora(req, timeout):
+        vezes.append(1)
+        raise urllib.error.HTTPError("x", 503, "", {}, io.BytesIO('{"erro":"o Sicar está em manutenção","manutencao":{"ate":"2026-12-26T07:00"}}'.encode()))
+    monkeypatch.setattr(mudancas.urllib.request, "urlopen", fora)
+    monkeypatch.setattr(mudancas, "agora", lambda: "2026-12-25T06:10:09Z")
+    leitor, cfg, diz = mudancas.Leitor("https://x/leitor", lambda: "b", pausa=0, espera=0), {"com_data": UFS, "base": "2026-12-22"}, []
+    assert mudancas.rodada(leitor, cfg, str(tmp_path), avisa=diz.append) == 0 and len(vezes) == 1 and "manutenção" in diz[0]
+    assert mudancas.rodada(leitor, cfg, str(tmp_path), avisa=diz.append) == 0 and consulta.rodada(leitor, str(tmp_path), avisa=diz.append) == 0
+    m = [json.loads(x) for x in open(tmp_path / "manutencoes.jsonl")]
+    assert m == [{"dia": "2026-12-25", "visto": "2026-12-25T06:10:09Z", "ate": "2026-12-26T07:00"}]            # a segunda rodada não repete a linha
+    le = lambda dia: [{"uf": u, "tipo": "dia", "ate": f"{dia}T10:12:00Z", "dia": dia, "lidos": 10, "total": 1000} for u in UFS]
+    r = montar(le("2026-12-23") + le("2026-12-24"), {}, "2026-12-25", manutencoes=m)
+    assert r["dias"][2]["manutencao"] == {"visto": "03:10", "ate": "2026-12-26T07:00"} and not r["dias"][2]["completo"] and r["completos"] == 2
+    r = montar(le("2026-12-23") + le("2026-12-24") + le("2026-12-26"), {}, "2026-12-26", manutencoes=m + [{**m[0], "dia": "2026-12-26"}])
+    assert r["seguidos"] == 3 and r["fora"] == ["2026-12-25"] and "manutencao" not in r["dias"][3]             # voltou no mesmo dia e foi lido: dia completo
+
+
 def test_tropeco_da_rede_nao_vira_acusacao(monkeypatch):
     """Um arquivo que não veio na primeira vez é pedido de novo. O que não existe continua faltando, sem insistir."""
     import io
