@@ -44,6 +44,10 @@ div.dia{color:#8fa39b;border-color:transparent}
 #ufs li b{font-weight:600}#ufs li.nao{color:var(--brasa)}
 section.conferir{margin-top:56px;border-top:1px solid var(--fio);padding-top:28px;max-width:68ch}
 section.conferir p+p{margin-top:12px}
+#conferencias{border-collapse:collapse;width:100%;margin:20px 0 18px;font-variant-numeric:tabular-nums}
+#conferencias th,#conferencias td{text-align:left;font-weight:400;padding:9px 14px 9px 0;border-top:1px solid var(--fio);vertical-align:top}
+#conferencias thead th{border-top:0;color:var(--tinta2);font-size:15px}#conferencias tbody th{font-weight:600}
+#conferencias .atrasada{color:var(--brasa)}
 @media (max-width:820px){.par{grid-template-columns:1fr;margin-top:32px}.semana,.dias{gap:4px}.dia{padding:5px 6px}}
 </style>
 </head>
@@ -56,6 +60,13 @@ section.conferir p+p{margin-top:12px}
     <div><div id="meses"></div><p class="legenda"><span><i style="background:var(--mata)"></i>27 estados lidos</span><span><i style="background:#f3cf86;border:1px solid var(--sol)"></i>Faltou algum</span><span><i style="border:2px solid var(--brasa)"></i>Não rodou</span></p></div>
     <div id="ficha" aria-live="polite"></div>
   </div>
+  <section class="conferir" id="demora" hidden>
+    <h2>O que pode levar até uma semana</h2>
+    <p>Cadastro novo e contorno refeito aparecem na leitura do dia seguinte, nos 27 estados. Já a troca de situação ou de etapa da análise e a saída de um cadastro da base nem sempre ganham data nova no Sicar. Quando não ganham, só aparecem na conferência completa: uma vez por semana, cada estado é comparado inteiro com a nossa cópia.</p>
+    <p id="sem-data"></p>
+    <table id="conferencias"><thead><tr><th scope="col">Região</th><th scope="col">Dia da conferência</th><th scope="col">Última conferência</th></tr></thead><tbody></tbody></table>
+    <p id="achados"></p>
+  </section>
   <section class="conferir">
     <h2>Como conferir sem confiar nesta página</h2>
     <p>O calendário não é preenchido à mão. Ele sai do <a href="https://github.com/nossocar/nossocar/commits/mudancas/leituras.jsonl" rel="noopener">registro das leituras</a>, em que cada linha fica guardada com a hora no histórico público do GitHub.</p>
@@ -77,6 +88,14 @@ fetch("funcionamento.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : P
   $("#meses").innerHTML = meses.map(m => { const [a, b] = m.split("-").map(Number), vazios = new Date(Date.UTC(a, b - 1, 1)).getUTCDay(), n = new Date(Date.UTC(a, b, 0)).getUTCDate(); return `<div class="mes"><h2>${MES[b - 1][0].toUpperCase() + MES[b - 1].slice(1)} de ${a}</h2><div class="semana" aria-hidden="true">${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map(x => `<span>${x}</span>`).join("")}</div><div class="dias">${"<div></div>".repeat(vazios)}${Array.from({ length: n }, (_, i) => { const k = `${m}-${String(i + 1).padStart(2, "0")}`, d = por.get(k); if (!d) return `<div class="dia">${i + 1}</div>`; const q = Object.keys(d.lidos).length, espera = k === hoje && !d.completo, c = d.completo ? "ok" : q ? "parte" : espera ? "" : "falta"; return `<button type="button" class="dia ${c}" data-d="${k}" aria-pressed="false" aria-label="${longa(k)}: ${d.completo ? "27 estados lidos" : q ? `${q} estados lidos` : espera ? "ainda não rodou hoje" : "não rodou"}">${i + 1}${d.completo ? V : q ? `<b>${q}</b>` : ""}</button>` }).join("")}</div></div>` }).join("");
   const mostra = k => { for (const b of document.querySelectorAll("[data-d]")) b.setAttribute("aria-pressed", b.dataset.d === k); ficha(por.get(k), D.estados) }; for (const b of document.querySelectorAll("[data-d]")) b.onclick = () => { mostra(b.dataset.d); if (innerWidth <= 820) $("#ficha").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }) };
   mostra(abre.dia); $("#par").hidden = false;
+  /* O que a leitura do dia não pega, e quando cada região foi conferida inteira. Vale a data do estado mais antigo: uma data só esconderia quem ficou para trás. */
+  const C = D.conferencia; if (!C) return;
+  const lista = l => new Intl.ListFormat("pt-BR").format(l), NOME = { norte: "Norte", nordeste: "Nordeste", "centro-oeste": "Centro-Oeste", sudeste: "Sudeste", sul: "Sul" }, passou = d => Math.round((Date.parse(hoje) - Date.parse(d)) / 864e5);
+  $("#sem-data").textContent = C.sem_data.length ? `Em ${C.sem_data.length} estados essa espera é mais comum, porque o Sicar não informa a data de atualização: ${lista(C.sem_data)}.` : "";
+  $("#conferencias tbody").innerHTML = C.regioes.map(r => { const v = Object.values(r.ufs).map(x => x.dia).sort()[0]; return `<tr><th scope="row">${NOME[r.regiao]}</th><td>${r.quando}</td><td${passou(v) > 9 ? ` class="atrasada"` : ""}>${v.slice(8)}/${v.slice(5, 7)}${passou(v) > 9 ? `, atrasada: ${dias(passou(v))}` : ""}</td></tr>`; }).join("");
+  const f = C.regioes.flatMap(r => Object.values(r.ufs)).filter(x => x.total), t = f.reduce((a, x) => a + x.total, 0), n = f.reduce((a, x) => a + x.diferentes, 0);
+  $("#achados").textContent = "A data é a do estado conferido há mais tempo em cada região." + (f.length ? ` Na última conferência de ${f.length === 1 ? "1 estado" : f.length < 27 ? `${f.length} estados` : "cada estado"}, ${num(n)} de ${num(t)} imóveis estavam diferentes da nossa cópia, cerca de ${num(Math.max(1, Math.round(n / t * 1e4)))} em cada 10 mil. Foram corrigidos em seguida.` : "");
+  $("#demora").hidden = false;
 }).catch(() => $("#frase").textContent = "O registro das leituras não carregou. Confira a internet e tente de novo.");
 </script>
 </body>

@@ -25,6 +25,18 @@ jobs:
             done
           done
           exit $ruim
+      # A conferência completa passa por cada estado uma vez por semana. Se um deles passa de 9 dias, a página mostra e o Vigia avisa.
+      - name: Ver se a conferência semanal está em dia
+        if: always()
+        run: |
+          curl -sf https://nossocar.github.io/nossocar/funcionamento.json | python -c "
+          import json, sys
+          from datetime import date
+          c = json.load(sys.stdin).get('conferencia') or sys.exit('a página está sem a conferência')
+          idade = {u: (date.today() - date.fromisoformat(x['dia'])).days for r in c['regioes'] for u, x in r['ufs'].items()}
+          atrasados = {u: d for u, d in idade.items() if d > 9}
+          print('a mais antiga tem', max(idade.values()), 'dias')
+          sys.exit(f'conferência atrasada: {atrasados}' if atrasados else 0)"
       - if: failure()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh issue create --title "Vigia encontrou problema em $(date -u +%F)" --body "Execução ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

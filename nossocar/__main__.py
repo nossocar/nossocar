@@ -94,6 +94,8 @@ def main():
     a.add_argument("destino")
     a.add_argument("--leituras", required=True, help="leituras.jsonl do ramo mudancas")
     a.add_argument("--diarios", required=True, help="pasta com UF.txt, o diário de cada estado")
+    a.add_argument("--indice", help="indice.json do ramo mudancas: a última conferência completa de cada estado")
+    a.add_argument("--config", default="config/nossocar.toml")
     a = s.add_parser("regiao", help="monta o site de dados de uma região a partir das publicações de vários estados")
     a.add_argument("destino")
     a.add_argument("origens", nargs="*", help="publicações a incluir ou renovar; sem nenhuma, só refaz o índice")
@@ -207,7 +209,7 @@ def main():
                 print("quadrados:", credito.quadros_restricoes(o.prodes, o.destino))
         return 0
     if o.cmd == "funcionamento":
-        r = funcionamento.gerar(o.destino, o.leituras, o.diarios)
+        r = funcionamento.gerar(o.destino, o.leituras, o.diarios, o.indice, tomllib.load(open(o.config, "rb"))["leitor"])
         print(f"{len(r['dias'])} dias, {r['completos']} completos, {r['seguidos']} seguidos")
         return 0
     if o.cmd == "regiao":

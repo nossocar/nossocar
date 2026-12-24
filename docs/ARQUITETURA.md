@@ -198,6 +198,10 @@ sobre quem pediu ou o que pediu. O que está no ar é o código deste repositór
 `leituras.jsonl`, no ramo `mudancas`, ganha uma linha por estado a cada leitura do Sicar. O portal junta isso ao diário de cada estado e escreve
 `funcionamento.json`, que a página `funcionamento.html` mostra dia por dia. Um dia sem leitura aparece como dia sem leitura.
 
+A mesma página diz o que a leitura do dia não pega. O Sicar nem sempre dá data nova a quem trocou de situação ou de etapa, nem a quem saiu da base; isso só aparece na conferência
+completa, uma vez por semana. O `indice.json` do ramo guarda a última de cada estado e quantos imóveis estavam diferentes. A tabela mostra a data do estado mais antigo de cada região,
+para que um atraso não se esconda atrás dos outros. Acima de nove dias a linha fica vermelha e o Vigia abre um aviso.
+
 ## O relógio
 
 O GitHub atrasa ou pula agendamentos sem avisar: já vimos sete horas. Quem dá a hora é o `pg_cron` do banco em São Paulo (pasta `relogio/`). Na hora certa ele grava um bilhete

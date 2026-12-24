@@ -1,9 +1,12 @@
 """O que aconteceu em cada dia: quais estados foram lidos no Sicar e quais foram publicados.
 
-    python -m nossocar funcionamento destino.json --leituras leituras.jsonl --diarios pasta
+    python -m nossocar funcionamento destino.json --leituras leituras.jsonl --diarios pasta --indice indice.json
 
 Junta o registro das leituras (ramo mudancas) com o diário público de cada estado (repositórios dados-*). Um dia só ganha o sinal de completo
-se os 27 estados foram lidos naquele dia, no horário de Brasília. Dia sem leitura também aparece: a página não esconde falha."""
+se os 27 estados foram lidos naquele dia, no horário de Brasília. Dia sem leitura também aparece: a página não esconde falha.
+
+A leitura do dia segue a data que o Sicar informa. O que muda sem data nova só aparece na conferência completa, uma vez por semana. A página diz
+quando foi a última de cada estado e quantos imóveis estavam diferentes, para ninguém achar que os 27 estão no mesmo ponto."""
 import json
 import os
 from datetime import date, datetime, timedelta
@@ -12,13 +15,28 @@ from .coletor import REGIOES
 from .mudancas import agora, dia_brasilia
 
 UFS = sorted(" ".join(REGIOES.values()).split())
+# O dia da conferência completa de cada região. Quem manda é .github/workflows/leitura.yml; um teste confere se os dois dizem o mesmo.
+DIA_DA_CONFERENCIA = {"norte": "segunda", "nordeste": "terça", "centro-oeste": "quarta", "sudeste": "quinta", "sul": "sexta"}
 
 
 def _hora(instante):
     return (datetime.strptime(instante[:19], "%Y-%m-%dT%H:%M:%S") - timedelta(hours=3)).strftime("%H:%M")
 
 
-def montar(leituras, diarios, hoje=None):
+def conferencias(indice, cfg):
+    """A última conferência completa de cada estado. Sem nenhuma ainda, vale o dia da leitura completa que deu origem à base."""
+    r = []
+    for reg, ufs in REGIOES.items():
+        e = {}
+        for uf in ufs.split():
+            x = (indice.get("ufs", {}).get(uf) or {}).get("repasso")
+            m = (x or {}).get("medida") or {}
+            e[uf] = {"dia": x["data"], "total": x["conferidos"], "diferentes": sum(m.get(k, 0) for k in ("mudaram", "entraram", "sairam"))} if x else {"dia": cfg["base"]}
+        r.append({"regiao": reg, "quando": DIA_DA_CONFERENCIA[reg], "ufs": e})
+    return {"regioes": r, "sem_data": [u for u in UFS if u not in cfg["com_data"]]}
+
+
+def montar(leituras, diarios, hoje=None, conferencia=None):
     """leituras: linhas de leituras.jsonl. diarios: {uf: linhas do diário}. Devolve o que a página lê."""
     hoje, dias = hoje or dia_brasilia(agora()), {}
     do_dia = lambda d: dias.setdefault(d, {"lidos": {}, "imoveis": 0, "conferidos": {}, "publicados": {}, "base": 0})
@@ -47,12 +65,14 @@ def montar(leituras, diarios, hoje=None):
             seguidos += 1
         elif x["dia"] != hoje:              # o dia de hoje ainda pode terminar completo
             break
-    return {"formato": 1, "feito": agora(), "estados": UFS, "seguidos": seguidos, "completos": sum(x["completo"] for x in r), "dias": r}
+    return {"formato": 1, "feito": agora(), "estados": UFS, "seguidos": seguidos, "completos": sum(x["completo"] for x in r),
+            **({"conferencia": conferencia} if conferencia else {}), "dias": r}
 
 
-def gerar(destino, leituras, diarios):
+def gerar(destino, leituras, diarios, indice=None, cfg=None):
     linhas = lambda p: [json.loads(x) for x in open(p, encoding="utf-8") if x.strip()] if os.path.exists(p) else []
-    r = montar(linhas(leituras), {uf: linhas(os.path.join(diarios, uf + ".txt")) for uf in UFS})
+    r = montar(linhas(leituras), {uf: linhas(os.path.join(diarios, uf + ".txt")) for uf in UFS},
+               conferencia=conferencias(json.load(open(indice, encoding="utf-8")), cfg) if indice and os.path.exists(indice) else None)
     with open(destino, "w", encoding="utf-8") as f:
         json.dump(r, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")

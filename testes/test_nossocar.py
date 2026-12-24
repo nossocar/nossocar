@@ -1001,6 +1001,21 @@ def test_funcionamento_nao_esconde_dia_que_falhou():
     assert montar(l, {}, "2026-12-29")["seguidos"] == 0                       # o dia 28 terminou incompleto
 
 
+def test_a_pagina_diz_o_que_espera_a_conferencia_da_semana():
+    """Cada estado com a data dele, o dia da semana igual ao da rotina que roda, e a lista dos estados em que o Sicar não informa a atualização."""
+    import tomllib
+    from nossocar.funcionamento import DIA_DA_CONFERENCIA, UFS, conferencias
+    raiz = os.path.join(os.path.dirname(__file__), "..")
+    cfg = tomllib.load(open(os.path.join(raiz, "config", "nossocar.toml"), "rb"))["leitor"]
+    c = conferencias({"ufs": {"SC": {"repasso": {"data": "2026-12-25", "conferidos": 1000, "medida": {"mudaram": 3, "entraram": 1, "sairam": 2, "campos": {"situacao": 3}}}}, "PR": {"dia": {}}}}, cfg)
+    sul = next(r for r in c["regioes"] if r["regiao"] == "sul")
+    assert sul["ufs"] == {"PR": {"dia": cfg["base"]}, "RS": {"dia": cfg["base"]}, "SC": {"dia": "2026-12-25", "total": 1000, "diferentes": 6}}
+    assert sorted(u for r in c["regioes"] for u in r["ufs"]) == UFS and len(c["sem_data"]) == 12 and not set(c["sem_data"]) & set(cfg["com_data"])
+    rotina = open(os.path.join(raiz, ".github", "workflows", "leitura.yml"), encoding="utf-8").read()
+    semana = dict(zip("12345", ("segunda", "terça", "quarta", "quinta", "sexta")))
+    assert {r: semana[n] for n, r in re.findall(r"([1-5])\) r=([a-z-]+);;", rotina)} == DIA_DA_CONFERENCIA
+
+
 def test_acervo_da_reserva_legal(tmp_path, monkeypatch):
     """A noite começa por quem tem embargo, divide o lote que não passa, respeita quem pede para parar e o site acha cada imóvel."""
     from nossocar import verde

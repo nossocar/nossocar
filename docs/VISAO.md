@@ -110,7 +110,7 @@ Um estado só, no seu computador: `python -m nossocar atualizar --uf PR`.
 | | O que pede | Quando |
 |---|---|---|
 | Leitura do dia | os imóveis com data de atualização desde a última leitura. Em 12 estados o Sicar não informa essa data, e vale a de criação, que muda quando o contorno é refeito | todo dia, o país inteiro |
-| Repasso | a lista do estado, sem desenhos, comparada imóvel por imóvel com a nossa cópia. Acha o que a data não avisa: situação trocada, imóvel que saiu da base | uma região por dia útil |
+| Repasso | a lista do estado, sem desenhos, comparada imóvel por imóvel com a nossa cópia. Acha o que a data não avisa: situação trocada, imóvel que saiu da base. A página [funcionamento](https://nossocar.github.io/nossocar/funcionamento.html#demora) mostra a última de cada região e quantos imóveis estavam diferentes | uma região por dia útil |
 | Leitura completa | tudo, com desenhos | só para começar, ou para refazer a base |
 
 O Sicar atende máquinas no Brasil e não respondeu às do GitHub, fora do país. Por isso quem pergunta é o **leitor** (pasta `leitor/`), uma função no Supabase, em São Paulo.
