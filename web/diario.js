@@ -22,7 +22,8 @@ const Diario = (() => {
   /* O que havia na terra que ficou de fora de um imóvel. */
   function historia(f) {
     const p = []; if (f.embargo) p.push(`${R.hec(f.embargo)} com embargo do Ibama`); if (f.derrubada) p.push(`${R.hec(f.derrubada)} de derrubada vista por satélite ${f.anos.length > 1 ? `entre ${f.anos[0]} e ${f.anos.at(-1)}` : `em ${f.anos[0]}`}`);
-    return `${f.depois == null ? "" : `O imóvel passou de ${R.hec(f.antes)} para ${R.hec(f.depois)}. `}Na terra que saiu há ${junta(p)}.`;
+    /* contorno que andou, sem encolher: dizer "passou de 80,7 para 80,6" esconderia o que aconteceu */
+    const andou = f.depois != null && f.antes - f.depois < f.saiu / 2; return `${f.depois == null ? "" : andou ? `O contorno mudou de lugar, e ${R.hec(f.saiu)} ficaram de fora. ` : `O imóvel passou de ${R.hec(f.antes)} para ${R.hec(f.depois)}. `}Na terra que saiu há ${junta(p)}.`;
   }
   const passagens = t => Object.entries(t.situacao).sort((a, b) => b[1] - a[1]).map(([k, n]) => { const [a, d] = k.split(">"); return `${num(n)} de ${SIT[a] || a} para ${SIT[d] || d}` });
   /* Contorno de antes tracejado e o de agora cheio, no tamanho de um selo. */
