@@ -245,13 +245,14 @@ def _marcar(destino, marca):
 
 def versionar(destino):
     """Põe a impressão digital de cada programa no endereço dele: quem já visitou o site nunca mistura página nova com programa velho."""
-    def marca(m):
-        return f'<script src="{m[1]}?v={hashlib.sha256(open(os.path.join(destino, m[1]), "rb").read()).hexdigest()[:10]}"{m[2]}>'
+    def versao(n):
+        return f'{n}?v={hashlib.sha256(open(os.path.join(destino, n), "rb").read()).hexdigest()[:10]}'
     s = ""
     for n in PAGINAS:
         p = os.path.join(destino, n)
         if os.path.exists(p):
-            t = re.sub(r'<script src="([a-z0-9]+\.js)"( defer)?>', lambda m: marca((m[0], m[1], m[2] or "")), open(p, encoding="utf-8").read())
+            t = re.sub(r'<script src="([a-z0-9]+\.js)"( defer)?>', lambda m: f'<script src="{versao(m[1])}"{m[2] or ""}>', open(p, encoding="utf-8").read())
+            t = re.sub(r'data-depois="([a-z0-9. ]+)"', lambda m: f'data-depois="{" ".join(map(versao, m[1].split()))}"', t)      # os que a página só baixa depois
             open(p, "w", encoding="utf-8").write(t)
             s += t
     sw = os.path.join(destino, "sw.js")
