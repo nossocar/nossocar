@@ -37,7 +37,10 @@ def dados(origem, b, gz=False):
     if gz:                                  # a lista de impressões digitais, para a conferência por fora
         lista = man.replace(".json", "-arquivos.json")
         _grava(os.path.join(b, lista), open(os.path.join(v1, lista), encoding="utf-8").read(), True)
-    for d in ("mudancas", "carimbos"):
+    for n in ("selo.json", "selos.txt"):
+        if os.path.exists(os.path.join(v1, n)):
+            shutil.copy(os.path.join(v1, n), os.path.join(b, n))
+    for d in ("mudancas", "carimbos", "selos"):
         if os.path.isdir(os.path.join(v1, d)):
             shutil.copytree(os.path.join(v1, d), os.path.join(b, d))
     lotes, lote, peso, onde = [], [], 0, []

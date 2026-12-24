@@ -37,6 +37,8 @@ O leitor não atende o público. Se ele parar, o site continua no ar com a últi
 | Alguém reescreveu o passado? | `diario.txt`: cada linha contém o hash da anterior |
 | E se reescreverem o diário inteiro? | assinatura da execução, guardada pelo GitHub fora do repositório |
 | E se os donos do repositório combinarem de reescrever tudo? | `carimbos/{linha}.tsr`: uma autoridade externa assinou a hora de cada linha (RFC 3161) |
+| E a resposta sobre embargo e derrubada, que vem depois da leitura? | `selos.txt`: um elo por publicação cobre os registros, a conferência com as listas públicas e o diário. A hora de cada elo está em `selos/{n}.tsr` |
+| E daqui a um ano, sem este site? | o comprovante guardado leva o registro, a conferência do município e o selo: `python -m nossocar comprovante arquivo.html`. Uma base completa por mês fica para sempre na *release* `mensal` de cada região |
 | Um código que "não aparece" está mesmo fora da base? | prova de ausência, abaixo |
 | O que mudou neste imóvel? | `historico/{ibge}.json` |
 
@@ -100,7 +102,7 @@ imagem de 6.000 pontos de lado, deu 224,2 hectares onde o diário diz 223,8. Ent
 têm embargo do Ibama; e, por quadrado de 0,25 grau, quantos embargados o Sicar ainda não marca (menos de 0,1 ha). O portal soma as cinco regiões em
 `luzes.json` uma vez por dia. `testes/grupos.json` é conferido em Python e em JavaScript: a contagem de um município e a resposta de um imóvel não podem discordar.
 
-**A prova.** Ao abrir um imóvel, o aparelho refaz a conta do registro até o diário público. A frase "Este dado é verdadeiro ✓" só aparece se ela fechar.
+**A prova.** Ao abrir um imóvel, o aparelho refaz a conta do registro até o diário público. A frase "Dado original, sem alteração ✓" só aparece se ela fechar.
 
 **O que sai do aparelho.** A lista colada nunca é enviada: são pedidos os arquivos inteiros dos municípios. Ao abrir um imóvel ou um município, o servidor
 das fotos fica sabendo que pedaço do mapa foi visto. Quem não quer isso usa a carteira do painel, que só pede a foto se a pessoa mandar.

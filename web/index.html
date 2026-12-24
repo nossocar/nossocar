@@ -161,6 +161,13 @@ i.ok{background:var(--mata) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 #corpo dd{margin:0;overflow-wrap:anywhere}
 #corpo a{color:var(--tinta);text-underline-offset:3px}
 .verdade{color:var(--mata)}.verdade.falso{color:var(--brasa)}
+/* o selo: a prova, à vista de todos */
+#selo{margin-top:22px;border:2px solid var(--mata);border-radius:14px;padding:16px 18px 2px;background:#e2eee7;display:grid;grid-template-columns:48px 1fr;gap:0 14px;color:var(--mata)}
+#selo.falso{border-color:var(--brasa);color:var(--brasa);background:#f7e6e1}
+#selo #prova{font-weight:600;font-size:19px;display:block}
+#hora,#selo details{color:var(--tinta)}#hora{font-size:16px;margin-top:3px}#hora:empty{display:none}
+#selo .acoes{margin-top:12px}#selo .acoes button{background:var(--mata);border-color:var(--mata);color:#fff;font-weight:600}#selo .acoes button:hover{background:#115a38}
+#corpo #selo details{grid-column:1/-1;border-top:1px solid #bcd3c6;margin-top:14px}#selo summary{padding:12px 0;font-size:16px}
 .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .acoes button,.acoes a{display:inline-flex;align-items:center;border:1px solid #9bb0a8;background:none;border-radius:7px;padding:8px 14px;min-height:44px;text-decoration:none}
 .acoes button:hover,.acoes a:hover{border-color:var(--tinta)}
@@ -285,6 +292,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
   <h3>Trabalho em banco ou órgão público</h3>
   <a data-uf="#carteira"><b>Carteira</b><span>Acompanhe seus clientes sem revelar quem são</span></a>
   <a href="#" id="menu-lista"><b>Abrir uma planilha</b><span>Veja a situação de todos os códigos de uma vez</span></a>
+  <a href="#" id="menu-conferir"><b>Conferir um comprovante</b><span>Recebeu um arquivo do NossoCAR? Veja se ele é verdadeiro, sem ele sair do aparelho</span></a>
   <h3>Fiscalizo ou pesquiso</h3>
   <a data-uf=""><b>Mapa em três dimensões</b><span>Todos os imóveis, com filtros por situação, tamanho e alerta</span></a>
   <a href="diario.html"><b>O que mudou no CAR</b><span>O diário do país, com a terra que saiu de cada contorno</span></a>
@@ -293,7 +301,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
   <a href="funcionamento.html"><b>Funcionamento</b><span>O calendário de cada dia em que o país inteiro foi lido</span></a>
   <a href="dados.html"><b>Dados e API</b><span>Baixar, consultar por programa e o que significa cada coluna</span></a>
   <a data-uf="#auditoria"><b>Auditoria</b><span>O diário de cada leitura e como conferir sem confiar no site</span></a>
-  <input type="file" id="planilha" accept=".csv,.txt,text/*" hidden>
+  <input type="file" id="planilha" accept=".csv,.txt,text/*" hidden><input type="file" id="comprovante" accept=".html,.json,text/html,application/json" hidden>
 </div></dialog>
 <p id="credito">Fotos: NASA e <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2017 &amp; 2018 / 2025)</p>
 <script src="nucleo.js" defer></script>

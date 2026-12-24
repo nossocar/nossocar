@@ -1133,3 +1133,60 @@ def test_diario_diz_o_que_havia_na_terra_que_saiu(amb):
     assert hoje["embargo"][0] == 1 and hoje["redesenho"][0] >= 1 and hoje["embargo_entrou"] == [0, 0]
     # A lista do Ibama muda amanhã, mas o que o diário disse hoje continua igual.
     assert novidades.gerar(v1, {}, credito.LADO) == dias
+
+
+def _autoridade(tmp, monkeypatch, falha=()):
+    """Uma autoridade de tempo de verdade, feita com o OpenSSL."""
+    ssl = lambda *a: subprocess.run(["openssl", *a], cwd=tmp, check=True, capture_output=True)
+    ssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-days", "2", "-subj", "/CN=TSA", "-addext", "extendedKeyUsage=critical,timeStamping")
+    (tmp / "tsa.cnf").write_text("[tsa]\ndefault_tsa=t\n[t]\nserial=s\ncrypto_device=builtin\nsigner_cert=c.pem\nsigner_key=k.pem\n"
+                                 "default_policy=1.2.3.4\ndigests=sha256\nsigner_digest=sha256\nordering=no\ntsa_name=no\ness_cert_id_chain=no\n")
+    (tmp / "s").write_text("01\n")
+    fora = set(falha)
+
+    def responde(req, timeout):
+        if fora:
+            fora.pop()
+            raise OSError("a autoridade não respondeu")
+        (tmp / "q.tsq").write_bytes(req.data)
+        ssl("ts", "-reply", "-config", "tsa.cnf", "-queryfile", "q.tsq", "-out", "r.tsr")
+        return open(tmp / "r.tsr", "rb")
+    monkeypatch.setattr("nossocar.carimbo.urllib.request.urlopen", responde)
+    return ssl
+
+
+def test_selo_cobre_o_registro_a_conferencia_e_a_hora(tmp_path, monkeypatch):
+    from nossocar import credito, empacotar, selo
+    ssl = _autoridade(tmp_path, monkeypatch, falha=[1])
+    shutil.copytree("publico/v1", tmp_path / "v1")
+    v1 = tmp_path / "v1"
+    assert selo.selar(str(v1)) is None                                # sem a conferência, não há o que selar
+    cod = json.loads((v1 / f"imoveis/{MUNICIPIOS[0][0]}/000.json").read_text())[0][0]
+    fontes = _fontes_credito(tmp_path, "SC", cod, temas=12.5, lista_ha=1, polis=[])
+    credito.cruzar(str(tmp_path), *fontes, processos=2)
+    um = selo.selar(str(v1), vezes=1, espera=0)
+    assert um["n"] == 1 and um["quando"] is None and um["tsr"] is None        # a autoridade falhou: o elo existe, sem hora
+    dois = selo.selar(str(v1), espera=0)                                    # nada mudou: é o mesmo elo, agora com hora
+    assert dois["n"] == 1 and dois["quando"][:2] == "20" and dois["linha"] == um["linha"]
+    ssl("ts", "-verify", "-digest", modelo.sha(dois["linha"]), "-in", str(v1 / "selos/000001.tsr"), "-CAfile", "c.pem")
+    fontes = _fontes_credito(tmp_path, "SC", cod, temas=20, lista_ha=1, polis=[])
+    credito.cruzar(str(tmp_path), *fontes, processos=2)
+    tres = selo.selar(str(v1), espera=0)
+    assert tres["n"] == 2 and json.loads(tres["linha"])["anterior"] == modelo.sha(dois["linha"]) and verificar(str(tmp_path))[0] == []
+    b = Path(empacotar.estado(str(tmp_path), str(tmp_path / "site")))
+    assert json.loads((b / "selo.json").read_text()) == tres and verificar(str(b))[0] == []
+    linhas = (v1 / "selos.txt").read_text().splitlines()
+    (v1 / "selos.txt").write_text("\n".join([linhas[0].replace('"SC"', '"PR"'), linhas[1]]) + "\n")
+    erros = verificar(str(tmp_path))[0]
+    assert any("corrente" in e for e in erros) and any("carimbo não é deste elo" in e for e in erros)
+
+
+def test_comprovante_selado_se_confere_sozinho():
+    """O arquivo foi feito pela página (ver web.test.cjs) e se confere aqui, sem ela: registro, conferência com as listas públicas e hora."""
+    c = json.loads(Path("testes/comprovante2.json").read_text())
+    assert comprovante_ok(c) and c["selo"]["quando"]
+    for muda in (lambda x: x["registro"].__setitem__(6, 1), lambda x: x["selo"].__setitem__("quando", "2020-01-01T00:00:00Z"),
+                 lambda x: x["selo"].__setitem__("linha", x["selo"]["linha"].replace('"seq":1', '"seq":9')), lambda x: x["credito"]["caminho"].pop()):
+        x = json.loads(json.dumps(c))
+        muda(x)
+        assert not comprovante_ok(x)

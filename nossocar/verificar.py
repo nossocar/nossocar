@@ -1,4 +1,5 @@
 """Auditoria independente: recalcula tudo a partir dos arquivos publicados, por pasta ou por endereço."""
+import base64
 import gzip
 import json
 import os
@@ -7,7 +8,7 @@ import re
 import time
 import urllib.request
 
-from . import carimbo, merkle
+from . import carimbo, merkle, selo
 from .modelo import canonico, sha
 from .pipeline import ZERO
 from .publicar import folha_municipio, particao, raiz_municipio, raiz_particao
@@ -98,6 +99,11 @@ def verificar(origem, amostra=None):
             erros.append(f"carimbo {n}: ausente ({e})")
     if ant != atual["diario"]:
         erros.append("atual.json não aponta para o fim do diário")
+    try:
+        selos = ler("selos.txt").decode().splitlines()
+    except OSError:
+        selos = []              # publicações de antes do selo
+    erros += selo.conferir(selos, lambda n: ler(f"selos/{n:06d}.tsr"))
     if not ultimo or ultimo["manifesto"] != atual["manifesto"]:
         erros.append("atual.json não aponta para a última publicação")
     man = json.loads(ler(f"publicacoes/{atual['publicacao']:06d}.json"))
@@ -145,6 +151,9 @@ def verificar(origem, amostra=None):
         c = json.loads(ler("credito.json"))
     except OSError:
         c = None
+    s = json.loads(selos[-1]) if selos else None
+    if c and s and c["raiz"] == man["raiz"] and s["publicacao"] == atual["publicacao"] and (s["raiz"], s["credito"]) != (man["raiz"], selo.raiz_credito(c)):
+        erros.append("o último selo não é do que está publicado")
     if c and c["raiz"] == man["raiz"]:          # o cruzamento com o crédito rural, se foi feito sobre esta publicação
         for i, h, _ in c["municipios"]:
             if i in escolhidos and sha(ler(f"credito/{i}.json")) != h:
@@ -154,10 +163,21 @@ def verificar(origem, amostra=None):
 
 
 def comprovante_ok(c):
-    """Confere um comprovante copiado do site, sem internet e sem confiar no site."""
+    """Confere um comprovante guardado do site, sem internet e sem confiar no site. O de formato 2 traz também o selo e a conferência do município."""
+    if c.get("formato") == "nossocar/comprovante/2" and not _selo_ok(c):
+        return False
     h = merkle.aplicar(merkle.folha(canonico(c["registro"])), c["no_municipio"])
     h = merkle.aplicar(folha_municipio(c["registro"][0][3:10], h.hex()), c["na_publicacao"])
     return h.hex() == c["raiz"]
+
+
+def _selo_ok(c):
+    """O registro, a conferência com as listas públicas e a hora são os que o selo cobre."""
+    s = json.loads(c["selo"]["linha"])
+    texto = gzip.decompress(base64.b64decode(c["credito"]["arquivo"])).decode()
+    h = merkle.aplicar(folha_municipio(c["registro"][0][3:10], sha(texto)), c["credito"]["caminho"]).hex()
+    hora = c["selo"]["tsr"] is None or carimbo.ler(base64.b64decode(c["selo"]["tsr"]), sha(c["selo"]["linha"])) == c["selo"]["quando"] != None
+    return s["raiz"] == c["raiz"] and s["credito"] == h and hora
 
 
 def ausencia_ok(c):

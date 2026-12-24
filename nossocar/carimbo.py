@@ -40,6 +40,23 @@ def ler(resposta, hash_hex):
     return f"{t[:4]}-{t[4:6]}-{t[6:8]}T{t[8:10]}:{t[10:12]}:{t[12:]}Z"
 
 
+def pedir(h, url=AUTORIDADE, vezes=3, espera=5):
+    """Pede à autoridade que assine a hora deste hash. Devolve (hora, resposta), ou (None, None) se ela não respondeu."""
+    req = urllib.request.Request(url, pedido(h), {"Content-Type": "application/timestamp-query"})
+    for n in range(vezes):
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                resposta = r.read()
+            quando = ler(resposta, h)
+            if quando:
+                return quando, resposta
+        except OSError:
+            pass
+        if n < vezes - 1:
+            time.sleep(espera * (n + 1))
+    return None, None
+
+
 def carimbar(v1, url=AUTORIDADE, vezes=3, espera=5):
     """Carimba a última linha do diário. Tenta `vezes`. Sem rede ou sem resposta válida, devolve None: a publicação não depende disso, e o carimbo
     da linha seguinte cobre esta também, porque cada linha carrega a impressão digital da anterior."""
@@ -48,20 +65,7 @@ def carimbar(v1, url=AUTORIDADE, vezes=3, espera=5):
     atual = json.load(open(pa, encoding="utf-8"))
     if any(c[0] == len(linhas) for c in atual.get("carimbos", [])):
         return dict(atual["carimbos"])[len(linhas)]
-    h = hashlib.sha256(linhas[-1].encode()).hexdigest()
-    req = urllib.request.Request(url, pedido(h), {"Content-Type": "application/timestamp-query"})
-    quando = None
-    for n in range(vezes):
-        try:
-            with urllib.request.urlopen(req, timeout=40) as r:
-                resposta = r.read()
-            quando = ler(resposta, h)
-        except OSError:
-            pass
-        if quando:
-            break
-        if n < vezes - 1:
-            time.sleep(espera * (n + 1))
+    quando, resposta = pedir(hashlib.sha256(linhas[-1].encode()).hexdigest(), url, vezes, espera)
     if quando:
         os.makedirs(os.path.join(v1, "carimbos"), exist_ok=True)
         with open(os.path.join(v1, "carimbos", f"{len(linhas):06d}.tsr"), "wb") as f:

@@ -58,6 +58,23 @@ const Nucleo = (() => {
     }
     return null;
   }
+  /* O selo (nossocar/selo.py): um elo por publicação, que cobre os registros, a conferência com as listas públicas e o diário, com a hora assinada por uma
+     autoridade externa. O comprovante de formato 2 leva tudo o que é preciso para se conferir sozinho, mesmo sem este site.
+     muns: a lista de municípios de credito.json. texto: o arquivo de conferência do município. selo: o selo.json do estado. */
+  const para64 = b => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s) }, de64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const passa = async (b, fluxo) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(fluxo)).arrayBuffer());
+  const folhasCredito = muns => Promise.all(muns.map(m => folhaMunicipio(m[0], m[1]))), raizCredito = async muns => hex(await raiz(await folhasCredito(muns)));
+  async function selar(c, muns, texto, selo) {
+    const i = muns.findIndex(m => m[0] === c.registro[0].slice(3, 10));
+    return { ...c, formato: "nossocar/comprovante/2", credito: { arquivo: para64(await passa(enc.encode(texto), new CompressionStream("gzip"))), caminho: await prova(await folhasCredito(muns), i) }, selo: { linha: selo.linha, quando: selo.quando, tsr: selo.tsr, autoridade: "freetsa.org" } };
+  }
+  /* Refaz todas as contas de um comprovante. Devolve { ok, hora, elo, texto }: a hora assinada, ou null, e o arquivo de conferência daquele dia. */
+  async function conferirSelado(c) {
+    if (!await conferir(c)) return { ok: false }; if (c.formato !== "nossocar/comprovante/2") return { ok: true, hora: null, elo: null, texto: null };
+    const elo = JSON.parse(c.selo.linha), texto = new TextDecoder().decode(await passa(de64(c.credito.arquivo), new DecompressionStream("gzip")));
+    const cred = hex(await aplicar(await folhaMunicipio(c.registro[0].slice(3, 10), hex(await sha(texto))), c.credito.caminho)), hora = c.selo.tsr ? await lerCarimbo(de64(c.selo.tsr), c.selo.linha) : null;
+    return { ok: elo.raiz === c.raiz && elo.credito === cred && hora === c.selo.quando, hora, elo, texto };
+  }
   async function conferirDiario(linhas) {
     let ant = "0".repeat(64); const r = [];
     for (const l of linhas) { const e = JSON.parse(l); r.push(e.anterior === ant); ant = hex(await sha(l)) }
@@ -164,6 +181,6 @@ const Nucleo = (() => {
     for (const l of diario.split("\n")) { if (!l) continue; const x = JSON.parse(l); if (x.resultado !== "publicada" && x.resultado !== "sem_mudanca") continue; if (x.resultado === "publicada" && antes && antes >= corte) { pubs.add(x.publicacao); desde ||= antes } antes = ultima = x.data }
     return { pubs, desde: desde || (ultima && ultima > corte ? ultima : corte) };
   }
-  return { recentes, codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, quando, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
+  return { recentes, codigo, sha256, filtroCanonico, semente, sortear, tamanho, lerLista, acompanhar, quando, SIT, NOME_SIT, PORTES, TIPOS, hex, sha, folha, raiz, prova, aplicar, canonico, raizParticao, particao, folhaMunicipio, comprovante, conferir, selar, conferirSelado, raizCredito, de64, conferirAusencia, lerCarimbo, conferirDiario, decodificar, porte, porFamilia, filtrar, soManifesto, contaMatriz };
 })();
 if (typeof module !== "undefined") module.exports = Nucleo; else if (typeof Deno !== "undefined") globalThis.Nucleo = Nucleo;

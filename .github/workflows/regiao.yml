@@ -118,6 +118,12 @@ jobs:
         if: steps.credito.outputs.tem == '1'
         working-directory: codigo
         run: python -m nossocar credito ../publico --prodes ../prodes.gz --temas ../temas.gz --lista ../mcr.csv.gz $(test -s ../extra.gz && echo --extra ../extra.gz) $(test -s ../restricoes/embargos.gz && test -s ../restricoes/florestas.gz && test -s ../restricoes/restricoes.json && echo --restricoes ../restricoes) $(test -s ../consulta/protegidas.gz && echo --protegidas ../consulta/protegidas.gz) $(test -s ../consulta/recompor.gz && echo --recompor ../consulta/recompor.gz)
+      # O elo do dia cobre o registro, a conferência com as listas públicas e o diário. É o que vai dentro do comprovante.
+      - name: Selar o que vai ao ar
+        if: steps.credito.outputs.tem == '1'
+        working-directory: codigo
+        continue-on-error: true
+        run: python -m nossocar selar ../publico
       - name: Auditar antes de pôr no ar
         id: auditoria
         if: steps.ciclo.outputs.codigo != '' || inputs.remontar || github.event_name == 'schedule'
@@ -136,6 +142,7 @@ jobs:
             publico/v1/atual.json
             publico/v1/diario.txt
             publico/v1/credito.json
+            publico/v1/selos.txt
       - name: Guardar a base completa
         if: steps.auditoria.outputs.tem == '1'
         run: bash codigo/ferramentas/cofre.sh guardar "$UF" "$PWD/publico" "$PWD/site"
@@ -145,7 +152,7 @@ jobs:
         env: { RECOMECAR: "${{ inputs.recomecar }}" }
         run: |
           test -z "$RECOMECAR" || { mkdir -p "diarios/$UF"; echo "$(date -u +%FT%TZ) história refeita: $RECOMECAR" >> "diarios/$UF/CORRECOES.txt"; }
-          mkdir -p "diarios/$UF" && cp ../publico/v1/diario.txt ../publico/v1/atual.json "diarios/$UF/"
+          mkdir -p "diarios/$UF" && cp ../publico/v1/diario.txt ../publico/v1/atual.json $(ls ../publico/v1/selos.txt 2>/dev/null) "diarios/$UF/"
           git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
           git add diarios && git diff --cached --quiet || { git commit -m "$UF: execução de $(date -u +%F)" && git pull --rebase && git push; }
       - name: Avisar se o disjuntor segurou ou a fonte caiu

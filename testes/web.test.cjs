@@ -105,6 +105,14 @@ test("carimbo externo: o navegador lê a mesma data e recusa outra linha", async
   assert.equal(await N.lerCarimbo(deHex(tsr), linha), quando); assert.equal(await N.lerCarimbo(deHex(tsr), linha + " "), null);
 });
 
+test("comprovante com selo: confere o registro, a conferência do dia e a hora, e recusa qualquer troca", async () => {
+  const c = JSON.parse(fs.readFileSync(path.join(__dirname, "comprovante2.json"), "utf8")), v = await N.conferirSelado(c); assert.equal(v.ok, true); assert.equal(v.hora, c.selo.quando); assert.equal(JSON.parse(v.texto).ibge, c.registro[0].slice(3, 10));
+  const troca = async f => { const x = structuredClone(c); f(x); try { return (await N.conferirSelado(x)).ok } catch { return false } };
+  assert.equal(await troca(x => x.registro[6]++), false); assert.equal(await troca(x => x.selo.quando = "2020-01-01T00:00:00Z"), false); assert.equal(await troca(x => x.selo.linha = x.selo.linha.replace('"seq":1', '"seq":2')), false); assert.equal(await troca(x => x.credito.caminho = []), false);
+  /* outro município, outra conferência: o selo não aceita a de um vizinho */
+  const outro = await N.selar(c, [["4200000", "a".repeat(64)], [c.registro[0].slice(3, 10), "b".repeat(64)]], "{}", c.selo); assert.equal((await N.conferirSelado(outro)).ok, false);
+});
+
 test("código do imóvel usa o estado do primeiro cadastro, não o da base", () => {
   assert.equal(N.codigo("2602100", "ABC"), "PE-2602100-ABC"); assert.equal(N.codigo(4209102, "ABC"), "SC-4209102-ABC");
 });

@@ -45,7 +45,11 @@ guardar)
   tar czf "$w/estado-$2-$d.tar.gz" -C "$3" v1
   tar cf "$w/site-$2-$d.tar" -C "$4" "${2,,}"
   gh release upload "$T" -R "$R" "$w"/*
-  limpa estado "$2" "$MANTER"; limpa site "$2" 1 ;;
+  limpa estado "$2" "$MANTER"; limpa site "$2" 1
+  # Uma base completa por mês fica para sempre: é o documento que o selo daquele dia comprova.
+  m="mes-$2-$(date -u +%Y%m).tar.gz"
+  gh release view mensal -R "$R" >/dev/null 2>&1 || gh release create mensal -R "$R" --latest=false --title "Uma base por mês" --notes "A primeira publicação completa de cada estado em cada mês. Nunca é apagada."
+  if ! gh release view mensal -R "$R" --json assets --jq '.assets[].name' | grep -qx "$m"; then mv "$w/estado-$2-$d.tar.gz" "$w/$m" && gh release upload mensal -R "$R" "$w/$m"; fi ;;
 sites)
   mkdir -p "$2"
   for uf in $(nomes site | cut -d- -f2 | sort -u); do

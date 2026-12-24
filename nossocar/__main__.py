@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 import tomllib
 from datetime import date, datetime
@@ -10,6 +11,7 @@ from . import amostra as am
 from . import geo
 from . import coletor, consulta, credito, funcionamento, mudancas, prodes, restricoes, verde
 from .carimbo import carimbar
+from .selo import selar
 from .carteira import acompanhar, ler_lista
 from .empacotar import empacotar, estado, portal, regiao
 from .fonte import FonteArquivo, FonteLeitura, FonteWFS
@@ -43,6 +45,8 @@ def main():
     a.add_argument("arquivo")
     a = s.add_parser("carimbar", help="pede a uma autoridade externa um carimbo de tempo da última linha do diário")
     a.add_argument("origem", nargs="?", default="publico")
+    a = s.add_parser("selar", help="acrescenta um elo à corrente dos selos, com a hora assinada por uma autoridade externa (ver selo.py)")
+    a.add_argument("origem")
     a = s.add_parser("empacotar", help="junta site e dados em poucos arquivos, para hospedagem com limite de quantidade")
     a.add_argument("destino")
     a.add_argument("--origem", default="publico")
@@ -176,14 +180,21 @@ def main():
         print("\n".join(["FALHOU"] + erros) if erros else "TUDO CONFERE")
         return 1 if erros else 0
     if o.cmd == "comprovante":
-        c = json.load(open(o.arquivo, encoding="utf-8"))
+        c = open(o.arquivo, encoding="utf-8").read()
+        c = json.loads(c if c.lstrip().startswith("{") else re.search(r'<script type="application/json" id="comprovante">(.*?)</script>', c, re.S)[1])
         lote = [i.get("comprovante") or i.get("ausencia") for i in c["itens"]] if "itens" in c else [c]
         lote = [x for x in lote if x]
         ok = bool(lote) and all((ausencia_ok if "bloco" in x else comprovante_ok)(x) and x["raiz"] == c["raiz"] for x in lote)
         faltas = sum("bloco" in x for x in lote)
         print(f"{len(lote) - faltas} registro(s) presente(s) e {faltas} ausência(s) provada(s), raiz {c['raiz'][:16]}")
+        if ok and c.get("selo", {}).get("quando"):
+            print(f"Hora assinada por uma autoridade externa: {c['selo']['quando']} (UTC)")
         print("COMPROVANTE VÁLIDO" if ok else "COMPROVANTE INVÁLIDO")
         return 0 if ok else 1
+    if o.cmd == "selar":
+        r = selar(os.path.join(o.origem, "v1"))
+        print("A conferência não é desta publicação: nada a selar" if not r else f"Selo {r['n']}, " + (f"hora assinada {r['quando']}" if r["quando"] else "sem hora: a autoridade não respondeu"))
+        return 0
     if o.cmd == "carimbar":
         quando = carimbar(os.path.join(o.origem, "v1"))
         print(f"Carimbo externo de {quando}" if quando else "Sem carimbo desta vez: a autoridade não respondeu")

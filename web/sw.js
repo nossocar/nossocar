@@ -17,7 +17,7 @@ self.addEventListener("fetch", e => {
       return guarda(g[0], e.request, r);
     } catch { return (await caches.match(e.request)) || Response.error() }
   })());
-  else if (g && /^(?:diario\.txt|credito\.json|problemas\.json|onde\.json|novidades\.json)$/.test(g[1]) || /\/(?:indice|luzes|funcionamento|novidades)\.json$/.test(u.pathname)) e.respondWith(rede(g ? g[0] : CASCA, e.request));
+  else if (g && /^(?:diario\.txt|credito\.json|selo\.json|problemas\.json|onde\.json|novidades\.json)$/.test(g[1]) || /\/(?:indice|luzes|funcionamento|novidades)\.json$/.test(u.pathname)) e.respondWith(rede(g ? g[0] : CASCA, e.request));
   else if (g) e.respondWith((async () => (await caches.match(e.request)) || guarda(g[0], e.request, await fetch(e.request)))());
   else e.respondWith(fetch(e.request, e.request.mode === "navigate" ? { cache: "no-cache" } : undefined).then(r => guarda(CASCA, e.request, r)).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === "navigate" ? caches.match(/(painel|funcionamento|dados|diario|o-que-faz)\.html$/.exec(u.pathname)?.[0] || "./") : Response.error())));
 });
