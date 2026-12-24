@@ -1,0 +1,16 @@
+{
+ "quando": "2026-12-24T17:10Z",
+ "regua": "WCAG 2.2, níveis A e AA",
+ "ferramenta": "axe-core 4.10.3",
+ "telas": 22,
+ "violacoes": 0,
+ "recomendacoes": 11,
+ "proprias": {
+  "Tela de 320 pixels sem rolagem para o lado": "certo",
+  "Do começo ao veredito só pelo teclado, no computador": "certo",
+  "Do começo ao veredito só pelo teclado, no celular": "certo"
+ },
+ "erros": [],
+ "sobras": [],
+ "execucao": "https://github.com/nossocar/nossocar/actions/runs/51630839919"
+}

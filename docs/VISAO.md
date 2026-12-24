@@ -73,7 +73,7 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
    Baixar o país inteiro levaria semanas, então nada é carregado antes da hora: de perto vem só a imagem do pedaço que está na tela, direto do Sicar; ao abrir um imóvel, o
    desenho completo, que o Sicar entrega em cerca de um décimo de segundo. O que foi pedido fica guardado, sem dizer por quem, e toda noite uma rotina acrescenta mais alguns milhares de
    imóveis ao [acervo](https://github.com/nossocar/dados-ambientais), começando por quem tem embargo.
-12. **Mostra o que já faz e se confere na hora.** A página "O que já funciona" traz catorze necessidades de quem usa o CAR, a situação de cada uma, o que falta e
+12. **Mostra o que já faz e se confere na hora.** A página "O que já funciona" traz quinze necessidades de quem usa o CAR, a situação de cada uma, o que falta e
    um botão que refaz cinco conferências no aparelho de quem abriu.
    **Mostra se está funcionando.** Uma página pública traz, por estado e por dia, o que foi lido e publicado, inclusive os dias que falharam.
 13. **Trabalha sozinho.** Um relógio no banco de dados em São Paulo dá a hora de cada rotina, porque o agendamento do GitHub atrasa. Lê todo dia só o que mudou e, uma vez por semana, compara o estado inteiro com a nossa cópia. A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.

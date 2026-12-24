@@ -1,7 +1,7 @@
 """Acessibilidade medida numa tela de verdade: o axe-core (WCAG 2.2 A e AA) em cada tela, e o que ele não mede: teclado, tela estreita e texto espaçado.
 
 python testes/acessibilidade.py ENDEREÇO --axe axe.min.js [--saida resultado.json]     sem --axe, só as provas próprias
-O eMAG, modelo do governo brasileiro, segue as WCAG: por isso a régua é a mesma. Ferramenta automática não vê tudo; falta a prova com quem usa leitor de tela.
+O eMAG, modelo do governo brasileiro, se baseia nas WCAG. Ferramenta automática não vê tudo; falta a prova com quem usa leitor de tela.
 """
 import argparse, json, re, sys
 from datetime import datetime, timezone
