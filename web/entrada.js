@@ -121,12 +121,17 @@ function riscar() {
   if (corte < 1) {
     t2.save(); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.beginPath(); t2.rect(xc, 0, W, H); t2.clip(); base(); t2.beginPath(); via(t2, cena.contorno); t2.clip("evenodd"); const so = !cena.camadas.embargo;
     const f = cena.figura; if (f) { t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.globalAlpha = .5 * m; for (const g of ["reserva", "app"]) if (cena.ver[g]) t2.drawImage(f.t[g], a.cx + (cena.x0 + f.x - a.x) / a.mpp, a.cy - (cena.y0 + f.y - a.y) / a.mpp, f.l / a.mpp, f.h / a.mpp); t2.globalAlpha = 1; base() }
-    for (const [tipo, cheio, borda] of [["reserva", "rgba(166,240,74,", "rgba(196,255,120,"], ["app", "rgba(56,189,248,", "rgba(140,220,255,"], ["floresta", "rgba(110,214,178,", "rgba(150,236,204,"], ["desmate", "rgba(255,190,84,", "rgba(255,206,120,"], ["embargo", "rgba(226,58,32,", "rgba(255,104,70,"]]) {
+    const pinta = tipos => { for (const [tipo, cheio, borda] of tipos) {
       const p = cena.camadas[tipo]; if (!p || cena.ver?.[tipo] === false) continue; t2.fillStyle = `${cheio}${(tipo === "embargo" ? .1 : tipo === "app" ? .34 : tipo === "reserva" ? .24 : so ? .26 : .12) * m})`; t2.fill(p, "nonzero"); if (tipo !== "embargo") { linha(1.2); t2.strokeStyle = `${borda}${.9 * m})`; t2.stroke(p); continue }
       t2.save(); t2.clip(p, "nonzero"); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.strokeStyle = `${borda}${.8 * m})`; t2.lineWidth = 1.8; t2.beginPath(); for (let x = -H; x < W + H; x += 18) { t2.moveTo(x, 0); t2.lineTo(x + H, H) } t2.stroke(); t2.restore();
+    } }, TINTAS = [["reserva", "rgba(166,240,74,", "rgba(196,255,120,"], ["app", "rgba(56,189,248,", "rgba(140,220,255,"], ["floresta", "rgba(110,214,178,", "rgba(150,236,204,"], ["desmate", "rgba(255,190,84,", "rgba(255,206,120,"], ["embargo", "rgba(226,58,32,", "rgba(255,104,70,"]];
+    pinta(TINTAS);
+    if (cena.velho) {            // a terra que ficou de fora: o que havia nela continua à vista
+      t2.restore(); t2.save(); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.beginPath(); t2.rect(xc, 0, W, H); t2.clip(); base(); t2.beginPath(); via(t2, cena.velho); t2.clip("evenodd"); t2.beginPath(); t2.rect(-F, -F, 2 * F, 2 * F); via(t2, cena.contorno); t2.clip("evenodd"); pinta(TINTAS.slice(3));
     }
     t2.restore();
   }
+  if (cena.velho) { base(); const q = via(new Path2D(), cena.velho); linha(4.4); t2.strokeStyle = `rgba(5,18,23,${.5 * m})`; t2.stroke(q); linha(2.2); t2.setLineDash([9 * a.mpp, 7 * a.mpp]); t2.strokeStyle = `rgba(255,214,120,${m})`; t2.stroke(q); t2.setLineDash([]) }
   base(); const p = via(new Path2D(), cena.contorno), c = cena.comprimento; if (tracado < 1) t2.setLineDash([c * freia(tracado), c]); linha(6); t2.strokeStyle = "rgba(5,18,23,.55)"; t2.stroke(p); linha(2.6); t2.strokeStyle = "#fff"; t2.stroke(p); t2.setLineDash([]);
 }
 
@@ -219,9 +224,11 @@ async function irCasa() {
 async function irImovel({ cod }, eu) {
   const D = await buscando(imovel(cod), cod.slice(0, 2).toLowerCase(), eu, "Procurando…"); if (eu()) return;
   if (!D) { falhar("Este código não está na base publicada. Confira se ele está completo."); return } const { M, reg, x, pols, uf } = D, s = R.montar(reg, x); if (!pols) { cena = null; respondeImovel(D, s, eu); poeModo("estado", "folha-aberta"); sujo = true; return }
-  const cx = Satelite.limites(pols), X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, contorno = relativo(pols, X0, Y0), perto = () => enquadra(cx, .66, 1.1);
-  const c = { tipo: "imovel", x0: X0, y0: Y0, contorno, camadas: {}, comprimento: contorno.flat().reduce((t, a) => t + a.reduce((q, p, i) => q + (i ? Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0), 0), 0), alvo: perto };
-  if (x) for (const [tem, tipo, base] of [[x.prodes.length, "desmate", "desmate/"], [x.embargo || x.beira[0], "embargo", "embargos/"], [x.floresta || x.beira[1], "floresta", "florestas/"]]) if (tem) Satelite.manchas(pols, N.decodificar, base).then(l => { if (l.length) { c.camadas[tipo] = via(new Path2D(), relativo(l.flatMap(q => q[1]), X0, Y0)); sujo = true } }).catch(() => {});
+  /* Se o contorno já mudou, o de antes entra tracejado e a vista abre para caber os dois. */
+  const antes = M.d[`contornos/${M.m.ibge}.json`]?.[cod]?.at(-1), velho = antes && N.decodificar(antes[1]), todos = velho ? [...pols, ...velho] : pols;
+  const cx = Satelite.limites(todos), X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, contorno = relativo(pols, X0, Y0), perto = () => enquadra(cx, .66, 1.1);
+  const c = { tipo: "imovel", x0: X0, y0: Y0, contorno, velho: velho && relativo(velho, X0, Y0), camadas: {}, comprimento: contorno.flat().reduce((t, a) => t + a.reduce((q, p, i) => q + (i ? Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0), 0), 0), alvo: perto };
+  if (x) for (const [tem, tipo, base] of [[x.prodes.length || velho, "desmate", "desmate/"], [x.embargo || x.beira[0] || velho, "embargo", "embargos/"], [x.floresta || x.beira[1], "floresta", "florestas/"]]) if (tem) Satelite.manchas(todos, N.decodificar, base).then(l => { if (l.length) { c.camadas[tipo] = via(new Path2D(), relativo(l.flatMap(q => q[1]), X0, Y0)); sujo = true } }).catch(() => {});
   c.ver = { reserva: true, app: true }; c.verde = pilha.at(-2)?.tipo === "lista" && !listaNoPonto ? null : trazVerde(c, D); c.verde?.catch(() => {});       // de uma lista, o código só sai do aparelho se a pessoa pedir
   cena = c; corte = 0; guia(); tracado = 0; poeModo("viajando"); respondeImovel(D, s, eu); chao.preparar(2018, { x: X0, y: Y0, mpp: perto().mpp, cx: W / 2 + perto().ox, cy: H / 2 + perto().oy }, 1);
   /* A resposta não espera o mapa: já está na tela, e a viagem termina atrás dela. */
@@ -251,16 +258,27 @@ function mostraVerde(D, c, eu) {
     for (const b of el.querySelectorAll("[data-v]")) b.onclick = () => { const k = b.dataset.v; c.ver[k] = !c.ver[k]; b.setAttribute("aria-pressed", c.ver[k]); if (c.ver[k] && corte > .05) varre = { t: 0, ms: calmo ? 1 : 900, de: corte, ate: 0 }; sujo = true };
   }).catch(() => { if (!eu()) pede(`<p>Os desenhos não chegaram agora. O resto da resposta continua valendo.</p><div class="acoes"><button type="button">Tentar de novo</button></div>`) });
 }
+/* O que já mudou neste cadastro desde que começamos a guardar. */
+function historia({ M, cod }) {
+  const ib = M.m.ibge, datas = new Map(); for (const l of M.E.diario.split("\n")) if (l) { const x = JSON.parse(l); if (x.resultado === "publicada") datas.set(x.publicacao, x.data) }
+  const h = R.historia(cod, M.d[`historico/${ib}.json`], M.d[`contornos/${ib}.json`]?.[cod], M.d[`cruzamentos/${ib}.json`], datas); if (!h.length) return ""; const fora = h.find(x => x.contorno != null);
+  return `<h3>O que mudou neste cadastro</h3><ul class="historia">${h.slice(0, 6).map(x => `<li><b>${R.longa(x.dia)}</b>${x.textos.map((t, i) => `<span${x === fora && !i ? ` id="fora" data-n="${x.publicacao}"` : ""}>${esc(t)}</span>`).join("")}</li>`).join("")}</ul>${fora ? `<p class="nota">No mapa, a linha tracejada é o contorno de antes. Ele pode mudar por venda, divisão ou correção de erro: sozinho, isso não é irregularidade.</p>` : ""}`;
+}
+/* O diário do estado diz quanto embargo havia na terra que saiu. É um arquivo pequeno, pedido só quando o contorno mudou. */
+async function embargoFora({ M, cod }, eu) {
+  const el = $("#fora"), dias = (await busca(M.E.b + "novidades.json").catch(() => null))?.dias, l = dias?.find(d => d.publicacao === +el.dataset.n)?.fora.find(x => x[0] === cod); if (eu() || !l?.[2]) return;
+  el.append(` Dessa terra, ${R.hec(l[2])} têm embargo do Ibama${l[3] >= 5000 ? `, e outros ${R.hec(l[3])} embargados continuam dentro` : ""}.`);
+}
 function respondeImovel(D, s, eu) {
   const { reg, x, M, uf, cod } = D, al = (reg[10] || "").split(" ").filter(a => a && !(a === "R6" && N.porFamilia(reg[2], reg[6], reg[7], M.m.mf_ha))), NOME = { R1: "Município não confere", R2: "Código repetido na fonte", R3: "A área não bate com o desenho", R4: "Desenho com problema", R5: "Data de envio estranha", R6: "O tamanho informado parece errado", R7: "Metade ou mais cai dentro de outros imóveis" };
   const linhas = [["Código", `${esc(cod)} <button type="button" class="fecha" data-copia="${esc(cod)}" style="text-decoration:underline">Copiar</button>`], ["Situação no cadastro", `${N.NOME_SIT[reg[1]]}. ${esc(reg[3] || "")}`], ["Tamanho", reg[7] == null ? "Sem módulos informados" : `${(reg[7] / 1e4).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} módulos fiscais`], ["Enviado em", dia(reg[4])], ...(al.length ? [["Para conferir no cadastro", al.map(a => NOME[a]).join(". ")]] : []), ...(x?.embargo ? [["Termos de embargo", x.embargo.termos.map(t => `${esc(t.termo)}${t.dia ? `, de ${dia(t.dia)}` : ""}: ${C.ha(t.m2)}`).join("<br>")]] : []), ...(x ? C.conferidos(x).map(([a, b]) => [a, b]) : []), ["De onde vem", `Sicar, ${M.E.atual.lido ? "lido " + N.quando(M.E.atual.lido) : "base de " + dia(M.E.man.data)}${x?.ibama ? `. Lista do Ibama de ${dia(x.ibama)}` : ""}. Desmatamento medido pelo Inpe. Regra: Manual de Crédito Rural, 2-9. Não entram os embargos que o Ibama registrou sem desenho nem a lista de trabalho escravo, que é por pessoa`]];
   abrirFolha(s.tom, `<p id="onde">${esc(M.m.nome)} (${uf.toUpperCase()}), ${R.hec(reg[6])}</p><h2 id="veredito" tabindex="-1">${esc(s.titulo)}</h2><p id="resumo">${esc(s.resumo)}</p>${!reg[8] ? `<p class="nota">Este cadastro não tem um desenho válido, então não dá para mostrar no mapa.</p>` : `<p class="nota" id="sem-foto" hidden>A foto de satélite não chegou agora. O contorno e a resposta continuam valendo.</p>`}
   <ul class="achados">${s.achados.map(([c, t, b]) => `<li><i class="${c}" aria-hidden="true"></i><div><b>${esc(t)}</b>${b ? `<span>${esc(b)}</span>` : ""}</div></li>`).join("")}</ul>
-  <section id="verde"></section><h3>O que isso muda</h3><p>${esc(s.muda)}</p><h3>Quem precisa agir</h3><p>${esc(s.quem)}</p>${lido(M.E)}
+  ${historia(D)}<section id="verde"></section><h3>O que isso muda</h3><p>${esc(s.muda)}</p><h3>Quem precisa agir</h3><p>${esc(s.quem)}</p>${lido(M.E)}
   <details><summary>Ver detalhes</summary><dl>${linhas.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></details>
   <details><summary class="verdade" id="prova">Conferindo se o dado é verdadeiro…</summary><p>O cadastro público foi guardado com uma prova. O seu aparelho acabou de refazer a conta, deste imóvel até o diário público. Se alguém mudar um número, ela não fecha.</p></details>
   ${opcoesDeBaixar("O cadastro, o que achamos nas listas públicas e o desenho deste imóvel.")}<div class="acoes"><a href="painel.html?uf=${uf}&q=${cod}">Ficha completa e comprovante com QR</a><button type="button" data-mun>Ver o município inteiro</button></div>`);
-  if (reg[8]) mostraVerde(D, cena, eu);
+  if (reg[8]) mostraVerde(D, cena, eu); if ($("#fora")) embargoFora(D, eu);
   ligarBaixar(`nossocar-${cod.toLowerCase()}`, async () => [paraArquivo(M, reg, x)]); $("#corpo [data-mun]").onclick = () => ir({ tipo: "municipio", uf, ibge: M.m.ibge }); $("#corpo [data-copia]").onclick = e => copiar(cod, e.currentTarget);
   verdadeiro(D).catch(() => false).then(ok => { const p = $("#prova"); if (!p || eu()) return; p.textContent = ok ? "Este dado é verdadeiro ✓" : "Este dado não confere com o diário"; p.classList.toggle("falso", !ok); if (!ok) p.nextElementSibling.textContent = "A conta refeita no seu aparelho não bateu com a base publicada. Não use esta resposta sem consultar o Sicar." });
 }

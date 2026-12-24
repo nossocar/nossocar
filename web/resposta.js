@@ -71,6 +71,22 @@ const Resposta = (() => {
     const nome = x => ({ 3: r.sit === "CA" ? "Cadastro cancelado" : "Cadastro suspenso", 5: "Unidade de conservação", 7: "Terra indígena", 8: "Território quilombola", 10: x.quando === "saber" ? "Aviso de embargo" : r.embargo ? "Embargo do Ibama" : "Embargo no Sicar", 14: /Floresta|floresta/.test(x.titulo) ? x.quando === "saber" ? "Floresta pública na divisa" : "Floresta pública" : "Terra da União", 17: "Derrubada depois de 2019" })[x.item];
     const vale = g === "saber" ? p : p.filter(x => x.quando !== "saber"); return [{ agora: "brasa", documento: "sol", saber: "ok" }[g], [...new Set(vale.map(nome))].join(", ")];
   }
+  /* O que já mudou num cadastro, do dia mais novo para o mais antigo. hist, velhos e cruz são os arquivos do município (ver nossocar/pipeline.py);
+     datas diz o dia de cada publicação. O fato e a data, sem adivinhar o motivo. */
+  const NOME = { AT: "Ativo", PE: "Pendente", SU: "Suspenso", CA: "Cancelado" }, DESPREZA = 5000;      // m²: o mesmo limite de nossocar/novidades.py
+  function historia(cod, hist, velhos, cruz, datas) {
+    const dias = new Map(), poe = (n, t) => { if (!datas.has(n)) return; if (!dias.has(n)) dias.set(n, { publicacao: n, dia: datas.get(n), textos: [] }); dias.get(n).textos.push(t) }, desenho = new Map((velhos || []).map(v => [v[0], v]));
+    for (const [n, v] of desenho) {
+      const [, , , saiu, entrou] = v, c = (cruz || []).find(x => x[0] === cod && x[1] === n), partes = [saiu >= 100 && `saíram ${hec(saiu)}`, entrou >= 100 && `entraram ${hec(entrou)}`].filter(Boolean);
+      poe(n, `O contorno mudou${partes.length ? `: ${lista(partes)}` : ""}.${c && c[2] >= DESPREZA ? ` Na terra que saiu, o satélite viu ${hec(c[2])} de derrubada ${c[4].length > 1 ? `entre ${c[4][0]} e ${c[4].at(-1)}` : `em ${c[4][0]}`}.` : ""}`); if (dias.has(n)) dias.get(n).contorno = saiu;
+    }
+    for (const [n, c, tipo, a, d] of hist || []) {
+      if (c !== cod) continue;
+      if (tipo === "novo") poe(n, "O cadastro entrou na base."); else if (tipo === "situacao") poe(n, `A situação passou de ${NOME[a] || a} para ${NOME[d] || d}.`);
+      else if (tipo === "condicao") poe(n, `Na análise, passou de “${a || "sem informação"}” para “${d || "sem informação"}”.`); else if (tipo === "area" && !desenho.has(n)) poe(n, `A área informada passou de ${hec(a)} para ${hec(d)}.`);
+    }
+    return [...dias.values()].sort((a, b) => b.publicacao - a.publicacao);
+  }
   /* Quem o órgão ambiental analisou nestas publicações (ver Nucleo.recentes): esperava e passou a ter um resultado. */
   const analisados = (hist, pubs) => new Set((hist || []).filter(e => pubs.has(e[0]) && e[2] === "condicao" && etapa(e[3]) === 0 && [1, 2].includes(etapa(e[4]))).map(e => e[1]));
 
@@ -86,6 +102,6 @@ const Resposta = (() => {
       embargo_ibama_ha: r ? h(r.embargo?.m2 || 0) : null, embargo_termos: r?.embargo ? r.embargo.termos.map(x => x.termo).join(", ") : null, derrubada_apos_2019_ha: d ? h(d.m2) : null, derrubada_anos: d?.anos.join(", ") || null, terra_indigena_ha: !r || falta && !t[0] ? null : h(t[0]), unidade_conservacao_ha: !r || falta && !t[1] ? null : h(t[1]), quilombo_ha: !r || falta && !t[2] ? null : h(t[2]),
       area_protegida: r ? [0, 1, 2].map(i => C.nomes(r, i)).filter(Boolean).join("; ") || null : null, floresta_publica_ha: r ? h(r.floresta) : null, terra_da_uniao_ha: r ? h(t[4]) : null, app_a_recompor_ha: !r || r.semApp && !r.recompor ? null : h(r.recompor || 0), analisado_no_mes: onde.analisado ? "sim" : null, publicado_em: onde.dia };
   }
-  return { montar, curta, etapa, derrubada, analisados, CAMPOS, linha, hec, mes, longa };
+  return { historia, montar, curta, etapa, derrubada, analisados, CAMPOS, linha, hec, mes, longa };
 })();
 if (typeof module !== "undefined") module.exports = Resposta; else if (typeof Deno !== "undefined") globalThis.Resposta = Resposta;

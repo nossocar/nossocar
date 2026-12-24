@@ -15,7 +15,8 @@ from . import cruzamento, geo
 from .modelo import DESENHO, GEOM, etapa
 from .publicar import gravar, ler_particoes
 
-FORMATO, DIAS, LISTA = 1, 90, 15       # versão do cálculo, publicações guardadas e imóveis citados em cada lista
+FORMATO, DIAS, LISTA = 2, 90, 15       # versão do cálculo, publicações guardadas e imóveis citados em cada lista
+DESENHOS = 6                           # quantos imóveis da lista levam o contorno de antes e o de agora, em miniatura
 MINIMO = 5000                          # m²: menos de meio hectare pode ser só diferença de escala entre os mapas
 
 
@@ -34,6 +35,12 @@ def embargos_perto(aneis, ind, lado):
     pecas = {id(p): p for i in range(math.floor(x0 / lado), math.floor(x1 / lado) + 1)
              for j in range(math.floor(y0 / lado), math.floor(y1 / lado) + 1) for p in ind.get((i, j), ())}
     return [(k, *cx, a) for k, cx, a in pecas.values() if cx[0] <= x1 and cx[2] >= x0 and cx[1] <= y1 and cx[3] >= y0]
+
+
+def miniatura(aneis, passo):
+    """O contorno com poucos pontos, para um desenho do tamanho de um selo."""
+    p = [[a for a in (geo.simplificar(a, passo) for a in q) if len(a) >= 4] for q in aneis]
+    return geo.codificar([q for q in p if q], 5)
 
 
 def _publicacao(num, man, de, eventos, contornos, satelite, nomes, ind, lado, grupo_de):
@@ -64,7 +71,7 @@ def _publicacao(num, man, de, eventos, contornos, satelite, nomes, ind, lado, gr
                   "lista": [[c, nomes.get(i, i), m2] for m2, i, c, k in sorted(g, key=lambda x: (-x[0], x[2])) if k == 0][:LISTA]}
     r["parados"] = sorted(parados)[:LISTA]
     # Contornos: quanto saiu, quanto entrou, e o que havia na terra que saiu. [código, município, embargo que saiu, embargo que ficou, derrubada que saiu,
-    # anos da derrubada, área antes, área depois, terra que saiu]
+    # anos da derrubada, área antes, área depois, terra que saiu, [contorno de antes, de agora]]
     r["redesenho"] = [len(contornos), sum(x[6] for x in contornos), sum(x[7] for x in contornos)]
     emb, der, entrou, fora = [0, 0], [0, 0], [0, 0], {}
     for ibge, c, antes, depois, a0, a1, saiu, _ in contornos:
@@ -84,6 +91,11 @@ def _publicacao(num, man, de, eventos, contornos, satelite, nomes, ind, lado, gr
     r["embargo"], r["embargo_entrou"], r["derrubada"] = emb if ind else None, entrou if ind else None, der
     r["fora"] = sorted((x for x in fora.values() if x[2] or x[4]), key=lambda x: (-x[2], -x[4], x[0]))
     r["fora_n"], r["fora"] = len(r["fora"]), r["fora"][:LISTA]
+    par = {x[1]: x[2:4] for x in contornos}
+    for x in r["fora"][:DESENHOS]:
+        a, d = (geo.decodificar(v) if v else [] for v in par[x[0]])
+        x0, y0, x1, y1 = geo.limites(a + d)
+        x.append([miniatura(v, max(x1 - x0, y1 - y0) / 150) for v in (a, d)])
     r["municipios"] = [[nomes.get(i, i), i, n] for i, n in sorted(muns.items(), key=lambda x: (-x[1], x[0]))[:LISTA]]
     return r
 
