@@ -21,8 +21,14 @@ const Resposta = (() => {
     ["Atenção:\nárea de proteção", "unidade de conservação", "O banco só pode dar crédito rural se a atividade respeitar o plano de manejo da unidade.", "O dono: confirmar com o órgão que cuida da unidade o que é permitido ali."],
     ["Atenção:\nterritório quilombola", "território quilombola", "O banco não pode dar crédito rural em território quilombola titulado, a não ser para quem é do grupo.", "O dono: confirmar o limite com o Incra antes de pedir crédito."]];
 
-  /* reg: registro publicado (ver nossocar/modelo.py). r: resposta de Credito.achar, ou null se o estado ainda não tem os cruzamentos. */
-  function montar(reg, r) {
+  /* O que há de estranho no próprio cadastro (as regras estão em nossocar/qualidade.py), do que mais pesa para o que menos pesa: o nome e a explicação. */
+  const ESTRANHO = { R4: ["Desenho com problema", "o desenho não foi enviado, está aberto ou se cruza"], R1: ["O município não confere", "o município informado não combina com o código ou com o lugar do desenho"], R7: ["Metade ou mais cai dentro de outros imóveis", "metade ou mais dele cai dentro de outros imóveis do CAR"], R3: ["A área não bate com o desenho", "a área informada é bem diferente da área do desenho"],
+    R2: ["Código repetido", "o mesmo código apareceu mais de uma vez na base do Sicar"], R6: ["O tamanho em módulos parece errado", "o número de módulos fiscais não combina com a área"], R5: ["Data de envio estranha", "a data de envio falta ou não faz sentido"] };
+  const estranhos = l => Object.keys(ESTRANHO).filter(k => (l || []).includes(k));
+
+  /* reg: registro publicado (ver nossocar/modelo.py). r: resposta de Credito.achar, ou null se o estado ainda não tem os cruzamentos.
+     alertas: as regras de qualidade que este cadastro não passou, como ["R7"]. */
+  function montar(reg, r, alertas = []) {
     const area = reg[6], sit = reg[1], passo = etapa(reg[3]), achados = [], casos = []; const p = r ? C.pontos(r) : [], agora = p.filter(x => x.quando === "agora"), doc = p.find(x => /^\d/.test(x.quando)), d = r ? derrubada(r) : { m2: 0, anos: [], texto: "" };
     const e = r?.embargo, grave = e && agora.some(x => x.item === 10), marca = r && r.temas[3] >= 1000;
     if (grave) {
@@ -60,12 +66,14 @@ const Resposta = (() => {
       const t = e.termos.map(x => x.termo).filter(Boolean); s = { tom: "neutro", titulo: "Tem embargo\npor outro motivo", resumo: `O Ibama embargou ${parte(e.m2, area)} por um motivo que não é desmatamento. Embargo é uma proibição de usar a área.`, muda: "A regra do crédito rural só trata do embargo por desmatamento. Sozinho, este não impede o crédito, mas continua valendo. Quem decide é o banco.", quem: `O dono, no Ibama${t.length ? `, com o número do termo: ${lista(t.slice(0, 3))}${e.n > 3 ? " e outros, que estão nos detalhes" : ""}` : ""}.` };
     } else if (r.semTemas) s = { tom: "certo", titulo: "Nenhum problema\naté agora", resumo: "Nada apareceu nas listas que já conferimos. Falta uma, porque este cadastro é novo ou mudou há pouco.", muda: "Nada do que já foi conferido impede o crédito rural. Quem decide é o banco.", quem: dono };
     else s = { tom: "certo", titulo: "Nenhum problema\nencontrado", resumo: achados.length ? `Nada impede o crédito rural nas listas públicas. ${achados.length > 1 ? "Há só algumas informações que vale" : "Há só uma informação que vale"} saber.` : "Procuramos este imóvel nas listas públicas e nada apareceu.", muda: "Nada nestas listas impede o crédito rural. Quem decide é o banco.", quem: dono };
+    const esq = estranhos(alertas); if (esq.length && s.tom === "certo") s = { tom: "aviso", titulo: r.beira?.[0] ? "Confira\no cadastro" : "Sem embargo,\nmas confira o cadastro", resumo: `Nada impede o crédito rural nas listas públicas. Mas o cadastro tem algo estranho: ${lista(esq.slice(0, 2).map(k => ESTRANHO[k][1]))}.${esq.includes("R7") ? " Pode ser divisa mal desenhada, terra dividida ou cadastro repetido." : ""}`, muda: "O banco e o órgão ambiental podem perguntar sobre isso. Quem decide o crédito é o banco.", quem: "O dono: comparar o cadastro com o documento da terra e, se algo estiver errado, corrigir no Sicar." };
+    for (const k of esq) achados.push(["ponto", ESTRANHO[k][0], s.tom === "aviso" ? "" : ESTRANHO[k][1].replace(/^./, c => c.toUpperCase()) + "."]);
     if (r?.semTemas && !r.temas[0] && !r.temas[1] && !r.temas[2]) achados.push(["ponto", "Falta conferir terra indígena, quilombo e área de proteção", "Este cadastro entrou ou mudou depois da nossa última leitura desses mapas no Sicar."]);
     if (r) {
-      const ok = (v, t) => v && achados.push(["ok", t, ""]), livre = s.tom === "certo" || e && !casos.length;
+      const ok = (v, t) => v && achados.push(["ok", t, ""]), livre = s.tom === "certo" || s.tom === "aviso" || e && !casos.length;
       ok(!e && !r.beira?.[0] && !marca && sit !== "CA", "Sem embargo do Ibama"); if (livre) { ok(!d.m2 && sit !== "CA", "Sem derrubada depois de julho de 2019"); ok(!r.semTemas && !r.temas[0] && !r.temas[1] && !r.temas[2], "Fora de terra indígena, quilombo e área de proteção"); ok(passo === 2, "Cadastro já analisado") }
     }
-    return { tom: s.tom, titulo: s.titulo, resumo: s.resumo, muda: s.muda, quem: s.quem, achados: s.tom === "certo" || !casos.length ? achados : achados.filter(a => a[1] !== "Terra da União"), passo };      // sozinha não impede nada: com problema de verdade na tela, fica só nos detalhes
+    return { tom: s.tom, titulo: s.titulo, resumo: s.resumo, muda: s.muda, quem: s.quem, achados: s.tom === "certo" || s.tom === "aviso" || !casos.length ? achados : achados.filter(a => a[1] !== "Terra da União"), passo };      // sozinha não impede nada: com problema de verdade na tela, fica só nos detalhes
   }
 
   /* Uma linha só, para listas com muitos imóveis. */
@@ -105,6 +113,6 @@ const Resposta = (() => {
       embargo_ibama_ha: r ? h(r.embargo?.m2 || 0) : null, embargo_termos: r?.embargo ? r.embargo.termos.map(x => x.termo).join(", ") : null, derrubada_apos_2019_ha: d ? h(d.m2) : null, derrubada_anos: d?.anos.join(", ") || null, terra_indigena_ha: !r || falta && !t[0] ? null : h(t[0]), unidade_conservacao_ha: !r || falta && !t[1] ? null : h(t[1]), quilombo_ha: !r || falta && !t[2] ? null : h(t[2]),
       area_protegida: r ? [0, 1, 2].map(i => C.nomes(r, i)).filter(Boolean).join("; ") || null : null, floresta_publica_ha: r ? h(r.floresta) : null, terra_da_uniao_ha: r ? h(t[4]) : null, app_a_recompor_ha: !r || r.semApp && !r.recompor ? null : h(r.recompor || 0), analisado_no_mes: onde.analisado ? "sim" : null, publicado_em: onde.dia };
   }
-  return { historia, montar, curta, etapa, derrubada, analisados, CAMPOS, linha, hec, mes, longa };
+  return { historia, montar, ESTRANHO, estranhos, curta, etapa, derrubada, analisados, CAMPOS, linha, hec, mes, longa };
 })();
 if (typeof module !== "undefined") module.exports = Resposta; else if (typeof Deno !== "undefined") globalThis.Resposta = Resposta;

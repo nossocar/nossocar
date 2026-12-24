@@ -5,7 +5,8 @@
   "version": "1",
   "description": "Duas formas de ler os mesmos dados. Consultas prontas: /imovel, /ponto e /municipio/{ibge} (sem extensão), no servidor indicado em cada uma. Base inteira: os arquivos estáticos terminados em .json e .txt. Sem chave e sem cadastro. Coordenadas em SIRGAS 2000 (EPSG:4674). Não contém dados pessoais.",
   "license": {
-   "name": "MIT"
+   "name": "AGPL-3.0-only",
+   "url": "https://www.gnu.org/licenses/agpl-3.0.html"
   }
  },
  "servers": [

@@ -106,6 +106,8 @@ body:not(.casa) #topo{opacity:0;visibility:hidden}
 .ano{position:fixed;font-weight:600;font-size:19px;text-shadow:0 1px 8px rgba(0,0,0,.8);pointer-events:none}
 #ano1{left:28px}
 #ano2{transform:translateX(calc(-100% - 28px))}
+#marcas{position:fixed;left:28px;bottom:82px;border:0;border-radius:8px;background:rgba(5,15,20,.78);padding:12px 18px;min-height:46px;font-weight:600}
+#marcas:hover{background:#0c2229}
 #comparar{position:fixed;left:28px;bottom:28px;border:0;border-radius:8px;background:rgba(5,15,20,.78);padding:12px 18px;min-height:46px;font-weight:600}
 #comparar:hover{background:#0c2229}
 .comparando #comparar .a,#comparar .b{display:none}
@@ -126,6 +128,7 @@ body:not(.casa) #topo{opacity:0;visibility:hidden}
 #veredito{font-size:clamp(42px,4.3vw,64px);margin:8px 0 16px;outline:0;white-space:pre-line}
 [data-tom=atencao] #veredito{color:var(--brasa)}
 [data-tom=certo] #veredito{color:var(--mata)}
+[data-tom=aviso] #veredito{color:#855605}
 #resumo{font-size:19px;line-height:1.42}
 .achados,.linhas{list-style:none;padding:0;margin:22px 0 0}
 .achados li{display:flex;gap:14px;padding:13px 0;border-top:1px solid var(--fio)}
@@ -135,6 +138,7 @@ body:not(.casa) #topo{opacity:0;visibility:hidden}
 .historia{list-style:none;padding:0;margin:6px 0 0}.historia li+li{margin-top:12px}.historia b,.historia span{display:block}.historia b{font-weight:600}
 i.brasa{background:repeating-linear-gradient(135deg,#e0482a 0 3px,#f3b5a5 3px 7px)}
 i.sol{background:#f3bd5b;border:2px solid var(--sol)}
+.achados i.brasa{background:none;border:3px solid #e0482a}.achados i.sol{background:none;border:3px solid var(--sol)}
 i.mata{background:#9fdcc4;border:2px solid #2f9a77}
 i.reserva{background:rgba(141,214,58,.55);border:2px solid #6ea31f}
 i.mini{display:inline-block!important;width:14px!important;height:14px!important;border-radius:3px;vertical-align:-2px;margin:0 2px 0 6px}
@@ -219,6 +223,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
  #veredito{font-size:clamp(40px,11.6vw,54px);margin:6px 0 12px}
  #resumo{font-size:18px}
  #comparar{left:auto;right:14px;bottom:calc(57% + 14px);padding:9px 14px;min-height:42px;font-size:15px}
+ #marcas{left:auto;right:14px;bottom:calc(57% + 64px);padding:9px 14px;min-height:42px;font-size:15px}
  #zoom{left:auto;right:14px;bottom:calc(57% + 14px)}
  .ano{font-size:17px}
  #ano1{left:18px}#ano2{transform:translateX(calc(-100% - 18px))}
@@ -259,6 +264,7 @@ u.brasa{background:#dc4a2c}u.sol{background:#f0b549}u.ok{background:#3d9b72}
 <div id="cortina">
   <span class="ano" id="ano1">2018</span><span class="ano" id="ano2">2025</span>
   <div id="barra" role="slider" tabindex="0" aria-label="Comparar a foto de 2018 com a de 2025" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+  <button id="marcas" type="button" hidden>Esconder marcas</button>
   <button id="comparar" type="button"><span class="a">Comparar com 2018</span><span class="b">Ver só 2025</span></button>
 </div>
 <div id="zoom"><button type="button" data-z=".6" aria-label="Aproximar">+</button><button type="button" data-z="1.7" aria-label="Afastar">−</button></div>

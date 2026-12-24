@@ -241,4 +241,4 @@ Preços consultados em 23/12/2026: [R2](https://developers.cloudflare.com/r2/pri
   não é contado como cadastro novo. Os 2.835 que existiam em agosto e não vieram no arquivo de dezembro aparecem como "Cancelado, fora da base".
 - **O que a prova garante.** Que o registro é igual ao que foi publicado naquela data. Não garante que o cadastro original esteja certo.
 
-Detalhes em [docs/ARQUITETURA.md](ARQUITETURA.md). Licença MIT.
+Detalhes em [docs/ARQUITETURA.md](ARQUITETURA.md). Licença AGPL-3.0.

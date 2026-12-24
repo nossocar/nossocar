@@ -21,6 +21,16 @@ const Formatos = (() => {
   const kml = (itens, campos, nome) => utf(`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(nome)}</name><Style id="i"><LineStyle><color>ff48b8f4</color><width>1.5</width></LineStyle><PolyStyle><color>3348b8f4</color></PolyStyle></Style>\n` +
     itens.map(({ pols, p }) => `<Placemark><name>${xml(p[campos[0][0]])}</name><styleUrl>#i</styleUrl><ExtendedData>${campos.slice(1).map(([c]) => `<Data name="${xml(c)}"><value>${xml(p[c])}</value></Data>`).join("")}</ExtendedData>${pols ? `<MultiGeometry>${pols.map(q => `<Polygon>${q.map((a, i) => { const t = i ? "innerBoundaryIs" : "outerBoundaryIs"; return `<${t}><LinearRing><coordinates>${fecha(a).map(v => v[0] + "," + v[1]).join(" ")}</coordinates></LinearRing></${t}>` }).join("")}</Polygon>`).join("")}</MultiGeometry>` : ""}</Placemark>`).join("\n") + "\n</Document></kml>\n");
 
+  /* KML com uma pasta por assunto, cada uma na sua cor. camadas: [{ nome, cor: "rrggbb", cheio: 0 a 1, largura, itens: [{ nome, texto, pols }] }] */
+  const aneisKml = pols => `<MultiGeometry>${pols.map(q => `<Polygon><tessellate>1</tessellate>${q.map((a, i) => { const t = i ? "innerBoundaryIs" : "outerBoundaryIs"; return `<${t}><LinearRing><coordinates>${vira(fecha(a), i > 0).map(v => v[0] + "," + v[1]).join(" ")}</coordinates></LinearRing></${t}>` }).join("")}</Polygon>`).join("")}</MultiGeometry>`;
+  function kmlPintado(camadas, nome, descricao = "") {
+    const com = camadas.map(c => ({ ...c, itens: c.itens.filter(t => t.pols?.length) })).filter(c => c.itens.length), abgr = (c, a) => Math.round(a * 255).toString(16).padStart(2, "0") + c.slice(4) + c.slice(2, 4) + c.slice(0, 2);
+    const cx = uniao(com.at(-1)?.itens.map(t => caixa(t.pols)) || [[0, 0, 0, 0]]), la = (cx[1] + cx[3]) / 2, longe = Math.max((cx[2] - cx[0]) * Math.cos(la * Math.PI / 180), cx[3] - cx[1]) * 111320 * 1.9;
+    return utf(`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(nome)}</name><open>1</open><description>${xml(descricao)}</description><LookAt><longitude>${(cx[0] + cx[2]) / 2}</longitude><latitude>${la}</latitude><altitude>0</altitude><heading>0</heading><tilt>0</tilt><range>${Math.max(400, Math.round(longe))}</range></LookAt>\n` +
+      com.map((c, i) => `<Style id="c${i}"><LineStyle><color>${abgr(c.cor, 1)}</color><width>${c.largura || 2}</width></LineStyle><PolyStyle><color>${abgr(c.cor, c.cheio || 0)}</color><fill>${c.cheio ? 1 : 0}</fill></PolyStyle></Style>`).join("\n") + "\n" +
+      com.map((c, i) => `<Folder><name>${xml(c.nome)}</name>${c.itens.map(t => `<Placemark><name>${xml(t.nome)}</name><description>${xml(t.texto)}</description><styleUrl>#c${i}</styleUrl>${aneisKml(t.pols)}</Placemark>`).join("\n")}</Folder>`).join("\n") + "\n</Document></kml>\n");
+  }
+
   /* ---------- ZIP ---------- */
   let tab = null;
   const crc = b => { if (!tab) tab = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n }); let c = ~0; for (let i = 0; i < b.length; i++) c = tab[(c ^ b[i]) & 255] ^ c >>> 8; return ~c >>> 0 };
@@ -120,6 +130,6 @@ const Formatos = (() => {
   async function montar(tipo, itens, campos, nome, descricao) {
     const b = tipo === "gpkg" ? geopackage(itens, campos, nome, descricao) : tipo === "shp" ? await zip(shapefile(itens, campos, nome)) : tipo === "kml" ? kml(itens, campos, nome) : tipo === "geojson" ? geojson(itens, campos, nome) : csv(itens, campos); return [`${nome}.${tipo === "shp" ? "zip" : tipo}`, b, TIPOS[tipo][1]];
   }
-  return { TIPOS, montar, geojson, kml, shapefile, zip, geopackage, sqlite, csv };
+  return { TIPOS, montar, geojson, kml, kmlPintado, shapefile, zip, geopackage, sqlite, csv };
 })();
 if (typeof module !== "undefined") module.exports = Formatos; else if (typeof Deno !== "undefined") globalThis.Formatos = Formatos;

@@ -183,6 +183,10 @@ test("a resposta de um imóvel diz uma coisa de cada vez, sem acusar", () => {
   /* uma área menor que 50 m² não vira "0 hectare" */
   r = R.montar(reg(), dado([0, 0, 0, 0, 0, 0, 12])); assert.ok(!JSON.stringify(r).includes('"0 hect')); assert.ok(r.achados.some(a => /^Menos de 0,01 hectare.*arredondamento/.test(a[2]))); assert.ok(C.conferidos(dado([0, 0, 0, 0, 0, 0, 12])).some(l => l[1] === "menos de 0,01 ha"));
   assert.ok(R.montar(reg(), dado([0, 0, 0, 0, 0, 0, 3800])).achados.some(a => /^0,38 hectare, segundo/.test(a[2])));
+  /* sem problema nas listas, mas com cadastro estranho: ninguém lê só "nenhum problema" */
+  r = R.montar(reg(), dado(), ["R7"]); assert.deepEqual([r.tom, r.titulo], ["aviso", "Sem embargo,\nmas confira o cadastro"]); assert.match(r.resumo, /cai dentro de outros imóveis.*divisa mal desenhada/); assert.ok(r.achados.some(a => a[1] === "Metade ou mais cai dentro de outros imóveis") && r.achados.some(a => a[1] === "Sem embargo do Ibama"));
+  r = R.montar(reg(), dado([0, [[0, [2021, 4e5], [2022, 5e5]]], 1, 0, [980000, [["ABC123", "2023-09-06", "d", 980000]], 0, 1]]), ["R3"]); assert.equal(r.titulo, "Atenção:\ntem embargo"); assert.ok(r.achados.some(a => a[1] === "A área não bate com o desenho" && a[2]));
+  assert.equal(R.montar(reg(), dado([0, 0, 0, 0, [0, [], 0, 0, 900, 0]]), ["R4"]).titulo, "Confira\no cadastro"); assert.deepEqual(R.estranhos(["R6", "R1", "X"]), ["R1", "R6"]);
   /* a cor da lista e o tom da resposta concordam com a contagem por município */
   for (const [sit, x] of JSON.parse(fs.readFileSync("testes/grupos.json"))) { const d = dado(x || null, sit), g = C.grupo(d), t = R.montar(reg(["AT", "PE", "SU", "CA"][+sit]), d); const outro = d.embargo && g === "saber"; assert.equal(t.tom === "certo" || !!outro, g === "saber" || g === "nada", JSON.stringify([sit, x, g, t.titulo])); if (outro) assert.deepEqual([t.tom, t.titulo], ["neutro", "Tem embargo\npor outro motivo"]); assert.equal(R.curta(d)[0], { agora: "brasa", documento: "sol" }[g] || "ok") }
 });
@@ -220,6 +224,8 @@ test("os arquivos de mapa abrem: GeoPackage é um SQLite válido, Shapefile e KM
   try { const { DatabaseSync } = require("node:sqlite"), arq = path.join(require("os").tmpdir(), `t${process.pid}.gpkg`); fs.writeFileSync(arq, g); const db = new DatabaseSync(arq, { readOnly: true }); assert.equal(db.prepare("pragma integrity_check").get().integrity_check, "ok"); const { n, s } = db.prepare("select count(*) n, sum(area_ha) s from imoveis").get(); assert.equal(n, 700); assert.ok(Math.abs(s - 699 * 700 / 6) < 1e-6); db.close(); fs.unlinkSync(arq) } catch (e) { if (e.code !== "ERR_UNKNOWN_BUILTIN_MODULE") throw e }
   const z = Buffer.from(await faz("shp")).toString("latin1"); for (const x of [".shp", ".shx", ".dbf", ".prj"]) assert.ok(z.includes("teste" + x) || z.includes(x), x);
   const k = Buffer.from(await faz("kml")).toString(); assert.equal(k.match(/<Placemark/g).length, 700); assert.ok(k.includes("ção &#38; &#60;b&#62;") && !k.includes("<b>"));
+  const ge = Buffer.from(require("../web/formatos.js").kmlPintado([{ nome: "APP", cor: "38bdf8", cheio: .4, itens: [{ nome: "rio & <lago>", texto: "x", pols: quadrado(-50, -20) }] }, { nome: "Vazia", cor: "ff0000", itens: [] }, { nome: "Contorno", cor: "ffffff", largura: 3, itens: [{ nome: "c", texto: "", pols: quadrado(-50, -20) }] }], "Um", "Dois")).toString();
+  assert.equal(ge.match(/<Folder>/g).length, 2); assert.ok(ge.includes("<color>66f8bd38</color><fill>1</fill>") && ge.includes("<color>00ffffff</color><fill>0</fill>") && !ge.includes("Vazia") && ge.includes("rio &#38; &#60;lago&#62;") && /<range>\d+<\/range>/.test(ge));
   const j = JSON.parse(Buffer.from(await faz("geojson"))); assert.equal(j.features.length, 700); assert.equal(j.features[3].geometry, null); assert.match(Buffer.from(await faz("csv")).toString(), /233/);
 });
 
