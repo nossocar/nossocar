@@ -1,8 +1,10 @@
 /* Mapa 3D próprio, em WebGL puro: sem biblioteca, sem servidor de mapas, funciona sem internet.
-   Cada imóvel é um bloco; a altura são os anos de espera por análise. */
-function Mapa3D(tela, rotulos, aviso) {
-  const gl = tela.getContext("webgl", { antialias: true, stencil: true, alpha: false, preserveDrawingBuffer: false });
-  if (!gl) return null;
+   Cada imóvel é um bloco; a altura são os anos de espera por análise.
+   Sem WebGL (computador antigo, máquina virtual, navegador travado pela empresa), o mesmo mapa é pintado plano, em canvas 2D:
+   mesmos imóveis, mesmas cores, mesmos gestos, e a espera vira claridade no lugar de altura. */
+function Mapa3D(tela, rotulos, aviso, semGL = false) {
+  const gl = semGL ? null : tela.getContext("webgl", { antialias: true, stencil: true, alpha: false, preserveDrawingBuffer: false }), pincel = gl ? null : tela.getContext("2d");
+  if (!gl && !pincel) return null;
   const VS = `attribute vec3 p;attribute vec3 n;attribute vec2 h;attribute vec4 d;attribute vec4 id;
 uniform mat4 m;uniform vec3 olho;uniform float alt,cresce,flash,sombra,pick,foco,linha;uniform vec3 cor[4];uniform vec3 terra,ceu;varying vec4 c;
 void main(){float sel=d.x,fl=d.y*flash;float viva=mix(.16,1.,sel);
@@ -14,10 +16,13 @@ float luz=n.z>.5?1.06:.5+.34*max(dot(n.xy,normalize(vec2(-.62,.5))),0.)+.16*p.z;
 b=mix(terra*1.55,b,mix(.2,1.,sel));if(linha>.5)b=mix(b,terra,.62);b*=luz;b=mix(b,ceu,min(1.,fl*.95));
 float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,neblina),1.);}`;
   const FS = `precision mediump float;varying vec4 c;void main(){gl_FragColor=c;}`;
-  const comp = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o };
-  const pr = gl.createProgram(); gl.attachShader(pr, comp(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, comp(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
-  const A = Object.fromEntries(["p", "n", "h", "d", "id"].map(k => [k, gl.getAttribLocation(pr, k)])), U = Object.fromEntries(["m", "olho", "alt", "cresce", "flash", "sombra", "pick", "foco", "linha", "cor", "terra", "ceu"].map(k => [k, gl.getUniformLocation(pr, k)]));
-  const est = { cam: null, alvo: null, cresce: 0, flash: 0, muns: [], F: 1, foco: null, desloc: [0, 0], pedido: 0, base: null, cores: null, giro: false };
+  const A = {}, U = {};
+  if (gl) {
+    const comp = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o };
+    const pr = gl.createProgram(); gl.attachShader(pr, comp(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, comp(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+    for (const k of ["p", "n", "h", "d", "id"]) A[k] = gl.getAttribLocation(pr, k); for (const k of ["m", "olho", "alt", "cresce", "flash", "sombra", "pick", "foco", "linha", "cor", "terra", "ceu"]) U[k] = gl.getUniformLocation(pr, k);
+  }
+  const est = { cam: null, alvo: null, cresce: 0, flash: 0, muns: [], F: 1, foco: null, desloc: [0, 0], pedido: 0, base: null, cores: null, giro: false, plano: !gl };
   const rx = rotulos.getContext("2d"), parado = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let nv = 0, nl = 0, dV, dL, donos, faixas = [], faixasL = [], buf = {}, imoveis = [], grade = null;
 
@@ -47,7 +52,7 @@ float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,
       const i0 = P.length / 3, l0 = LP.length / 3;
       for (const o of m.it) {
         let a = o.a.map(([x, y]) => [m.x + x * est.F, m.y + y * est.F]); let ar = 0; for (let i = 0, j = a.length - 1; i < a.length; j = i++) ar += a[j][0] * a[i][1] - a[i][0] * a[j][1]; if (ar < 0) a.reverse();
-        if (a.length < 3) continue; const id = imoveis.length, h = o.e < 0 ? 0 : o.e / 10, cid = [id + 1 & 255, id + 1 >> 8 & 255, id + 1 >> 16 & 255, 255]; imoveis.push({ m, i: o.i, s: o.s & 3, porte: o.s >> 2, mk: o.mk, e: o.e, sel: 1 });
+        if (a.length < 3) continue; const id = imoveis.length, h = o.e < 0 ? 0 : o.e / 10, cid = [id + 1 & 255, id + 1 >> 8 & 255, id + 1 >> 16 & 255, 255]; imoveis.push({ m, i: o.i, s: o.s & 3, porte: o.s >> 2, mk: o.mk, e: o.e, sel: 1 }); if (!gl) { Object.assign(imoveis[id], { a, x0: Math.min(...a.map(p => p[0])), y0: Math.min(...a.map(p => p[1])), x1: Math.max(...a.map(p => p[0])), y1: Math.max(...a.map(p => p[1])) }); continue }
         const pv = (x, y, z, nx, ny, nz) => { P.push(x, y, z); Nn.push(nx, ny, nz); H.push(h, 0); I.push(...cid); dono.push(id) };
         for (const k of triangular(a)) pv(a[k][0], a[k][1], 1, 0, 0, 1);
         for (let i = 0; i < a.length; i++) { const u = a[i], v = a[(i + 1) % a.length], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = (v[1] - u[1]) / l, ny = (u[0] - v[0]) / l; for (const [q, z] of [[u, 0], [v, 0], [v, 1], [u, 0], [v, 1], [u, 1]]) pv(q[0], q[1], z, nx, ny, 0); for (const q of [u, v]) { LP.push(q[0], q[1], 1); LN.push(0, 0, 1); LH.push(h, 0); LI.push(...cid); donoL.push(id) } }
@@ -55,17 +60,54 @@ float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,
       faixas.push([i0, P.length / 3 - i0]); faixasL.push([l0, LP.length / 3 - l0]);
     }
     nv = P.length / 3; nl = LP.length / 3; donos = [dono, donoL]; dV = new Uint8Array(nv * 4); dL = new Uint8Array(nl * 4);
-    const B = (k, arr, uso = gl.STATIC_DRAW) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf[k] ??= gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, arr, uso) };
+    const B = (k, arr, uso) => { if (!gl) return; uso ??= gl.STATIC_DRAW; gl.bindBuffer(gl.ARRAY_BUFFER, buf[k] ??= gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, arr, uso) };
     B("p", new Float32Array(P)); B("n", new Float32Array(Nn)); B("h", new Float32Array(H)); B("id", new Uint8Array(I)); B("lp", new Float32Array(LP)); B("ln", new Float32Array(LN)); B("lh", new Float32Array(LH)); B("lid", new Uint8Array(LI));
     if (!detalhe) { const xs = est.muns.flatMap(m => [m.x - m.r * est.F, m.x + m.r * est.F]), ys = est.muns.flatMap(m => [m.y - m.r * est.F, m.y + m.r * est.F]); est.base = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
     const G = [], q = [.5, 1, 2, 2.5, 5].find(v => v * ky > 40) || 5; est.passo = q < 1 ? 1 : q; for (let i = Math.ceil((lon0 - 620 / kx) / q); (i * q - lon0) * kx <= 620; i++) { const x = (i * q - lon0) * kx; G.push(x, -560, 0, x, 560, 0) } for (let i = Math.ceil((lat0 - 560 / ky) / q); (i * q - lat0) * ky <= 560; i++) { const y = (i * q - lat0) * ky; G.push(-620, y, 0, 620, y, 0) }
-    grade = G.length / 3; B("g", new Float32Array(G)); B("gz", new Float32Array(grade * 3)); B("gd", new Uint8Array(grade * 4));
+    grade = G.length / 3; est.grade = G; B("g", new Float32Array(G)); B("gz", new Float32Array(grade * 3)); B("gd", new Uint8Array(grade * 4));
     marcar();
   }
   let mudou = null;
   function marcar(sel, bit) {
     if (sel !== undefined) for (const o of imoveis) o.sel = !sel || sel(o) ? 1 : 0; mudou = bit ?? null;
+    if (!gl) { camadas(); pede(); return }
     donos.forEach((d, k) => { const a = k ? dL : dV; for (let i = 0; i < d.length; i++) { const o = imoveis[d[i]], j = i * 4; a[j] = o.sel * 255; a[j + 1] = mudou != null && o.mk >> mudou & 1 ? 255 : 0; a[j + 2] = o.s } gl.bindBuffer(gl.ARRAY_BUFFER, buf[k ? "ld" : "d"] ??= gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW) }); pede();
+  }
+
+  /* ---------- plano, em canvas 2D ---------- */
+  let tintas = [], novos = null; const CLAREIA = [0, .2, .42], espera = o => o.e < 0 ? 0 : o.e >= 80 ? 2 : o.e >= 40 ? 1 : 0;      // até 4 anos, de 4 a 8, mais de 8
+  /* Um caminho por cor: milhares de imóveis viram no máximo 24 preenchimentos. */
+  function camadas() {
+    const m = new Map(); novos = null;
+    for (const o of imoveis) {
+      const k = o.sel * 100 + espera(o) * 10 + o.s; let c = m.get(k); if (!c) m.set(k, c = { sel: o.sel, claro: CLAREIA[espera(o)], s: o.s, via: new Path2D() });
+      const alvos = [c.via]; if (mudou != null && o.mk >> mudou & 1) alvos.push(novos ??= new Path2D()); for (const v of alvos) { o.a.forEach((p, i) => i ? v.lineTo(p[0], p[1]) : v.moveTo(p[0], p[1])); v.closePath() }
+    }
+    tintas = [...m.entries()].sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  }
+  const rgbDe = (c, a = 1) => `rgba(${c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255))},${a})`, mistura = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  /* Visto de cima, a projeção é uma transformação plana: três pontos bastam para achá-la. */
+  function afim() { est.cam.p = 0; mvp = matriz(); const o = projeta(0, 0), u = projeta(1, 0), v = projeta(0, 1); return [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1], o[0], o[1]] }
+  function pintar() {
+    const d = tamanho(); if (!tela.width || !imoveis.length) return; const t = afim(), { terra, ceu, sit } = est.cores, um = 1 / Math.hypot(t[0], t[1]);
+    pincel.setTransform(1, 0, 0, 1, 0, 0); pincel.fillStyle = rgbDe(terra); pincel.fillRect(0, 0, tela.width, tela.height); pincel.setTransform(...t.map(v => v * d));
+    pincel.beginPath(); for (let i = 0; i < est.grade.length; i += 6) { pincel.moveTo(est.grade[i], est.grade[i + 1]); pincel.lineTo(est.grade[i + 3], est.grade[i + 4]) } pincel.lineWidth = um; pincel.strokeStyle = rgbDe(terra.map(v => v * 1.7)); pincel.stroke();
+    for (const c of tintas) { const b = c.sel ? mistura(sit[c.s], [1, 1, 1], c.claro) : mistura(terra.map(v => v * 1.55), sit[c.s], .2); pincel.fillStyle = rgbDe(b); pincel.fill(c.via); if (est.cam.d < 420) { pincel.lineWidth = um * .8; pincel.strokeStyle = rgbDe(mistura(b, terra, .62)); pincel.stroke(c.via) } }
+    if (novos && est.flash > .01) { pincel.fillStyle = rgbDe(ceu, Math.min(1, est.flash)); pincel.fill(novos); pincel.lineWidth = um * 3; pincel.strokeStyle = rgbDe(ceu, Math.min(1, est.flash)); pincel.stroke(novos) }
+    escrever(d);
+  }
+  /* O imóvel tocado, ou o mais perto até 5 pontos da tela, como no mapa em 3D. */
+  function tocado(x, y) {
+    const [a, b, c, d, e, f] = afim(), det = a * d - b * c, X = (d * (x - e) - c * (y - f)) / det, Y = (a * (y - f) - b * (x - e)) / det, folga = 5 / Math.hypot(a, b); let melhor = null, md = folga;
+    for (let k = imoveis.length; k--;) {
+      const o = imoveis[k]; if (X < o.x0 - folga || X > o.x1 + folga || Y < o.y0 - folga || Y > o.y1 + folga) continue; let dentro = false;
+      for (let i = 0, j = o.a.length - 1; i < o.a.length; j = i++) {
+        const [px, py] = o.a[i], [qx, qy] = o.a[j]; if (py > Y !== qy > Y && X < (qx - px) * (Y - py) / (qy - py) + px) dentro = !dentro;
+        const l = (qx - px) ** 2 + (qy - py) ** 2 || 1, k = Math.max(0, Math.min(1, ((X - px) * (qx - px) + (Y - py) * (qy - py)) / l)), dist = Math.hypot(px + k * (qx - px) - X, py + k * (qy - py) - Y); if (dist < md) { md = dist; melhor = o }
+      }
+      if (dentro) return o;
+    }
+    return melhor;
   }
 
   /* ---------- câmera ---------- */
@@ -107,6 +149,7 @@ float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,
   }
   function tamanho() { const d = Math.min(devicePixelRatio || 1, 2), w = Math.round(tela.clientWidth * d), h = Math.round(tela.clientHeight * d); if (tela.width !== w || tela.height !== h) { tela.width = rotulos.width = w; tela.height = rotulos.height = h } return d }
   function desenhar() {
+    if (!gl) return pintar();
     const d = tamanho(); if (!tela.width || !nv) return; gl.viewport(0, 0, tela.width, tela.height); const [r, g, b] = est.cores.terra; gl.clearColor(r, g, b, 1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); uniformes();
     /* grade de coordenadas */
     liga(A.p, buf.g, 3, gl.FLOAT, false); liga(A.d, buf.gd, 4, gl.UNSIGNED_BYTE, true); for (const k of ["n", "h", "id"]) gl.disableVertexAttribArray(A[k]); gl.vertexAttrib3f(A.n, 0, 0, 1); gl.vertexAttrib2f(A.h, 0, 0); gl.vertexAttrib4f(A.id, 0, 0, 0, 1); gl.disable(gl.DEPTH_TEST); gl.uniform1f(U.flash, 0); gl.drawArrays(gl.LINES, 0, grade); gl.uniform1f(U.flash, est.flash);
@@ -125,10 +168,14 @@ float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,
     if (!est.foco && est.cam.p < 1.2) { const p = est.passo, B = est.base, cada = (a, b, o, k, f) => { for (let i = Math.ceil((a / k + o) / p); i * p <= b / k + o; i++) f(i * p) }, gr = (v, a, b) => `${String(Math.abs(v)).replace(".", ",")}°${v ? " " + (v < 0 ? a : b) : ""}`; cada(B[0] - 20, B[2] + 20, est.lon0, est.kx, lo => { const q = projeta((lo - est.lon0) * est.kx, B[1] - 34); if (q) texto(gr(lo, "O", "L"), q[0], q[1], 13, 420, est.cores.fraco, terra) }); cada(B[1] - 20, B[3] + 20, est.lat0, est.ky, la => { const q = projeta(B[0] - 40, (la - est.lat0) * est.ky); if (q) texto(gr(la, "S", "N"), q[0], q[1], 13, 420, est.cores.fraco, terra) }) }
   }
   function apontar(x, y) {
+    if (!gl) return tocado(x, y) || municipioPerto(x, y);
     const d = tamanho(), px = Math.round(x * d), py = tela.height - 1 - Math.round(y * d); gl.viewport(0, 0, tela.width, tela.height); uniformes(); gl.uniform1f(U.pick, 1); liga3(""); gl.enable(gl.DEPTH_TEST); gl.enable(gl.SCISSOR_TEST); const s = 5; gl.scissor(px - s, py - s, 2 * s + 1, 2 * s + 1); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, nv);
     const n = 2 * s + 1, q = new Uint8Array(n * n * 4); gl.readPixels(px - s, py - s, n, n, gl.RGBA, gl.UNSIGNED_BYTE, q); gl.disable(gl.SCISSOR_TEST); desenhar(); let melhor = null, md = 1e9;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 4, id = q[k] + q[k + 1] * 256 + q[k + 2] * 65536; const di = (i - s) ** 2 + (j - s) ** 2; if (id && di < md) { md = di; melhor = imoveis[id - 1] } }
-    if (melhor) return melhor; if (est.foco) return null; let m0 = null; md = 34; for (const m of est.muns) { const q = projeta(m.x, m.y); if (q && Math.hypot(q[0] - x, q[1] - y) < md) { md = Math.hypot(q[0] - x, q[1] - y); m0 = m } } return m0 && { m: m0 };
+    return melhor || municipioPerto(x, y);
+  }
+  function municipioPerto(x, y) {
+    if (est.foco) return null; let m0 = null, md = 34; for (const m of est.muns) { const q = projeta(m.x, m.y); if (q && Math.hypot(q[0] - x, q[1] - y) < md) { md = Math.hypot(q[0] - x, q[1] - y); m0 = m } } return m0 && { m: m0 };
   }
 
   /* ---------- gestos ---------- */
@@ -138,7 +185,7 @@ float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,
   tela.addEventListener("pointerdown", e => { tela.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); andou = dedos.size > 1; est.giro = false; anim = null; g0 = null });
   tela.addEventListener("pointermove", e => {
     if (!dedos.has(e.pointerId) || !est.cam) return; const a = dedos.get(e.pointerId), dx = e.clientX - a[0], dy = e.clientY - a[1]; if (dedos.size === 1) { if (!andou && Math.hypot(dx, dy) < 7) return; andou = true; dedos.set(e.pointerId, [e.clientX, e.clientY]);
-      if (e.buttons & 2 || e.shiftKey) { est.cam.b -= dx * .006; est.cam.p = Math.max(0, Math.min(1.25, est.cam.p - dy * .005)) } else { const [x, y] = chao(dx, dy); est.cam.x += x; est.cam.y += y } }
+      if (e.buttons & 2 || e.shiftKey) { est.cam.b -= dx * .006; est.cam.p = gl ? Math.max(0, Math.min(1.25, est.cam.p - dy * .005)) : 0 } else { const [x, y] = chao(dx, dy); est.cam.x += x; est.cam.y += y } }
     else { dedos.set(e.pointerId, [e.clientX, e.clientY]); const [p, q] = [...dedos.values()], n = { d: Math.hypot(p[0] - q[0], p[1] - q[1]), a: Math.atan2(q[1] - p[1], q[0] - p[0]), x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 }; if (g0) { est.cam.d *= g0.d / n.d; let da = n.a - g0.a; if (Math.abs(da) < 1) est.cam.b += da; const [x, y] = chao(n.x - g0.x, n.y - g0.y); est.cam.x += x; est.cam.y += y } g0 = n }
     limite(); pede();
   });
@@ -148,13 +195,13 @@ float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,
   tela.addEventListener("webglcontextlost", e => { e.preventDefault(); aviso({ perdeu: true }) });
 
   return {
-    carregar, detalhar, marcar, voar, est,
+    carregar, detalhar, marcar, voar, est, chapa: !gl,
     cores(c) { est.cores = c; pede() },
     margem(m, dur) { est.margem = m; if (est.base && tela.clientWidth) voar(est.foco?.ibge, dur) },
     zoom(f) { est.giro = false; const c = { ...est.cam, d: Math.max(12, Math.min(1900, est.cam.d * f)) }; ir(c, 350) },
-    plano(v) { est.plano = v; metaC = v ? 0 : 1; voar(est.foco?.ibge, 1100) },
+    plano(v) { if (!gl) return; est.plano = v; metaC = v ? 0 : 1; voar(est.foco?.ibge, 1100) },
     crescer() { est.cresce = parado ? 1 : 0; metaC = est.plano ? 0 : 1; antes = performance.now(); pede() },
-    girar(v) { est.giro = v; antes = performance.now(); pede() },
+    girar(v) { est.giro = v && !!gl; antes = performance.now(); pede() },
     pulsar(bit, fixo = false) { marcar(undefined, bit); est.fixo = fixo; if (bit == null) { est.flash = 0; tF = 0; pede(); return 0 } tF = performance.now(); antes = tF; pede(); return imoveis.reduce((s, o) => s + (o.mk >> bit & 1), 0) },
     redesenha: pede, agora() { if (est.cam) { cancelAnimationFrame(est.pedido); est.pedido = 0; anim = null; est.cresce = metaC; desenhar() } },
   };
