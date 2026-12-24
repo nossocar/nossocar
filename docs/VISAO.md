@@ -52,7 +52,12 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
    Google Maps ou a localização do aparelho. O ponto é conferido no contorno completo de cada imóvel, e a localização não sai do aparelho.
    O que está na tela vira GeoPackage, Shapefile, KML, GeoJSON ou planilha, montado no próprio aparelho e só com o que foi filtrado.
    **API de leitura**, sem cadastro nem chave: um imóvel, um ponto ou um município com filtros. Ver `web/dados.html`.
-8. **Mostra o que mudou e onde a fila parou.** Cada publicação é comparada com a anterior, imóvel por imóvel.
+8. **O diário do CAR.** Todo dia, em cada estado e no país: o que entrou, saiu, mudou de situação, andou na análise ou teve o contorno refeito.
+   E o que havia na terra que ficou de fora do contorno novo: embargo do Ibama ou derrubada vista pelo INPE. Em 23/12/2026, 473 contornos foram refeitos
+   e 64 deixaram terra assim de fora, somando 230 hectares embargados. A página mostra o antes e o agora de cada caso, e a ficha do imóvel desenha
+   o contorno antigo tracejado sobre a foto. É uma lista do que conferir: um contorno pode encolher por venda, divisão ou correção.
+   Ver `nossocar/novidades.py` e `web/diario.html`.
+   **Mostra onde a fila parou** e junta os municípios de perfil parecido, em cada estado.
 9. **Prova que o dado não foi alterado, e também que um código não existe na base.** Qualquer pessoa confere no próprio aparelho.
    Uma autoridade externa carimba a hora de cada publicação.
 10. **Cobre o que o Sicar ainda não calculou.** O governo recarrega os cruzamentos com terra indígena, unidade de conservação e quilombo de
@@ -68,7 +73,9 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
    Baixar o país inteiro levaria semanas, então nada é carregado antes da hora: de perto vem só a imagem do pedaço que está na tela, direto do Sicar; ao abrir um imóvel, o
    desenho completo, que o Sicar entrega em cerca de um décimo de segundo. O que foi pedido fica guardado, sem dizer por quem, e toda noite uma rotina acrescenta mais alguns milhares de
    imóveis ao [acervo](https://github.com/nossocar/dados-ambientais), começando por quem tem embargo.
-12. **Mostra se está funcionando.** Uma página pública traz, por estado e por dia, o que foi lido e publicado, inclusive os dias que falharam.
+12. **Mostra o que já faz e se confere na hora.** A página "O que já funciona" traz treze necessidades de quem usa o CAR, a situação de cada uma, o que falta e
+   um botão que refaz cinco conferências no aparelho de quem abriu.
+   **Mostra se está funcionando.** Uma página pública traz, por estado e por dia, o que foi lido e publicado, inclusive os dias que falharam.
 13. **Trabalha sozinho.** Um relógio no banco de dados em São Paulo dá a hora de cada rotina, porque o agendamento do GitHub atrasa. Lê todo dia só o que mudou e, uma vez por semana, compara o estado inteiro com a nossa cópia. A cada leitura confere, compara, publica, carimba e assina, sem ninguém tocar. Se algo parece errado, não publica e avisa.
 
 ## Ver funcionando (sem instalar nada além do Python 3.11+)

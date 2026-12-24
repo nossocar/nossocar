@@ -91,6 +91,11 @@ julho, então 2009 começa logo depois de 22/07/2008, o marco do Código Florest
 - `resposta.js`: escolhe o que dizer primeiro e em que palavras. Os fatos continuam vindo de `credito.js`.
 - `entrada.js`: a busca, a viagem do mapa e as quatro respostas (imóvel, município, estado e lista).
 
+**O diário.** Sai no mesmo passo do crédito rural, porque usa a lista de embargos já aberta na memória. `nossocar/novidades.py` lê o histórico e os contornos
+antigos de cada publicação e grava `novidades.json` no estado. O site da região junta os estados dela em `novidades/AAAA-MM-DD.json`, e a página lê cinco arquivos por dia.
+A área é medida por varredura em 400 linhas, com o contorno de antes, o de agora e as peças de embargo. Uma conta independente, pintando os mesmos desenhos em uma
+imagem de 6.000 pontos de lado, deu 224,2 hectares onde o diário diz 223,8. Entram pedaços a partir de meio hectare. O dia calculado fica congelado: vale a lista do Ibama daquele dia.
+
 **As luzes.** Cada estado publica `problemas.json`: por município, quantos imóveis têm algo para conferir já, quantos vão precisar de documento e quantos
 têm embargo do Ibama; e, por quadrado de 0,25 grau, quantos embargados o Sicar ainda não marca (menos de 0,1 ha). O portal soma as cinco regiões em
 `luzes.json` uma vez por dia. `testes/grupos.json` é conferido em Python e em JavaScript: a contagem de um município e a resposta de um imóvel não podem discordar.
