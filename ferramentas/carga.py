@@ -3,8 +3,13 @@
     python ferramentas/carga.py > carga.json
 
 Cada pessoa simulada faz o que a página faz ao abrir um imóvel: descobre a publicação do estado, lê o resumo dela e baixa o município.
+Depois lê a resposta por 10 a 20 segundos, como gente de verdade, e abre outro.
 Os municípios são sorteados nos 27 estados, com semente fixa: quem repetir pede os mesmos. Ninguém reaproveita nada do que já baixou,
-o que é pior do que acontece com um navegador de verdade. A API tem limite de 60 pedidos por minuto, então ali só o tempo é medido."""
+o que é pior do que acontece com um navegador de verdade. A API tem limite de 60 pedidos por minuto, então ali só o tempo é medido.
+
+Todas as pessoas saem do mesmo endereço de internet, e quem hospeda a página corta um endereço que pede demais (resposta 429). Quando isso acontece a
+prova para na hora: insistir não mede nada e incomoda o serviço. Na primeira tentativa, sem a pausa entre as consultas, o corte veio depois de uns
+8 mil arquivos em 40 segundos, pedidos por um computador só."""
 import gzip
 import http.client
 import json
@@ -17,7 +22,7 @@ from urllib.parse import urlparse
 
 SITE, API = "https://nossocar.github.io", "https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/api"
 REGIOES = {"norte": "ac am ap pa ro rr to", "nordeste": "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", "sudeste": "es mg rj sp", "sul": "pr rs sc"}
-DEGRAUS, SEGUNDOS, TETO = (10, 50, 100, 200), 15, 900e6            # pessoas ao mesmo tempo, duração de cada degrau e bytes no total
+DEGRAUS, SEGUNDOS, PAUSA, TETO = (25, 50, 100), 45, (10, 20), 600e6        # pessoas ao mesmo tempo, duração de cada degrau, leitura entre uma consulta e outra, bytes no total
 AGENTE = {"User-Agent": "NossoCAR-prova-de-carga (+https://github.com/nossocar/nossocar)", "Accept-Encoding": "gzip"}
 
 
@@ -70,14 +75,15 @@ def main():
     sorte.shuffle(alvos)
     total, degraus = 0, []
     for quantas in DEGRAUS:
-        if total > TETO * .6:
+        if total > TETO * .6 or degraus and degraus[-1]["erros"]:
             break
         trava, feitos, bytes_, erros, vez = threading.Lock(), [], [0], [], [0]
         fim = time.time() + SEGUNDOS
 
-        def vive():
-            eu = Pessoa(SITE)
-            while time.time() < fim and total + bytes_[0] < TETO:
+        def vive(k):
+            eu, meu = Pessoa(SITE), random.Random(k)
+            time.sleep(meu.uniform(0, PAUSA[1]))            # ninguém chega junto
+            while time.time() < fim and total + bytes_[0] < TETO and 429 not in erros:
                 with trava:
                     alvo = alvos[vez[0] % len(alvos)]
                     vez[0] += 1
@@ -87,8 +93,9 @@ def main():
                     feitos.append((time.time() - t, ok))
                     bytes_[0] += b
                     erros.extend(e)
+                time.sleep(max(0, min(meu.uniform(*PAUSA), fim - time.time())))
         inicio = time.time()
-        fs = [threading.Thread(target=vive) for _ in range(quantas)]
+        fs = [threading.Thread(target=vive, args=(k,)) for k in range(quantas)]
         [f.start() for f in fs]
         [f.join() for f in fs]
         durou = time.time() - inicio
@@ -97,6 +104,7 @@ def main():
                         **resumo([t for t, ok in feitos if ok]), "mb": round(bytes_[0] / 1e6), "erros": {str(k): erros.count(k) for k in sorted(set(erros))}})
         print(degraus[-1], file=sys.stderr)
         time.sleep(10)
+    time.sleep(20)
     p, tempos, falhas = Pessoa(API), [], 0
     cods = [c for uf, r in (("sc", "sul"), ("pa", "norte"), ("mg", "sudeste"), ("ba", "nordeste"), ("mt", "centro-oeste"))
             for c in json.loads(Pessoa(SITE).pega(f"/dados-{r}/{uf}/credito.json")[2])["exemplos"][:8]]
@@ -106,7 +114,7 @@ def main():
         tempos.append(time.time() - t)
         falhas += s != 200
         time.sleep(1.2)                 # abaixo do limite de 60 por minuto
-    print(json.dumps({"formato": 1, "feito": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "de": "um computador do GitHub nos Estados Unidos", "segundos": SEGUNDOS, "site": degraus,
+    print(json.dumps({"formato": 1, "feito": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "de": "um computador do GitHub nos Estados Unidos", "segundos": SEGUNDOS, "pausa": PAUSA, "site": degraus,
                       "api": {"consultas": len(tempos), "certas": len(tempos) - falhas, **resumo(tempos)}, "mb": round(total / 1e6)}, ensure_ascii=False, indent=1))
 
 
