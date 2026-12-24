@@ -267,7 +267,7 @@ function historia({ M, cod }) {
 /* O diário do estado diz quanto embargo havia na terra que saiu. É um arquivo pequeno, pedido só quando o contorno mudou. */
 async function embargoFora({ M, cod }, eu) {
   const el = $("#fora"), dias = (await busca(M.E.b + "novidades.json").catch(() => null))?.dias, l = dias?.find(d => d.publicacao === +el.dataset.n)?.fora.find(x => x[0] === cod); if (eu() || !l?.[2]) return;
-  el.append(` Dessa terra, ${R.hec(l[2])} têm embargo do Ibama${l[3] >= 5000 ? `, e outros ${R.hec(l[3])} embargados continuam dentro` : ""}.`);
+  el.append(` Na terra que saiu, ${R.hec(l[2])} têm embargo do Ibama${l[3] >= 5000 ? `, e outros ${R.hec(l[3])} embargados continuam dentro` : ""}.`);
 }
 function respondeImovel(D, s, eu) {
   const { reg, x, M, uf, cod } = D, al = (reg[10] || "").split(" ").filter(a => a && !(a === "R6" && N.porFamilia(reg[2], reg[6], reg[7], M.m.mf_ha))), NOME = { R1: "Município não confere", R2: "Código repetido na fonte", R3: "A área não bate com o desenho", R4: "Desenho com problema", R5: "Data de envio estranha", R6: "O tamanho informado parece errado", R7: "Metade ou mais cai dentro de outros imóveis" };
@@ -304,7 +304,14 @@ function listar(el, itens, linha, clique) { let n = 12; const pinta = () => { el
 
 /* ---------- um município: todos os imóveis, cada um na cor do que foi achado ---------- */
 async function irMunicipio({ uf, ibge }, eu) {
-  const M = await buscando(municipio(uf, ibge), uf, eu, "Procurando…"); if (eu()) return; if (!M) { falhar("Este município não está na base publicada."); return }
+  const E = await buscando(estado(uf), uf, eu, "Procurando…"); if (eu()) return; const k = E.man.municipios.findIndex(x => x.ibge === ibge); if (k < 0) { falhar("Este município não está na base publicada."); return }
+  const resumo = (nome, total, n, c) => `<p id="onde">${NOME_UF[uf]}</p><h2 id="veredito" tabindex="-1">${esc(nome)}</h2><p id="resumo">${plural(total, "imóvel rural", "imóveis rurais")}. ${c ? "No mapa, cada um aparece na cor do que achamos nas listas públicas." : "Os cruzamentos deste estado ainda não estão prontos."}</p>${c ? faixa(n, `${n.brasa} para conferir, ${n.sol} com documento a apresentar, ${n.ok} sem impedimento`) : ""}`;
+  /* Os números do município já vieram com o estado: aparecem na hora, enquanto os imóveis dele são baixados. */
+  const p = E.prob?.municipios[k], cedo = p && !feitos.has("m" + uf + ibge); if (cedo) {
+    const g = E.man.municipios[k], n = { brasa: p[0], sol: p[1], ok: g.n - p[0] - p[1] }; cena = null; corte = 0; guia(); poeModo("viajando"); abrirFolha("neutro", `${resumo(g.nome, g.n, n, true)}${contas(n)}<p class="nota" role="status">Buscando o desenho de cada imóvel…</p>`);
+    if (g.x) voar({ lo: g.x, la: g.y, mpp: Math.max(900, casa().mpp * .18), inc: 20, ox: (livre()[0] + livre()[2]) / 2 - W / 2, oy: (livre()[1] + livre()[3]) / 2 - H / 2, torre: .8 }, { ms: 1800 });
+  }
+  const M = await municipio(uf, ibge); if (eu()) return; if (!M) { falhar("Este município não está na base publicada."); return }
   const { r, d, c, m } = M, mapas = d[`mapas/${ibge}.json`] || [], xs = r.x.filter(x => x != null).sort((a, b) => a - b), ys = r.y.filter(y => y != null).sort((a, b) => a - b), q = (l, p) => l[Math.floor((l.length - 1) * p)] / 1e5, cx = xs.length ? [q(xs, .01), q(ys, .01), q(xs, .99), q(ys, .99)] : [m.x - .2, m.y - .2, m.x + .2, m.y + .2];
   const X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, vias = { brasa: new Path2D(), sol: new Path2D(), ok: new Path2D() }, n = { brasa: 0, sol: 0, ok: 0 };
   const itens = r.cod.map((k, i) => { const cod = N.codigo(ibge, k), x = c && C.achar(c, cod), g = GRUPO[C.grupo(x)] === "nao" ? "ok" : GRUPO[C.grupo(x)]; n[g]++; return { cod, codigo: cod, r: x, g, pols: [], cx: null, m2: r.area_m2[i] } });
@@ -316,12 +323,12 @@ async function irMunicipio({ uf, ibge }, eu) {
   const longe = () => enquadra(cx, .92, 6); cena = { tipo: "municipio", x0: X0, y0: Y0, vias, itens, n: itens.length, ligados: { brasa: true, sol: true, ok: true }, sel: null, alvo: longe }; corte = 0; guia(); tracado = 0; poeModo("viajando");
   const responde = () => {
     const ordem = { brasa: 0, sol: 1, ok: 2 }, peso = t => (t.r?.embargo?.m2 || 0) * 3 + (t.r?.floresta || 0) + (t.r ? R.derrubada(t.r).m2 : 0), lista = itens.map(t => ({ ...t, p: peso(t) })).sort((a, b) => ordem[a.g] - ordem[b.g] || b.p - a.p || b.m2 - a.m2);
-    abrirFolha("neutro", `<p id="onde">${NOME_UF[uf]}</p><h2 id="veredito" tabindex="-1">${esc(m.nome)}</h2><p id="resumo">${plural(itens.length, "imóvel rural", "imóveis rurais")}. ${c ? "No mapa, cada um aparece na cor do que achamos nas listas públicas." : "Os cruzamentos deste estado ainda não estão prontos."}</p>
-    ${c ? faixa(n, `${n.brasa} para conferir, ${n.sol} com documento a apresentar, ${n.ok} sem impedimento`) + contas(n, true) + `<p class="nota">Toque em uma cor para mostrar ou esconder. Toque em um imóvel no mapa para abrir.</p><h3>Mostrar só</h3><div class="acoes so"><button type="button" data-so="recompor" aria-pressed="false"${conta.recompor ? "" : " disabled"}>Beira de rio ou nascente a recuperar <b>${num(conta.recompor)}</b></button><button type="button" data-so="ana" aria-pressed="false"${conta.ana ? "" : " disabled"}>Analisados desde ${dia(desde).slice(0, 5)} <b>${num(conta.ana)}</b></button></div>` : ""}
+    const rolou = cedo ? $("#folha").scrollTop : 0; abrirFolha("neutro", `${resumo(m.nome, itens.length, n, c)}
+    ${c ? contas(n, true) + `<p class="nota">Toque em uma cor para mostrar ou esconder. Toque em um imóvel no mapa para abrir.</p><h3>Mostrar só</h3><div class="acoes so"><button type="button" data-so="recompor" aria-pressed="false"${conta.recompor ? "" : " disabled"}>Beira de rio ou nascente a recuperar <b>${num(conta.recompor)}</b></button><button type="button" data-so="ana" aria-pressed="false"${conta.ana ? "" : " disabled"}>Analisados desde ${dia(desde).slice(0, 5)} <b>${num(conta.ana)}</b></button></div>` : ""}
     <h3>Mostrar no mapa</h3><div class="acoes so"><button type="button" data-verdes aria-pressed="false">Reserva legal e APP de todos</button></div><p class="nota" id="n-verdes" role="status">A imagem vem direto do Sicar, só do pedaço que está na tela.</p>
     <h3 style="border:0">Para olhar primeiro</h3><ul class="linhas" id="l-itens"></ul>${lido(M.E)}${opcoesDeBaixar("Só os imóveis que estão à mostra, com o desenho completo.")}
     <div class="acoes"><a href="painel.html?uf=${uf}&q=${encodeURIComponent(m.nome)}">Filtrar por tamanho, situação e alerta</a><button type="button" data-uf>Ver ${NOME_UF[uf]}</button></div>`);
-    const refaz = () => listar($("#l-itens"), lista.filter(t => cena.ligados?.[t.g] && !itens[t.i].fora), t => { const [cor, x] = R.curta(t.r); return `<li><button type="button"><i class="${cor}" aria-hidden="true"></i><div><b>${esc(x)}</b><span>final ${t.cod.slice(-6)}</span></div><em>${C.ha(t.m2)}</em></button></li>` }, t => ir({ tipo: "imovel", cod: t.cod })); refaz();
+    $("#folha").scrollTop = rolou; const refaz = () => listar($("#l-itens"), lista.filter(t => cena.ligados?.[t.g] && !itens[t.i].fora), t => { const [cor, x] = R.curta(t.r); return `<li><button type="button"><i class="${cor}" aria-hidden="true"></i><div><b>${esc(x)}</b><span>final ${t.cod.slice(-6)}</span></div><em>${C.ha(t.m2)}</em></button></li>` }, t => ir({ tipo: "imovel", cod: t.cod })); refaz();
     for (const b of document.querySelectorAll("#corpo [data-g]")) b.onclick = () => { const g = b.dataset.g; cena.ligados[g] = !cena.ligados[g]; b.setAttribute("aria-pressed", cena.ligados[g]); marca(null); refaz(); sujo = true };
     for (const b of document.querySelectorAll("#corpo [data-so]")) b.onclick = () => { const k = b.dataset.so; so[k] = !so[k]; b.setAttribute("aria-pressed", so[k]); filtra(); refaz() };
     const nv = $("#n-verdes"), antes = nv.textContent, LEG = `<i class="reserva mini" aria-hidden="true"></i> Reserva legal <i class="app mini" aria-hidden="true"></i> APP: beira de rio, nascente, encosta e topo de morro.`;
