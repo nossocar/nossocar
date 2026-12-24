@@ -5,7 +5,7 @@ const Globo = (() => {
   const FOV = 32, RAD = Math.PI / 180, TAN = Math.tan(FOV / 2 * RAD), R = 6378137, FOTO = [-9350000, -4350000, -3550000, 1450000];
   const lim = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-  function montar(tela, luzes, linhas, avisos) {
+  function montar(tela, luzes, linhas, avisos, foto = "img/brasil.webp") {
     const T = TRES, ponto = (lo, la, r = 1, v = new T.Vector3()) => { lo *= RAD; la *= RAD; const c = Math.cos(la) * r; return v.set(c * Math.sin(lo), Math.sin(la) * r, c * Math.cos(lo)) };
     const gl = new T.WebGLRenderer({ canvas: tela, antialias: true, alpha: false, powerPreference: "high-performance" }), cena = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, .002, 60);
     gl.setClearColor(0x050f14, 1);
@@ -14,7 +14,7 @@ const Globo = (() => {
     tela.addEventListener("webglcontextlost", e => { e.preventDefault(); perdido = true; avisos.perdeu() });
 
     /* ---------- a Terra ---------- */
-    const carrega = new T.TextureLoader(), t1 = carrega.load("img/terra.jpg", chegou, undefined, avisos.perdeu), t2 = carrega.load("img/brasil.jpg", chegou, undefined, avisos.perdeu);
+    const carrega = new T.TextureLoader(), t1 = carrega.load("img/terra.webp", chegou, undefined, avisos.perdeu), t2 = carrega.load(foto, chegou, undefined, avisos.perdeu);
     t1.generateMipmaps = false; t1.minFilter = T.LinearFilter; t2.minFilter = T.LinearMipmapLinearFilter; t2.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
     cena.add(new T.Mesh(new T.SphereGeometry(1, 192, 128), new T.ShaderMaterial({
       uniforms: { t1: { value: t1 }, t2: { value: t2 }, noite: u.noite, lua },

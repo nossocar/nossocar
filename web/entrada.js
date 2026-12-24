@@ -48,6 +48,8 @@ const mundo = $("#mundo"), chaoEl = $("#chao"), traco = $("#traco"), t2 = traco.
 const v = { lo: 26, la: 4, mpp: 14000, inc: 8, ox: 0, oy: 0, torre: 1 }; let arr = { lo: 0, la: 0 }, op = 0, troca = 1300;
 let modo = "abrindo", anima = null, varre = null, corte = 0, tracado = 1, sujo = true, rodando = false, ultimo = 0, inicio = 0, mexendo = 0;
 let cena = null;            // o que está desenhado no chão: {tipo: "imovel" ou "municipio", ...}
+/* no celular a folha cobre a parte de baixo: ali o mapa não é pedido nem pintado */
+const aVista = () => largo || !corpo.classList.contains("folha-aberta") ? H : Math.ceil(livre()[3]) + 22, saltos = () => largo ? [6, 4, 2, 0] : [5, 2, 0];
 const livre = () => largo ? [0, 0, W - Math.min(520, W * .42) - 24, H] : [0, 0, W, H * .43];
 const casa = () => largo ? { lo: -53.5, la: -14.5, mpp: .86 * 6378137 / H / Math.cos(14.5 * Math.PI / 180), inc: 40, ox: W * .2, oy: H * .05, torre: 1 } : { lo: -54, la: -14, mpp: Math.max(.82 / W, .62 / H) * 6378137 / Math.cos(14 * Math.PI / 180), inc: 30, ox: 0, oy: -H * .22, torre: 1 };
 /* enquadra uma caixa [oeste, sul, leste, norte] na parte livre da tela */
@@ -55,24 +57,31 @@ function enquadra([a, b, c, d], folga = .86, minimo = 0) { const [x0, y0, x1, y1
 const visao = () => ({ x: Chao.X(v.lo), y: Chao.Y(v.la), mpp: v.mpp, cx: W / 2 + v.ox, cy: H / 2 + v.oy });
 
 function medir() {
-  W = innerWidth; H = innerHeight; largo = W >= 860; dpr = Math.min(devicePixelRatio || 1, largo ? 2 : 1.75); globo?.medir(W, H, dpr); chao.medir(W, H, dpr); traco.width = Math.round(W * dpr); traco.height = Math.round(H * dpr); sujo = true;
+  W = innerWidth; H = innerHeight; largo = W >= 860; dpr = Math.min(devicePixelRatio || 1, largo ? 2 : 1.75); globo?.medir(W, H, largo ? dpr : Math.min(dpr, 1.5)); chao.medir(W, H, dpr); traco.width = Math.round(W * dpr); traco.height = Math.round(H * dpr); sujo = true;
   if (!anima && modo !== "abrindo") Object.assign(v, alvoAtual()); guia();
 }
 const alvoAtual = () => modo === "casa" ? casa() : cena?.alvo ? cena.alvo() : ultimoAlvo?.() || casa(); let ultimoAlvo = null;
 function desenhar() {
   let vivo = false; if (op < 1 && globo) { const a = { ...v, lo: v.lo + arr.lo, la: v.la + arr.la }; globo.u.noite.value = noite(); globo.u.torre.value = v.torre * suave(900, 1500, v.mpp); globo.u.esc.value = lim(v.mpp / casa().mpp, .3, 1); globo.desenhar(a) }
-  chaoEl.style.opacity = op; corpo.classList.toggle("no-chao", op > .5); if (op > 0) { const a = visao(); vivo = chao.pintar(2025, a, !!anima); if (corte > 0) vivo = chao.pintar(2018, a, false) || vivo; riscar() } return vivo;
+  chaoEl.style.opacity = op; corpo.classList.toggle("no-chao", op > .5); if (op > 0) { const a = visao(); const y = aVista(); vivo = chao.pintar(2025, a, !!anima, y); if (corte > 0) vivo = chao.pintar(2018, a, false, y) || vivo; riscar() } return vivo;
 }
 let amanhece = 1; const noite = () => modo === "abrindo" ? amanhece : suave(1050, 1400, v.mpp);
 function laco(t) {
   if (!rodando) return; const dt = Math.min(60, t - ultimo); ultimo = t; let vivo = false;
   if (anima) { vivo = true; const a = anima; a.t = Math.min(a.teto?.() ?? 1, a.t + dt / a.ms); a.passo(a.t); if (a.t >= 1 && anima === a) { anima = null; a.fim?.() } }
-  if (modo === "casa" && !calmo && !anima) { vivo = true; if (!puxa) { arr.lo *= .96; arr.la *= .96 } v.lo = casa().lo + Math.sin((t - inicio) / 5200) * 2.6 }
+  /* o globo volta ao lugar e descansa: no computador balança uma vez, no celular fica parado */
+  if (modo === "casa" && !calmo && !anima) {
+    if (!puxa && (arr.lo || arr.la)) { vivo = true; arr.lo *= .96; arr.la *= .96; if (Math.abs(arr.lo) + Math.abs(arr.la) < .02) arr = { lo: 0, la: 0 } }
+    if (largo && t - inicio < BALANCO) { vivo = true; v.lo = casa().lo + Math.sin((t - inicio) / BALANCO * 2 * Math.PI) * 2.6 }
+  }
   if (varre) { vivo = true; varre.t = lim(varre.t + dt / varre.ms); corte = mist(varre.de, varre.ate, vaivem(varre.t)); guia(); if (varre.t >= 1) varre = null }
   if (tracado < 1 && cena && !anima) { vivo = true; tracado = lim(tracado + dt / 1100) }
-  if (vivo || sujo) { sujo = false; if (desenhar()) sujo = true }
-  requestAnimationFrame(laco);
+  if (vivo || sujo) { sujo = false; quieto = 0; if (desenhar()) sujo = true } else quieto += dt;
+  /* sem nada para mostrar, olha só dez vezes por segundo: o celular descansa */
+  if (quieto > 1200) soneca = setTimeout(() => requestAnimationFrame(laco), 100); else requestAnimationFrame(laco);
 }
+const BALANCO = 32000; let quieto = 0, soneca = 0; const acorda = () => { quieto = 0; if (soneca && rodando) { clearTimeout(soneca); requestAnimationFrame(laco) } soneca = 0 };
+for (const n of ["pointerdown", "pointermove", "wheel", "keydown"]) addEventListener(n, acorda, { capture: true, passive: true });
 const ligar = () => { if (rodando || document.hidden) return; rodando = true; ultimo = performance.now(); requestAnimationFrame(laco) };
 document.addEventListener("visibilitychange", () => document.hidden ? rodando = false : ligar());
 const animar = (ms, passo, fim, teto) => anima = { t: 0, ms: calmo ? 1 : ms, passo, fim, teto };
@@ -85,13 +94,13 @@ function voar(para, { ms, noChao = false, pronto, fim } = {}) {
   /* inclinação: cai a zero antes de tocar o chão e volta depois de sair dele */
   const giro = t => noChao || daqui ? (daqui ? 0 : de.inc * (1 - suave(.04, .4, t))) + (noChao ? 0 : b.inc * suave(.6, 1, t)) : mist(de.inc, b.inc, vaivem(t));
   troca = Math.max(1300, daqui ? de.mpp * 2.2 : 0, noChao ? b.mpp * 2.2 : 0); const op0 = op, dura = ms ?? (noChao || daqui ? 2600 + 420 * Math.min(6, Math.abs(la - lb) + sobe) : 1700) * (voos++ && noChao ? .75 : 1), alvo = { x: xb, y: yb, mpp: b.mpp, cx: W / 2 + b.ox, cy: H / 2 + b.oy }, saiu = performance.now();
-  if (noChao) chao.preparar(2025, alvo);
+  if (noChao) chao.preparar(2025, alvo, aVista(), saltos());
   const passo = t => {
     const g = andou(t); v.lo = Chao.LON(mist(xa, xb, g)); v.la = Chao.LAT(mist(ya, yb, g)); v.mpp = Math.exp(altura(t)); v.inc = giro(t); const s = suave(.03, .62, t); v.ox = mist(de.ox, b.ox, s); v.oy = mist(de.oy, b.oy, s); v.torre = mist(de.torre, b.torre, s);
     const c = suave(0, 1, (Math.log(troca) - Math.log(v.mpp)) / Math.log(1.75)); const ja = suave(0, .15, t); op = !globo ? 1 : t >= 1 ? +noChao : !noChao ? Math.min(c, op0) * (1 - suave(.45, .95, t)) : daqui ? c : Math.max(c * ja, op0 * (1 - ja));
   };
   /* a queda espera no alto até haver foto para mostrar, no máximo alguns segundos */
-  const teto = () => !noChao || chao.semFoto || performance.now() - saiu > 6000 || chao.chegaram(2025, alvo) ? 1 : .55;
+  const teto = () => !noChao || chao.semFoto || performance.now() - saiu > 6000 || chao.chegaram(2025, alvo, aVista()) ? 1 : .55;
   animar(dura, passo, fim, teto); if (calmo) { anima = null; passo(1); fim?.(); sujo = true }
 }
 let voos = 0, falado = 0; function falar(t, fica) { const l = $("#lugar"); if (l.textContent === t && !fica) return; l.classList.remove("vem", "fica"); void l.offsetWidth; l.textContent = t; falado = performance.now(); if (t) l.classList.add(fica ? "fica" : "vem") }
@@ -206,7 +215,7 @@ function ir(d, anda = true) {
   corpo.classList.remove("folha-aberta"); return ({ casa: irCasa, imovel: irImovel, municipio: irMunicipio, estado: irEstado, lista: irLista })[d.tipo](d, () => eu !== vez).catch(e => { if (eu !== vez) return; console.error(e); falhar(navigator.onLine === false ? "Você está sem internet, e este lugar ainda não foi visto neste aparelho." : "Não deu para abrir agora. Confira a internet e tente de novo.") });
 }
 addEventListener("popstate", () => { if (/^#(c=|(mapa|credito|carteira|amostra|mudancas|auditoria|guia)$)/.test(location.hash)) location.replace("painel.html" + location.hash); else ir(ler(), false) });
-const poeModo = (n, extra = "") => { modo = n; corpo.className = [corpo.classList.contains("cursor-fino") && "cursor-fino", corpo.classList.contains("sem3d") && "sem3d", "contando", n, extra].filter(Boolean).join(" ") };
+const poeModo = (n, extra = "") => { modo = n; corpo.className = [corpo.classList.contains("cursor-fino") && "cursor-fino", corpo.classList.contains("sem3d") && "sem3d", LUZ && "contando", n, extra].filter(Boolean).join(" ") };
 function falhar(t) { falar(""); ir({ tipo: "casa" }).then(() => $("#recado").textContent = t) }
 function nomeVoltar() { const a = pilha.at(-2), n = !a || a.tipo === "casa" ? "Voltar ao mapa" : a.tipo === "lista" ? "Voltar à lista" : a.tipo === "estado" ? `Voltar: ${NOME_UF[a.uf]}` : a.tipo === "municipio" ? "Voltar ao município" : "Voltar"; $("#voltar span").textContent = n }
 $("#voltar").addEventListener("click", () => pilha.length > 1 ? history.back() : ir({ tipo: "casa" }));
@@ -216,7 +225,7 @@ function abrirFolha(tom, html) { const f = $("#folha"); f.dataset.tom = tom; $("
 async function buscando(p, uf, eu, texto) { let veio = false; p.then(() => veio = true, () => veio = true); await espera(calmo ? 0 : 220); if (eu() || veio) return p; cena = null; poeModo("viajando"); falar(texto, true); const e = await Promise.race([indices().then(l => l.find(x => x.uf === uf)), espera(500)]).catch(() => null); if (!veio && !eu() && e && op < 1) voar({ lo: e.x, la: e.y, mpp: Math.max(2600, casa().mpp * .55), inc: 28, ox: v.ox * .5, oy: v.oy * .5, torre: .8 }, { ms: 1500 }); return p }
 
 async function irCasa() {
-  const foi = modo; cena = null; corte = 0; guia(); globo?.marcar(null); falar(""); poeModo("casa"); if (foi === "casa") return;
+  const foi = modo; trazGlobo(); cena = null; corte = 0; guia(); globo?.marcar(null); falar(""); poeModo("casa"); if (foi === "casa") return;
   if (!globo) { op = 0; sujo = true } else voar(casa(), { ms: op > 0 ? 2300 : 1500, fim: () => { inicio = performance.now(); op = 0 } }); $("#cod").value = ""; if (largo) setTimeout(() => modo === "casa" && $("#cod").focus({ preventScroll: true }), 600);
 }
 
@@ -230,7 +239,7 @@ async function irImovel({ cod }, eu) {
   const c = { tipo: "imovel", x0: X0, y0: Y0, contorno, velho: velho && relativo(velho, X0, Y0), camadas: {}, comprimento: contorno.flat().reduce((t, a) => t + a.reduce((q, p, i) => q + (i ? Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0), 0), 0), alvo: perto };
   if (x) for (const [tem, tipo, base] of [[x.prodes.length || velho, "desmate", "desmate/"], [x.embargo || x.beira[0] || velho, "embargo", "embargos/"], [x.floresta || x.beira[1], "floresta", "florestas/"]]) if (tem) Satelite.manchas(todos, N.decodificar, base).then(l => { if (l.length) { c.camadas[tipo] = via(new Path2D(), relativo(l.flatMap(q => q[1]), X0, Y0)); sujo = true } }).catch(() => {});
   c.ver = { reserva: true, app: true }; c.verde = pilha.at(-2)?.tipo === "lista" && !listaNoPonto ? null : trazVerde(c, D); c.verde?.catch(() => {});       // de uma lista, o código só sai do aparelho se a pessoa pedir
-  cena = c; corte = 0; guia(); tracado = 0; poeModo("viajando"); respondeImovel(D, s, eu); chao.preparar(2018, { x: X0, y: Y0, mpp: perto().mpp, cx: W / 2 + perto().ox, cy: H / 2 + perto().oy }, 1);
+  cena = c; corte = 0; guia(); tracado = 0; poeModo("viajando"); respondeImovel(D, s, eu); chao.preparar(2018, { x: X0, y: Y0, mpp: perto().mpp, cx: W / 2 + perto().ox, cy: H / 2 + perto().oy }, aVista(), largo || s.tom === "atencao" ? [2, 0] : [2]);
   /* A resposta não espera o mapa: já está na tela, e a viagem termina atrás dela. */
   voar(perto(), { noChao: true, fim: () => {
     if (eu()) return; poeModo("imovel", "folha-aberta"); op = 1; sujo = true; const f = $("#sem-foto"); if (f) f.hidden = !chao.semFoto;
@@ -452,23 +461,28 @@ $("#menu-lista").addEventListener("click", e => { e.preventDefault(); $("#planil
 /* ---------- começo ---------- */
 function acender(t) { if (!globo) return; globo.u.luz.value = t; let a = 0, b = luzes.length; while (a < b) { const m = a + b >> 1; luzes[m].t <= t ? a = m + 1 : b = m } $("#n").textContent = num(t >= 1.05 ? LUZ.total : a ? soma[a - 1] : 0) }
 function semMapa() { globo = null; corpo.classList.add("sem3d", "contando"); if (LUZ) $("#n").textContent = num(LUZ.total); if (modo === "abrindo" || modo === "casa") { modo = "casa"; anima = null; op = 0 } else op = cena ? 1 : 0; sujo = true }
-async function comecar() {
-  const destino = ler(); pilha = [destino]; medir(); ligar();
+const script = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(Error(src)); document.head.append(s) });
+/* O globo vem depois da página: a busca já responde enquanto ele é baixado. Quem abre o link de um imóvel só o baixa se voltar ao começo. */
+let vindo = null; const trazGlobo = () => vindo ??= (async () => {
+  const foto = largo ? "img/brasil.webp" : "img/brasil-m.webp"; for (const f of ["img/terra.webp", foto]) new Image().src = f;
   try {
-    const [L, linhas] = await Promise.all([busca("luzes.json"), busca("contorno.json")]); LUZ = L; if (L.lido) { $("#fresco").textContent = `Cadastro do Sicar lido ${N.quando(L.lido)}.`; $("#fresco").hidden = false } for (let i = 0; i < L.cel.length; i += 4) { const [a, b, n, m] = L.cel.slice(i, i + 4); luzes.push({ a, b, n, m, uf: Object.keys(NOME_UF).indexOf(L.nomes[m].slice(-2).toLowerCase()), lo: (a + .5) * L.passo, la: (b + .5) * L.passo }) }
+    const [L, linhas] = await Promise.all([busca("luzes.json"), busca("contorno.json"), script("tres.js").then(() => script("globo.js"))]); LUZ = L; if (L.lido) { $("#fresco").textContent = `Cadastro do Sicar lido ${N.quando(L.lido)}.`; $("#fresco").hidden = false } for (let i = 0; i < L.cel.length; i += 4) { const [a, b, n, m] = L.cel.slice(i, i + 4); luzes.push({ a, b, n, m, uf: Object.keys(NOME_UF).indexOf(L.nomes[m].slice(-2).toLowerCase()), lo: (a + .5) * L.passo, la: (b + .5) * L.passo }) }
     /* acendem do litoral para dentro; o contador anda junto */
     luzes.forEach((l, i) => { const s = Math.sin(i * 127.1) * 43758.5453; l.t = lim((-34.5 - l.lo) / 39.5) * .74 + (s - Math.floor(s)) * .26 }); luzes.sort((a, b) => a.t - b.t); luzes.reduce((s, l, i) => soma[i] = s + l.n, 0); luzes.forEach((l, i) => celula.set(`${l.a},${l.b}`, i));
-    await new Promise((ok, no) => { try { const prazo = setTimeout(() => no(Error("o mapa demorou")), 20000); globo = Globo.montar(mundo, luzes, linhas, { pronto: () => { clearTimeout(prazo); ok() }, perdeu: () => { no(Error("sem mapa")); semMapa() } }) } catch (e) { no(e) } });
-    medir(); mundo.classList.add("aceso");
+    await new Promise((ok, no) => { try { const prazo = setTimeout(() => no(Error("o mapa demorou")), 20000); globo = Globo.montar(mundo, luzes, linhas, { pronto: () => { clearTimeout(prazo); ok() }, perdeu: () => { no(Error("sem mapa")); semMapa() } }, foto) } catch (e) { no(e) } });
+    medir(); mundo.classList.add("aceso"); if (modo !== "abrindo") { acender(1.1); corpo.classList.add("contando"); if (modo === "lista") globo.marcar(pontosLista) }
   } catch (e) { console.warn("sem o globo:", e); semMapa(); medir() }
-  if (destino.tipo !== "casa") { modo = "casa"; Object.assign(v, casa()); acender(1.1); corpo.classList.add("contando"); return ir(destino, false) }
-  if (!globo) return;
+})();
+async function comecar() {
+  const destino = ler(); pilha = [destino]; medir(); ligar();
+  if (destino.tipo !== "casa") { modo = "casa"; Object.assign(v, casa()); if (destino.tipo === "estado") await trazGlobo(); return ir(destino, false) }
+  await trazGlobo(); if (!globo || modo !== "abrindo") return;
   const c = casa(), de = { lo: 26, la: 4, mpp: c.mpp * 1.9, inc: 8, ox: c.ox * .7, oy: c.oy * .7 };
   animar(6200, t => { const k = freia(lim(t / .62)); for (const q in de) v[q] = mist(de[q], casa()[q], k); amanhece = suave(.22, .55, t); acender(lim((t - .34) / .62) * 1.1); if (t > .36) corpo.classList.add("contando") }, () => { if (modo === "abrindo") modo = "casa"; inicio = performance.now(); indices().catch(() => { }) });
 }
 /* quem não quer esperar a abertura */
-function pula() { if (modo !== "abrindo") return; anima = null; modo = "casa"; Object.assign(v, casa()); acender(1.1); corpo.classList.add("contando"); inicio = performance.now() }
+function pula() { if (modo !== "abrindo") return; anima = null; modo = "casa"; Object.assign(v, casa()); if (globo) { acender(1.1); corpo.classList.add("contando") } inicio = performance.now() }
 addEventListener("resize", medir); comecar();
-if ("serviceWorker" in navigator && self === top && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
+if ("serviceWorker" in navigator && self === top && location.protocol === "https:") setTimeout(() => navigator.serviceWorker.register("sw.js").catch(() => { }), largo ? 4000 : 12000);      // guarda tudo para usar sem internet, sem disputar a primeira abertura
 window.nossoCAR = { ir, v, get modo() { return modo }, get cena() { return cena }, get op() { return op }, terminar() { if (anima) anima.t = 1 } };
 }

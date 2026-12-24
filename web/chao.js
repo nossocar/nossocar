@@ -20,18 +20,20 @@ const Chao = (() => {
     const pede = (ano, z, x, y) => { const k = `${ano}/${z}/${x}/${y}`; let f = fotos.get(k); if (f) return f; const i = new Image(); f = { i, z, x, y, ano, ok: false }; i.decoding = "async"; i.onload = () => { f.ok = true; f.t = performance.now(); certas++; aoChegar() }; i.onerror = () => { erros++; f.falhou = true; if (!certas) setTimeout(() => fotos.delete(k), 4000) }; i.src = Satelite.ladrilho(ano, z, x, y); fotos.set(k, f); return f };
     return {
       medir(a, b, d) { w = a; h = b; dpr = d; for (const c of Object.values(telas)) { c.width = Math.round(w * d); c.height = Math.round(h * d) } },
-      /* Pede de uma vez as fotos do fim de uma viagem, da mais larga para a mais próxima. */
-      preparar(ano, v, passos = 3) { const z = nivel(v.mpp, dpr); for (let k = passos; k >= 0; k--) { const q = z - k * 2; if (q >= 5) for (const l of cobertura({ ...v, mpp: Math.max(v.mpp, MUNDO / 256 / 2 ** q) }, w, h, q)) pede(ano, ...l) } },
-      chegaram(ano, v) { const l = cobertura(v, w, h, nivel(v.mpp, dpr) - 2); return l.length > 0 && l.every(([z, x, y]) => { const f = fotos.get(`${ano}/${z}/${x}/${y}`); return f && (f.ok || f.falhou) }) },
+      /* Pede de uma vez as fotos do fim de uma viagem, da mais larga para a mais próxima. ate: até que altura da tela o mapa fica à vista. */
+      preparar(ano, v, ate = h, saltos = [6, 4, 2, 0]) { const z = nivel(v.mpp, dpr), h0 = h; h = Math.min(h, ate); for (const k of saltos) { const q = z - k; if (q >= 5) for (const l of cobertura({ ...v, mpp: Math.max(v.mpp, MUNDO / 256 / 2 ** q) }, w, h, q)) pede(ano, ...l) } h = h0 },
+      chegaram(ano, v, ate = h) { const l = cobertura(v, w, Math.min(h, ate), nivel(v.mpp, dpr) - 2); return l.length > 0 && l.every(([z, x, y]) => { const f = fotos.get(`${ano}/${z}/${x}/${y}`); return f && (f.ok || f.falhou) }) },
       get semFoto() { return !certas && erros > 3 },
-      /* folga: em viagem, usa níveis de dois em dois para pedir menos. Devolve true se algum ladrilho ainda está clareando. */
-      pintar(ano, v, viagem) {
-        const q = g[ano], agora = performance.now(); let z = nivel(v.mpp, viagem ? 1 : dpr), vivo = false; if (viagem && z < MAIOR && (z & 1) === 0) z--;
+      /* Em viagem não pede nada: mostra as fotos que preparar() já pediu. Com todas as fotos certas na tela, as mais largas não são pintadas por baixo.
+         Devolve true se algum ladrilho ainda está clareando. */
+      pintar(ano, v, viagem, ate = h) {
+        const q = g[ano], agora = performance.now(); const z = nivel(v.mpp, dpr), alto = Math.min(h, ate); let vivo = false, vistas = [];
         q.setTransform(dpr, 0, 0, dpr, 0, 0); q.fillStyle = "#0a1a16"; q.fillRect(0, 0, w, h); q.imageSmoothingQuality = "high";
-        for (const l of cobertura(v, w, h, z)) pede(ano, ...l);
-        const vistas = []; for (const f of fotos.values()) if (f.ok && f.ano === ano && f.z <= z + 1 && f.z >= z - 9) vistas.push(f); vistas.sort((a, b) => a.z - b.z);
+        const certo = viagem ? [] : cobertura(v, w, alto, z).map(l => pede(ano, ...l));
+        if (certo.length && certo.every(f => f.ok && agora - f.t > 220)) vistas = certo;
+        else for (const f of fotos.values()) if (f.ok && f.ano === ano && f.z <= z + 1 && f.z >= z - 9) vistas.push(f); vistas.sort((a, b) => a.z - b.z);
         for (const f of vistas) {
-          const lado = MUNDO / 2 ** f.z, e = lado / v.mpp, x = v.cx + (f.x * lado - MUNDO / 2 - v.x) / v.mpp, y = v.cy + (v.y - MUNDO / 2 + f.y * lado) / v.mpp; if (x > w || y > h || x + e < 0 || y + e < 0) continue;
+          const lado = MUNDO / 2 ** f.z, e = lado / v.mpp, x = v.cx + (f.x * lado - MUNDO / 2 - v.x) / v.mpp, y = v.cy + (v.y - MUNDO / 2 + f.y * lado) / v.mpp; if (x > w || y > alto || x + e < 0 || y + e < 0) continue;
           const a = Math.min(1, (agora - f.t) / 220); if (a < 1) vivo = true; q.globalAlpha = a; q.drawImage(f.i, x, y, e + .6, e + .6);
         }
         q.globalAlpha = 1; if (fotos.size > 700) for (const [k, f] of fotos) { if (fotos.size < 500) break; if (f.z !== z) fotos.delete(k) }
