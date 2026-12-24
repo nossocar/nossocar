@@ -2,7 +2,6 @@ import argparse
 import csv
 import json
 import os
-import re
 import sys
 import tomllib
 from datetime import date, datetime
@@ -17,7 +16,7 @@ from .empacotar import empacotar, estado, portal, regiao
 from .fonte import FonteArquivo, FonteLeitura, FonteWFS
 from .modelo import COLUNAS, GEOM, porte, PORTES, MOD
 from .pipeline import atualizar
-from .verificar import ausencia_ok, comprovante_ok, leitor, verificar
+from .verificar import abrir_comprovante, ausencia_ok, comprovante_ok, leitor, verificar
 
 
 LIMITE_SITE = 950_000_000     # a hospedagem gratuita aceita até 1 GB por site
@@ -41,7 +40,7 @@ def main():
     a.add_argument("origem", nargs="?", default="publico")
     a.add_argument("--amostra", type=int)
     a.add_argument("--maximo-dias", type=int, help="falha se a última execução for mais antiga que isso")
-    a = s.add_parser("comprovante", help="confere um comprovante (arquivo JSON)")
+    a = s.add_parser("comprovante", help="confere um comprovante ou um relatório em PDF (arquivo .html, .json ou .pdf)")
     a.add_argument("arquivo")
     a = s.add_parser("carimbar", help="pede a uma autoridade externa um carimbo de tempo da última linha do diário")
     a.add_argument("origem", nargs="?", default="publico")
@@ -181,8 +180,7 @@ def main():
         print("\n".join(["FALHOU"] + erros) if erros else "TUDO CONFERE")
         return 1 if erros else 0
     if o.cmd == "comprovante":
-        c = open(o.arquivo, encoding="utf-8").read()
-        c = json.loads(c if c.lstrip().startswith("{") else re.search(r'<script type="application/json" id="comprovante">(.*?)</script>', c, re.S)[1])
+        c = abrir_comprovante(o.arquivo)
         lote = [i.get("comprovante") or i.get("ausencia") for i in c["itens"]] if "itens" in c else [c]
         lote = [x for x in lote if x]
         ok = bool(lote) and all((ausencia_ok if "bloco" in x else comprovante_ok)(x) and x["raiz"] == c["raiz"] for x in lote)

@@ -7,6 +7,7 @@ import random
 import re
 import time
 import urllib.request
+import zlib
 
 from . import carimbo, merkle, selo
 from .modelo import canonico, sha
@@ -160,6 +161,18 @@ def verificar(origem, amostra=None):
                 erros.append(f"credito/{i}.json: conteúdo diferente do publicado")
     return erros, {"execucoes": len(linhas), "publicacao": atual["publicacao"], "ultima_execucao": atual["ultima_execucao"],
                    "arquivos": n_arq, "registros": n_reg}
+
+
+def abrir_comprovante(caminho):
+    """A prova que vai dentro do comprovante (.html), do relatório (.pdf, como anexo) ou do arquivo .json."""
+    b = open(caminho, "rb").read()
+    if b.startswith(b"%PDF"):
+        m = re.search(rb"/NossoCAR/Comprovante[^>]*?/Length (\d+)>>\r?\nstream\r?\n", b)
+        if not m:
+            raise SystemExit("Este PDF não é um relatório do NossoCAR.")
+        return json.loads(zlib.decompress(b[m.end():m.end() + int(m[1])]))
+    t = b.decode("utf-8")
+    return json.loads(t if t.lstrip().startswith("{") else re.search(r'<script type="application/json" id="comprovante">(.*?)</script>', t, re.S)[1])
 
 
 def comprovante_ok(c):

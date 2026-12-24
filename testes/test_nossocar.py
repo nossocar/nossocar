@@ -1236,3 +1236,19 @@ def test_prova_de_carga_so_soma_o_degrau_que_todas_as_maquinas_fizeram_juntas():
     r = c.junta([a, b])
     assert [(x["pessoas"], x["consultas"], x["metade_ms"], x["pior_ms"]) for x in r["site"]] == [(50, 4, 300, 900), (200, 2, 500, 500)]     # o do meio começou meio minuto depois na segunda
     assert r["site"][1]["erros"] == {"429": 1} and r["site"][1]["de_novo"] == 2 and r["maquinas"] == 2 and r["feito"].endswith("09Z") and r["api"] == {"consultas": 40}
+
+
+def test_comprovante_abre_do_html_do_json_e_do_pdf(tmp_path):
+    from nossocar.verificar import abrir_comprovante
+    import zlib
+    c = {"registro": ["SC-1", "ação"], "raiz": "ab"}
+    t = json.dumps(c, ensure_ascii=False)
+    z = zlib.compress(t.encode())
+    casos = {"a.json": t.encode(), "a.html": f'<p>x</p><script type="application/json" id="comprovante">{t}</script>'.encode(),
+             "a.pdf": b"%%PDF-1.7\n7 0 obj\n<</Type/EmbeddedFile/Subtype/application#2Fjson/NossoCAR/Comprovante/Filter/FlateDecode/Length %d>>\nstream\n" % len(z) + z + b"\nendstream\nendobj\n"}
+    for nome, b in casos.items():
+        (tmp_path / nome).write_bytes(b)
+        assert abrir_comprovante(tmp_path / nome) == c
+    (tmp_path / "outro.pdf").write_bytes(b"%PDF-1.4 outro")
+    with pytest.raises(SystemExit):
+        abrir_comprovante(tmp_path / "outro.pdf")

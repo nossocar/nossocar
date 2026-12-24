@@ -298,3 +298,19 @@ test("arquivo que o servidor falhou em entregar é pedido mais uma vez, e só um
   }
   const [p, busca] = faz([0, 200], true); await assert.rejects(busca("x"), /rede/); assert.equal(p.length, 1);        // sem internet não espera
 });
+
+test("relatório em PDF: abre, leva a prova dentro e não perde nenhum texto", async () => {
+  const Rel = require("../web/relatorio.js"), S = require("../web/satelite.js"), QR = require("../web/qr.js"), zlib = require("node:zlib"), le_ = n => { const b = fs.readFileSync(path.join(__dirname, `../web/fontes/${n}.woff`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) };
+  const quadra = [[[[-50, -27], [-49.99, -27], [-49.99, -26.99], [-50, -26.99], [-50, -27]]]], linhas = n => Array.from({ length: n }, (_, i) => [`Conferência número ${i}`, "Não, “ação” em 1.234,5 ha", [true, false, null, "info"][i % 4], "Fonte de 1º de março"]);
+  const base = { nome: "Relatório", criado: "20261224210000Z", feito: "24/12/2026, às 18h45, hora do aparelho", tom: "atencao", titulo: "Atenção:\ntem embargo", resumo: "Um resumo com ç, ã e é.", muda: "Muda isto.", quem: "O dono.", pols: quadra, velho: quadra, formas: { embargo: [["x", quadra]], app: quadra }, credito: "Foto", dados: [["Código do CAR", "SC-0000000-" + "A".repeat(32)]], achados: [["ruim", "Embargo do Ibama", "2 hectares", "Ibama"]], conferidos: linhas(11), pontos: [["Título", "Texto."]], historia: [["1º de março", "Mudou."]], fora: [["Trabalho escravo.", "A lista é por CPF."]], prova: { dados: { registro: ["SC", "ação"], n: 1 }, url: "https://nossocar.github.io/nossocar/painel.html?uf=sc#c=x", itens: [["Em papel:", "aponte a câmera."]] }, rodape: "Informativo.", final: "Imóvel AAAAAA" };
+  const letras = { titulo: le_("titulo"), texto: le_("texto"), forte: le_("forte") };
+  for (const [d, folhas] of [[base, 2], [{ ...base, pols: null, velho: null, formas: {}, conferidos: linhas(60) }, 3]]) {
+    const b = Buffer.from(await Rel.montar(d, { letras, satelite: S, qr: QR })), s = b.toString("latin1"); assert.ok(s.startsWith("%PDF-1.7") && s.trimEnd().endsWith("%%EOF"));
+    assert.deepEqual(JSON.parse(await Rel.prova(new Uint8Array(b))), d.prova.dados); assert.equal((s.match(/\/Type\/Page\//g) || []).length, folhas);
+    const ini = +/startxref\n(\d+)/.exec(s)[1]; assert.equal(s.slice(ini, ini + 4), "xref"); for (const [i, l] of [...s.slice(ini).matchAll(/^(\d{10}) 00000 n/gm)].entries()) assert.ok(s.startsWith(`${i + 1} 0 obj`, +l[1]));
+    /* o texto das páginas, lido de volta pela tabela que os leitores usam para copiar */
+    const fluxos = [...s.matchAll(/<<([^>]*)\/Length (\d+)>>\nstream\n/g)].filter(m => /FlateDecode/.test(m[1])).map(m => zlib.inflateSync(b.subarray(m.index + m[0].length, m.index + m[0].length + +m[2])).toString("latin1")), mapas = fluxos.filter(t => t.includes("beginbfchar")).map(t => new Map([...t.matchAll(/<(\w{4})> <(\w{4})>/g)].map(m => [m[1], String.fromCharCode(parseInt(m[2], 16))]))), tudo = fluxos.filter(t => t.includes(" Tj ET")).join("\n");
+    const lido = [...tudo.matchAll(/BT \/([TNC]) .*?<(\w*)> Tj/g)].map(m => m[2].match(/.{4}/g)?.map(g => mapas["TNC".indexOf(m[1])].get(g)).join("")).join(" "); for (const t of ["Atenção: tem embargo", "“ação”", "1º de março", `Conferência número ${d.conferidos.length - 1}`, `página ${folhas} de ${folhas}`]) assert.ok(lido.includes(t), t);
+  }
+  assert.equal(await Rel.prova(new TextEncoder().encode("%PDF-1.4 outro")), null);
+});

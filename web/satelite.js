@@ -90,6 +90,6 @@ const Satelite = (() => {
       }, fechar() { olho.disconnect() },
     };
   }
-  return { FOTO, X, Y, limites, enquadrar, ladrilhos, quadros, manchas, montar, ladrilho };
+  return { FOTO, X, Y, LAT, limites, enquadrar, ladrilhos, quadros, manchas, montar, ladrilho };
 })();
 if (typeof module !== "undefined") module.exports = Satelite;

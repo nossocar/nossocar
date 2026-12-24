@@ -39,7 +39,7 @@ O leitor não atende o público. Se ele parar, o site continua no ar com a últi
 | E se os donos do repositório combinarem de reescrever tudo? | `carimbos/{linha}.tsr`: uma autoridade externa assinou a hora de cada linha (RFC 3161) |
 | E a resposta sobre embargo e derrubada, que vem depois da leitura? | `selos.txt`: um elo por publicação cobre os registros, a conferência com as listas públicas e o diário. A hora de cada elo está em `selos/{n}.tsr` |
 | E se alguém com a senha do GitHub refizer tudo? | duas vezes por dia, `testemunha/` guarda os selos novos em um banco à parte, em São Paulo, que não aceita mudar nem apagar. Se um elo antigo aparecer diferente, avisa e não grava |
-| E daqui a um ano, sem este site? | o comprovante guardado leva o registro, a conferência do município e o selo: `python -m nossocar comprovante arquivo.html`. Uma base completa por mês fica para sempre na *release* `mensal` de cada região |
+| E daqui a um ano, sem este site? | o comprovante e o relatório em PDF levam dentro o registro, a conferência do município e o selo: `python -m nossocar comprovante arquivo.pdf` (ou `.html`). Uma base completa por mês fica para sempre na *release* `mensal` de cada região |
 | Um código que "não aparece" está mesmo fora da base? | prova de ausência, abaixo |
 | O que mudou neste imóvel? | `historico/{ibge}.json` |
 
