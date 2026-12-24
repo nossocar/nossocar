@@ -493,13 +493,19 @@ def test_carimbo_de_autoridade_externa(amb, monkeypatch):
                                  "default_policy=1.2.3.4\ndigests=sha256\nsigner_digest=sha256\nordering=no\ntsa_name=no\ness_cert_id_chain=no\n")
     (tmp / "s").write_text("01\n")
 
+    vezes = []
+
     def responde(req, timeout):
+        vezes.append(1)
+        if len(vezes) == 1:
+            raise OSError("a rede tropeçou")
         (tmp / "q.tsq").write_bytes(req.data)
         ssl("ts", "-reply", "-config", "tsa.cnf", "-queryfile", "q.tsq", "-out", "r.tsr")
         return open(tmp / "r.tsr", "rb")
     monkeypatch.setattr("nossocar.carimbo.urllib.request.urlopen", responde)
     v1 = tmp / "a" / "v1"
-    quando = carimbo.carimbar(str(v1))
+    quando = carimbo.carimbar(str(v1), espera=0)
+    assert len(vezes) == 2
     linha = (v1 / "diario.txt").read_text().splitlines()[-1]
     assert quando and quando[:2] == "20" and carimbo.ler((v1 / "carimbos/000001.tsr").read_bytes(), modelo.sha(linha)) == quando
     ssl("ts", "-verify", "-digest", modelo.sha(linha), "-in", str(v1 / "carimbos/000001.tsr"), "-CAfile", "c.pem")
@@ -999,6 +1005,34 @@ def test_funcionamento_nao_esconde_dia_que_falhou():
     assert [d["completo"] for d in r["dias"]] == [True, False, False, True, True, False] and r["seguidos"] == 2 and r["completos"] == 3
     assert r["dias"][2]["lidos"] == {} and r["dias"][3]["publicados"] == {"SC": 7} and r["dias"][3]["conferidos"] == {"SC": 1000} and r["dias"][0]["lidos"]["SC"] == "06:05" and r["dias"][0]["imoveis"] == 270
     assert montar(l, {}, "2026-12-29")["seguidos"] == 0                       # o dia 28 terminou incompleto
+
+
+def test_tropeco_da_rede_nao_vira_acusacao(monkeypatch):
+    """Um arquivo que não veio na primeira vez é pedido de novo. O que não existe continua faltando, sem insistir."""
+    import io
+    import urllib.error
+    from nossocar import verificar as v
+    pedidos, respostas = [], [OSError("caiu"), urllib.error.HTTPError("x", 503, "ocupado", {}, None), io.BytesIO(b"chegou")]
+
+    def abre(url, timeout):
+        pedidos.append(url)
+        r = respostas.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+    monkeypatch.setattr(v.urllib.request, "urlopen", abre)
+    assert v.baixar("a", espera=0) == b"chegou" and len(pedidos) == 3
+    respostas[:] = [urllib.error.HTTPError("x", 404, "não há", {}, None)]
+    with pytest.raises(OSError):
+        v.baixar("b", espera=0)
+    assert pedidos.count("b") == 1
+
+
+def test_estado_lido_sem_mudanca_nao_parece_atraso():
+    from nossocar.funcionamento import montar
+    d = montar([{"uf": "BA", "tipo": "dia", "ate": "2026-12-24T06:11:26Z", "dia": "2026-12-24", "lidos": 1, "total": 9}],
+               {"BA": [{"resultado": "sem_mudanca", "data": "2026-12-24", "publicacao": 2}], "SC": [{"resultado": "publicada", "data": "2026-12-24", "publicacao": 5}]}, "2026-12-24")["dias"][0]
+    assert d["iguais"] == ["BA"] and d["publicados"] == {"SC": 5}
 
 
 def test_a_pagina_diz_o_que_espera_a_conferencia_da_semana():

@@ -4,6 +4,7 @@ import json
 import os
 import random
 import re
+import time
 import urllib.request
 
 from . import carimbo, merkle
@@ -12,12 +13,23 @@ from .pipeline import ZERO
 from .publicar import folha_municipio, particao, raiz_municipio, raiz_particao
 
 
+def baixar(url, vezes=4, espera=3):
+    """Um tropeço da rede não é adulteração: tenta de novo antes de dizer que falta. Só o 404 é resposta definitiva."""
+    for n in range(vezes):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                return r.read()
+        except OSError as e:
+            if getattr(e, "code", None) == 404 or n == vezes - 1:
+                raise
+            time.sleep(espera * (n + 1))
+
+
 def leitor(origem):
     """Lê uma publicação de uma pasta ou de um endereço, solta (v1/) ou em pacotes por município (sites das regiões)."""
     if origem.startswith("http"):
         def cru(p):
-            with urllib.request.urlopen(origem.rstrip("/") + "/" + p, timeout=60) as r:
-                return r.read()
+            return baixar(origem.rstrip("/") + "/" + p)
     else:
         def cru(p):
             with open(os.path.join(origem, p), "rb") as f:
@@ -82,8 +94,8 @@ def verificar(origem, amostra=None):
         try:
             if carimbo.ler(ler(f"carimbos/{n:06d}.tsr"), sha(linhas[n - 1])) != quando:
                 erros.append(f"carimbo {n}: não é desta linha do diário")
-        except (OSError, IndexError):
-            erros.append(f"carimbo {n}: ausente")
+        except (OSError, IndexError) as e:
+            erros.append(f"carimbo {n}: ausente ({e})")
     if ant != atual["diario"]:
         erros.append("atual.json não aponta para o fim do diário")
     if not ultimo or ultimo["manifesto"] != atual["manifesto"]:

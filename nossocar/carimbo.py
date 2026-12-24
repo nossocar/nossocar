@@ -9,6 +9,7 @@ import json
 import os
 import re
 import secrets
+import time
 import urllib.request
 
 AUTORIDADE = os.environ.get("NOSSOCAR_CARIMBO_URL", "https://freetsa.org/tsr")
@@ -39,8 +40,9 @@ def ler(resposta, hash_hex):
     return f"{t[:4]}-{t[4:6]}-{t[6:8]}T{t[8:10]}:{t[10:12]}:{t[12:]}Z"
 
 
-def carimbar(v1, url=AUTORIDADE):
-    """Carimba a última linha do diário. Sem rede ou sem resposta válida, devolve None: a publicação não depende disso."""
+def carimbar(v1, url=AUTORIDADE, vezes=3, espera=5):
+    """Carimba a última linha do diário. Tenta `vezes`. Sem rede ou sem resposta válida, devolve None: a publicação não depende disso, e o carimbo
+    da linha seguinte cobre esta também, porque cada linha carrega a impressão digital da anterior."""
     linhas = open(os.path.join(v1, "diario.txt"), encoding="utf-8").read().splitlines()
     pa = os.path.join(v1, "atual.json")
     atual = json.load(open(pa, encoding="utf-8"))
@@ -48,12 +50,18 @@ def carimbar(v1, url=AUTORIDADE):
         return dict(atual["carimbos"])[len(linhas)]
     h = hashlib.sha256(linhas[-1].encode()).hexdigest()
     req = urllib.request.Request(url, pedido(h), {"Content-Type": "application/timestamp-query"})
-    try:
-        with urllib.request.urlopen(req, timeout=40) as r:
-            resposta = r.read()
-    except OSError:
-        return None
-    quando = ler(resposta, h)
+    quando = None
+    for n in range(vezes):
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                resposta = r.read()
+            quando = ler(resposta, h)
+        except OSError:
+            pass
+        if quando:
+            break
+        if n < vezes - 1:
+            time.sleep(espera * (n + 1))
     if quando:
         os.makedirs(os.path.join(v1, "carimbos"), exist_ok=True)
         with open(os.path.join(v1, "carimbos", f"{len(linhas):06d}.tsr"), "wb") as f:

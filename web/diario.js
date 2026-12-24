@@ -33,7 +33,12 @@ const Diario = (() => {
     const via = q => q.map(p => p.map(r => "M" + r.map(([x, y]) => `${((x - x0) * k * e + mx).toFixed(1)} ${((y1 - y) * e + my).toFixed(1)}`).join("L") + "Z").join("")).join("");
     return `<svg class="selo" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path class="${f.embargo ? "emb" : "der"}" d="${via(a)}"/><path class="agora" d="${via(d)}"/></svg>`;
   }
-  return { somar, frase, historia, passagens, selo, num, quantos };
+  /* De quantos estados é este dia. O que foi lido e não mudou conta como lido: não é atraso. */
+  function alcance(ufs, iguais, nomes) {
+    const q = (iguais || []).filter(u => !ufs.has(u)), n = ufs.size + q.length;
+    return `${n === 27 ? "Os 27 estados" : `Até agora, ${quantos(n, "estado", "estados")} de 27`}${q.length ? `, ${q.length === 1 ? "um" : q.length} sem mudança (${q.map(u => nomes[u]).join(", ")})` : ""}`;
+  }
+  return { somar, frase, historia, passagens, selo, num, quantos, alcance };
 })();
 if (typeof module !== "undefined") module.exports = Diario;
 else {
@@ -41,15 +46,15 @@ else {
   const REGIOES = ["norte", "nordeste", "centro-oeste", "sudeste", "sul"], UFS = { AC: "Acre", AL: "Alagoas", AM: "Amazonas", AP: "Amapá", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MG: "Minas Gerais", MS: "Mato Grosso do Sul", MT: "Mato Grosso", PA: "Pará", PB: "Paraíba", PE: "Pernambuco", PI: "Piauí", PR: "Paraná", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RO: "Rondônia", RR: "Roraima", RS: "Rio Grande do Sul", SC: "Santa Catarina", SE: "Sergipe", SP: "São Paulo", TO: "Tocantins" };
   const pega = (r, p) => fetch(`../dados-${r}/${p}`, { cache: "no-cache" }).then(x => x.ok ? x.json() : null), guardado = new Map(), num = D.num;
   const doDia = d => guardado.get(d) || guardado.set(d, Promise.all(REGIOES.map(r => onde.get(d)?.has(r) ? pega(r, `novidades/${d}.json`).catch(() => null) : null)).then(l => l.filter(Boolean).flat())).get(d);
-  const onde = new Map(); let datas = [], dia = null, uf = "", quantosFora = 6, vez = 0;
+  const onde = new Map(), iguais = new Map(); let datas = [], dia = null, uf = "", quantosFora = 6, vez = 0;
   const linha = (n, nome, texto) => `<li><b>${num(n)}</b><div><strong>${nome}</strong>${texto ? `<span>${texto}</span>` : ""}</div></li>`;
 
   async function mostrar() {
     const eu = ++vez; $("#dia").textContent = R.longa(dia); const i = datas.indexOf(dia); for (const [id, k] of [["#antes", i + 1], ["#depois", i - 1]]) { const b = $(id), d = datas[k]; b.disabled = !d; b.dataset.d = d || "" }
     history.replaceState(null, "", `#${dia}${uf ? "-" + uf.toLowerCase() : ""}`); $("#tudo").setAttribute("aria-busy", "true"); const todos = await doDia(dia); if (eu !== vez) return;
     const l = uf ? todos.filter(e => e.uf === uf) : todos, t = D.somar(l), pais = D.somar(todos); $("#tudo").removeAttribute("aria-busy");
-    $("#frase").textContent = l.length ? D.frase(t) : `${UFS[uf]} não teve publicação nova neste dia.`;
-    const intervalo = t.de && (Date.parse(dia) - Date.parse(t.de)) / 864e5; $("#base").textContent = !l.length ? "" : `${uf ? UFS[uf] : t.ufs.size === 27 ? "Os 27 estados" : `Até agora, ${D.quantos(t.ufs.size, "estado", "estados")} de 27`}, em comparação com ${intervalo > 1 && !uf ? "a leitura anterior de cada um" : R.longa(t.de)}.`;
+    $("#frase").textContent = l.length ? D.frase(t) : iguais.get(dia)?.includes(uf) ? `${UFS[uf]}: nada mudou neste dia.` : `${UFS[uf]} não teve publicação nova neste dia.`;
+    const intervalo = t.de && (Date.parse(dia) - Date.parse(t.de)) / 864e5; $("#base").textContent = !l.length ? "" : `${uf ? UFS[uf] : D.alcance(t.ufs, iguais.get(dia), UFS)}, em comparação com ${intervalo > 1 && !uf ? "a leitura anterior de cada um" : R.longa(t.de)}.`;
     $("#tudo").hidden = !l.length; if (!l.length) return;
     /* a terra que ficou de fora */
     const lista = t.fora.slice(0, quantosFora); $("#fora-n").textContent = t.fora_n ? `${D.quantos(t.fora_n, "imóvel refez", "imóveis refizeram")} o contorno e ${t.fora_n === 1 ? "deixou" : "deixaram"} de fora ${[t.embargo[1] && `${R.hec(t.embargo[1])} com embargo do Ibama`, t.derrubada[1] && `${R.hec(t.derrubada[1])} onde o satélite viu derrubada depois de julho de 2008`].filter(Boolean).join(" e ")}.` : "Neste dia, nenhum contorno novo deixou de fora terra com embargo do Ibama ou com derrubada vista por satélite.";
@@ -74,7 +79,8 @@ else {
     const t = D.somar((await doDia(dia)).filter(e => !uf || e.uf === uf)), ha = v => v == null ? "" : (v / 1e4).toFixed(4).replace(".", ","), l = [["dia", "codigo", "municipio", "uf", "area_antes_ha", "area_depois_ha", "terra_que_saiu_ha", "com_embargo_ibama_ha", "embargo_que_continua_ha", "derrubada_apos_julho_2008_ha", "anos_da_derrubada"], ...t.fora.map(f => [dia, f.cod, f.nome, f.uf, ha(f.antes), ha(f.depois), ha(f.saiu), ha(f.embargo), ha(f.ficou), ha(f.derrubada), f.anos.join(" ")])];
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + l.map(x => x.map(c => /[;"\n]/.test(c) ? `"${String(c).replace(/"/g, '""')}"` : c).join(";")).join("\r\n")], { type: "text/csv" })); a.download = `nossocar-diario-${dia}${uf ? "-" + uf.toLowerCase() : ""}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
   };
-  Promise.all(REGIOES.map(r => pega(r, "novidades.json").catch(() => null).then(l => { for (const x of l || []) (onde.get(x.data) || onde.set(x.data, new Set()).get(x.data)).add(r) }))).then(() => {
+  const dias = fetch("funcionamento.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(f => { for (const d of f?.dias || []) iguais.set(d.dia, d.iguais || []) }).catch(() => {});
+  Promise.all([dias, ...REGIOES.map(r => pega(r, "novidades.json").catch(() => null).then(l => { for (const x of l || []) (onde.get(x.data) || onde.set(x.data, new Set()).get(x.data)).add(r) }))]).then(() => {
     datas = [...onde.keys()].sort().reverse(); if (!datas.length) { $("#frase").textContent = "O diário não carregou agora. Confira a internet e tente de novo."; return }
     const m = /^#(\d{4}-\d\d-\d\d)(?:-([a-z]{2}))?$/.exec(location.hash); uf = m?.[2] && UFS[m[2].toUpperCase()] ? m[2].toUpperCase() : ""; $("#uf").value = uf; $("#controles").hidden = false;
     /* abre no dia mais novo; se ele ainda está pela metade, a pessoa vê quantos estados já chegaram */

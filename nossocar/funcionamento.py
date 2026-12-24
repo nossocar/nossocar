@@ -39,7 +39,7 @@ def conferencias(indice, cfg):
 def montar(leituras, diarios, hoje=None, conferencia=None):
     """leituras: linhas de leituras.jsonl. diarios: {uf: linhas do diário}. Devolve o que a página lê."""
     hoje, dias = hoje or dia_brasilia(agora()), {}
-    do_dia = lambda d: dias.setdefault(d, {"lidos": {}, "imoveis": 0, "conferidos": {}, "publicados": {}, "base": 0})
+    do_dia = lambda d: dias.setdefault(d, {"lidos": {}, "imoveis": 0, "conferidos": {}, "publicados": {}, "iguais": []})
     for x in leituras:
         d = do_dia(x["dia"])
         if x["tipo"] == "repasso":
@@ -51,13 +51,15 @@ def montar(leituras, diarios, hoje=None, conferencia=None):
         for x in linhas:
             if x["resultado"] == "publicada":
                 do_dia(x["data"])["publicados"][uf] = x["publicacao"]
+            elif x["resultado"] == "sem_mudanca":           # lido e comparado, sem nada para publicar: não é atraso
+                do_dia(x["data"])["iguais"].append(uf)
     inicio = min((x["dia"] for x in leituras), default=hoje)
     r, n = [], date.fromisoformat(inicio)
     while n.isoformat() <= hoje:
         k = n.isoformat()
-        d = dias.get(k, {"lidos": {}, "imoveis": 0, "conferidos": {}, "publicados": {}})
+        d = dias.get(k, {"lidos": {}, "imoveis": 0, "conferidos": {}, "publicados": {}, "iguais": []})
         r.append({"dia": k, "completo": len(d["lidos"]) == len(UFS), "lidos": dict(sorted(d["lidos"].items())), "imoveis": d["imoveis"],
-                  "conferidos": dict(sorted(d["conferidos"].items())), "publicados": dict(sorted(d["publicados"].items()))})
+                  "conferidos": dict(sorted(d["conferidos"].items())), "publicados": dict(sorted(d["publicados"].items())), "iguais": sorted(set(d["iguais"]) - set(d["publicados"]))})
         n += timedelta(days=1)
     seguidos = 0
     for x in reversed(r):

@@ -253,4 +253,7 @@ test("diário: soma os estados, põe o embargo na frente e desenha os dois conto
   const q = "_seK_seK_seK?_seK_seK~reQ~reQ", t = D.somar([e("PA", [["PA-1", "Portel", 0, 0, 9e5, [2010], 2e6, 1e6, 1e6]]), e("MT", [["MT-1", "Juína", 6e4, 0, 0, [], 3e6, 1e6, 2e6, [q, q]]], { de: "2026-12-20" }), e("PA", [])]);
   assert.deepEqual([t.ufs.size, t.novo[0], t.mudaram, t.fora_n, t.de, t.fora[0].cod], [2, 6, 9, 2, "2026-12-20", "MT-1"]); assert.match(D.frase(t), /^6 cadastros novos, 3 contornos refeitos, 9 mudanças de situação e 3 cadastros analisados\.$/);
   assert.equal(D.historia(t.fora[0]), "O imóvel passou de 300 hectares para 100 hectares. Na terra que saiu há 6 hectares com embargo do Ibama."); assert.match(D.selo(t.fora[0]), /class="emb"[^>]+M/); assert.equal(D.selo(t.fora[1]), "");
+  const tres = new Set(["PA", "MT", "SC"]), vinteESeis = new Set(Array.from({ length: 26 }, (_, i) => "U" + i));
+  assert.equal(D.alcance(tres, ["PA"], {}), "Até agora, 3 estados de 27"); assert.equal(D.alcance(vinteESeis, ["BA"], { BA: "Bahia" }), "Os 27 estados, um sem mudança (Bahia)");
+  assert.equal(D.alcance(tres, ["BA", "AC"], { BA: "Bahia", AC: "Acre" }), "Até agora, 5 estados de 27, 2 sem mudança (Bahia, Acre)");
 });
