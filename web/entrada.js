@@ -67,10 +67,10 @@ function medir() {
 }
 const alvoAtual = () => modo === "casa" ? casa() : cena?.alvo ? cena.alvo() : ultimoAlvo?.() || casa(); let ultimoAlvo = null;
 function desenhar() {
-  let vivo = false; if (op < 1 && globo) { const a = { ...v, lo: v.lo + arr.lo, la: v.la + arr.la }; globo.u.noite.value = noite(); globo.u.torre.value = v.torre * suave(900, 1500, v.mpp); globo.u.esc.value = lim(v.mpp / casa().mpp, .3, 1); globo.desenhar(a) }
+  let vivo = false; if (op < 1 && globo) { const a = { ...v, lo: v.lo + arr.lo, la: v.la + arr.la }; globo.u.noite.value = noite(); globo.u.torre.value = v.torre * suave(900, desceDe ? Math.min(2600, desceDe) : 1500, v.mpp); globo.u.esc.value = lim(v.mpp / casa().mpp, .3, 1); globo.desenhar(a) }
   chaoEl.style.opacity = op; corpo.classList.toggle("no-chao", op > .5); if (op > 0) { const a = visao(); const y = aVista(); vivo = chao.pintar(2025, a, !!anima, y); if (corte > 0) vivo = chao.pintar(2018, a, false, y) || vivo; riscar() } return vivo;
 }
-let amanhece = 1; const noite = () => modo === "abrindo" ? amanhece : suave(1050, 1400, v.mpp);
+let amanhece = 1, desceDe = 0; const noite = () => modo === "abrindo" ? amanhece : desceDe ? suave(Math.log(650), Math.log(desceDe), Math.log(v.mpp)) : suave(1050, 1400, v.mpp);      // na descida o dia nasce aos poucos, não de uma vez
 function laco(t) {
   if (!rodando) return; const dt = Math.min(60, t - ultimo); ultimo = t; let vivo = false;
   if (anima) { vivo = true; const a = anima; a.t = Math.min(a.teto?.() ?? 1, a.t + dt / a.ms); a.passo(a.t); if (a.t >= 1 && anima === a) { anima = null; a.fim?.() } }
@@ -99,10 +99,10 @@ function voar(para, { ms, noChao = false, pronto, fim } = {}) {
   /* inclinação: cai a zero antes de tocar o chão e volta depois de sair dele */
   const giro = t => noChao || daqui ? (daqui ? 0 : de.inc * (1 - suave(.04, .4, t))) + (noChao ? 0 : b.inc * suave(.6, 1, t)) : mist(de.inc, b.inc, vaivem(t));
   troca = Math.max(1300, daqui ? de.mpp * 2.2 : 0, noChao ? b.mpp * 2.2 : 0); const op0 = op, dura = ms ?? (noChao || daqui ? 2600 + 420 * Math.min(6, Math.abs(la - lb) + sobe) : 1700) * (voos++ && noChao ? .75 : 1), alvo = { x: xb, y: yb, mpp: b.mpp, cx: W / 2 + b.ox, cy: H / 2 + b.oy }, saiu = performance.now();
-  if (noChao) chao.preparar(2025, alvo, aVista(), saltos());
+  if (noChao) chao.preparar(2025, alvo, aVista(), saltos()); desceDe = noChao && !daqui && de.mpp > 1500 ? Math.min(3600, de.mpp) : 0;
   const passo = t => {
     const g = andou(t); v.lo = Chao.LON(mist(xa, xb, g)); v.la = Chao.LAT(mist(ya, yb, g)); v.mpp = Math.exp(altura(t)); v.inc = giro(t); const s = suave(.03, .62, t); v.ox = mist(de.ox, b.ox, s); v.oy = mist(de.oy, b.oy, s); v.torre = mist(de.torre, b.torre, s);
-    const c = suave(0, 1, (Math.log(troca) - Math.log(v.mpp)) / Math.log(1.75)); const ja = suave(0, .15, t); op = !globo ? 1 : t >= 1 ? +noChao : !noChao ? Math.min(c, op0) * (1 - suave(.45, .95, t)) : daqui ? c : Math.max(c * ja, op0 * (1 - ja));
+    const c = suave(0, 1, (Math.log(troca) - Math.log(v.mpp)) / Math.log(noChao && !daqui ? 4.5 : 1.75)); const ja = suave(0, .15, t); op = !globo ? 1 : t >= 1 ? +noChao : !noChao ? Math.min(c, op0) * (1 - suave(.45, .95, t)) : daqui ? c : Math.max(c * ja, op0 * (1 - ja));
   };
   /* a queda espera no alto até haver foto para mostrar, no máximo alguns segundos */
   const teto = () => !noChao || chao.semFoto || performance.now() - saiu > 6000 || chao.chegaram(2025, alvo, aVista()) ? 1 : .55;
