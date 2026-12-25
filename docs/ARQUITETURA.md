@@ -278,7 +278,7 @@ na base, os conjuntos são ampliados para dar leitura, e a posição do centro d
 
 A entrada usa lista de permissão: só passam os campos públicos de `CAMPOS_FONTE`. Nome, CPF ou qualquer campo novo
 são descartados, e um teste garante isso. O site não usa cookies nem registra quem consulta.
-Conta visitas e consultas em somas por hora (`visita/`), com país, tipo de aparelho e tipo de site de origem, sem endereço de internet e sem o imóvel.
+Conta visitas e consultas em somas por hora (`visita/`), com Brasil ou exterior, tipo de aparelho e tipo de site de origem, sem endereço de internet e sem o imóvel.
 Um teste garante que nada além dessas listas passa. As letras são servidas pelo próprio site. Abrir um imóvel mostra ao servidor da foto (EOX) e à função da reserva legal que área foi olhada; de uma lista ou da carteira, isso só acontece se a pessoa pedir.
 
 ## Dicionário do registro

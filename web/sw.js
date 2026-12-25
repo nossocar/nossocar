@@ -1,5 +1,5 @@
 /* Depois da primeira visita, o site abre sem internet com a última publicação vista. */
-const CASCA = "casca-14";
+const CASCA = "casca-15";
 /* Cada base (v1/ solta ou um estado de um site de região) tem a própria gaveta. */
 const gaveta = p => { const m = /\/(dados-[a-z-]+\/[a-z]{2}|v1)\/(.+)$/.exec(p); return m && ["base:" + m[1], m[2]] };
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CASCA).then(c => c.addAll(["./", "painel.html", "funcionamento.html", "dados.html", "diario.html", "o-que-faz.html", "carga.json", "visita.js", "nucleo.js", "qr.js", "pergunta.js", "mapa3d.js", "credito.js", "satelite.js", "app.js", "resposta.js", "lugar.js", "verde.js", "formatos.js", "dados.js", "diario.js", "faz.js", "chao.js", "tres.js", "globo.js", "entrada.js", "relatorio.js", "luzes.json", "contorno.json", "img/terra.webp", "img/brasil-m.webp", "fontes/titulo.woff", "fontes/texto.woff", "fontes/forte.woff", "desempenho.json", "acessibilidade.json", "app.webmanifest", "icone.svg"].map(x => new Request(x, /^(?:img|fontes)\//.test(x) ? {} : { cache: "reload" }))))) });
