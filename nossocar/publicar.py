@@ -7,7 +7,7 @@ from datetime import date
 from . import geo, merkle
 from .diferencas import comparar, contornos
 from .modelo import (ALERTAS, AREA, ATU, COD, COND, CRI, GEOM, MOD, SIT, SITUACOES, TIPO, canonico,
-                     faixa_fila, na_fila, porte, texto)
+                     espera_dono, faixa_fila, na_fila, porte, texto)
 from .qualidade import REGRAS, avaliar, normalizar
 
 LISTA_SIT = list(SITUACOES)
@@ -151,6 +151,9 @@ def processar(tarefa):
     mexidos = [] if primeira else contornos(antes, regs)
     esperava = {c for c, r in antes.items() if na_fila(r[COND])}
     espera = {c for c, r in regs.items() if na_fila(r[COND])}
+    com_dono, com_dono_antes = ({c for c, r in d.items() if espera_dono(r[SIT], r[COND])} for d in (regs, antes))
+    dono = [0, 0, 0] if primeira else [sum(1 for c in com_dono_antes - com_dono if c in regs and regs[c][SIT] != "CA"), len(com_dono - com_dono_antes),
+                                       sum(1 for c in com_dono_antes if c in regs and regs[c][SIT] == "CA")]
     cs = [c for c in centros if c]
     areas = sorted(r[AREA] for r in lista)
     return {"ibge": ibge, "nome": nome, "n": len(lista), "raiz": raiz, "area_m2": sum(areas),
@@ -159,5 +162,5 @@ def processar(tarefa):
             "x": round(statistics.median(c[0] for c in cs), 4) if cs else None,
             "y": round(statistics.median(c[1] for c in cs), 4) if cs else None,
             "mf_ha": round(mf, 2), "fila": fila, "pan": pan,
-            "saidas": 0 if primeira else len(esperava - espera), "entradas": 0 if primeira else len(espera - esperava), "eventos": [] if primeira else comparar(antes, regs, {c[0] for c in mexidos}, desde),
+            "saidas": 0 if primeira else len(esperava - espera), "entradas": 0 if primeira else len(espera - esperava), "dono": dono, "eventos": [] if primeira else comparar(antes, regs, {c[0] for c in mexidos}, desde),
             "contornos": mexidos, "lembradas": lembradas}

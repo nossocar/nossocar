@@ -210,6 +210,7 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
             "publicacao": num, "data": hoje, "contas": contas,
             "fluxo": [sum(r["saidas"] for r in res), sum(r["entradas"] for r in res)], "atencao_total": len(atencao),
             "saidas": {r["ibge"]: r["saidas"] for r in res if r["saidas"]},
+            "dono": {r["ibge"]: r["dono"] for r in res if any(r["dono"])},          # esperavam o dono: [saíram, entraram, foram cancelados]
             "atencao": atencao[:LIMITE_ATENCAO],
             "contornos": {"n": len(recortes), "saiu_m2": sum(c[1] for c in recortes), "entrou_m2": sum(c[2] for c in recortes),
                           "maiores": recortes[:LIMITE_ATENCAO]},

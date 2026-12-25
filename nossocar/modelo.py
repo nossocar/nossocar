@@ -91,6 +91,14 @@ def na_fila(condicao):
     return bool(condicao) and condicao.lower().startswith("aguardando an")
 
 
+def espera_dono(situacao, condicao):
+    """O cadastro só anda se o dono fizer alguma coisa: responder a um pedido, combinar a recuperação ou tirar da suspensão."""
+    c = (condicao or "").lower()
+    if situacao == "CA" or c.startswith("cancelado") or "em regulariza" in c:
+        return False
+    return situacao == "SU" or "aguardando regulariza" in c or "notifica" in c and not c.startswith("aguardando an")
+
+
 def etapa(condicao):
     """Quem precisa agir agora: 0 o órgão, 1 o dono, 2 ninguém (análise concluída), 3 cancelado, 4 sem informação."""
     c = (condicao or "").lower()

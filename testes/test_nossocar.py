@@ -18,7 +18,7 @@ from nossocar import amostra, carimbo, credito, geo, merkle, modelo, mudancas, q
 from nossocar.carteira import acompanhar, ler_lista
 from nossocar.diferencas import comparar, merece_atencao
 from nossocar.fonte import FonteArquivo, FonteWFS
-from nossocar.modelo import ATU, COND, CRI
+from nossocar.modelo import ATU, COND, CRI, espera_dono
 from nossocar.pipeline import atualizar
 from nossocar.publicar import lembrar_data
 from nossocar.qualidade import normalizar
@@ -122,6 +122,32 @@ def test_mudanca_aparece_no_historico(amb):
     assert any(e[1] == fora["cod_imovel"] and e[2] == "saiu" for e in ev)
     assert any(e[1] == g[0]["cod_imovel"] and e[2] == "novo" for e in ev) and len(ev) == 4
     assert not verificar(str(tmp / "a"))[0]
+
+
+def test_quem_espera_o_dono():
+    n = "Analisado, aguardando atendimento a notificação"
+    assert espera_dono("AT", n) and espera_dono("PE", n) and espera_dono("SU", "") and espera_dono("AT", "Analisado sem pendências, aguardando regularização ambiental (Lei nº 12.651/2012)")
+    assert not any(espera_dono(*x) for x in (("CA", n), ("AT", "Aguardando análise, após atendimento da notificação"), ("AT", "Aguardando análise"), ("AT", None), ("SU", "Analisado, em regularização ambiental")))
+
+
+def test_marcador_conta_quem_saiu_da_espera_do_dono(amb):
+    s, im, _, roda, tmp, _ = amb
+    pede, foi = "Analisado, aguardando atendimento a notificação", "Aguardando análise, após atendimento da notificação"
+    antes = [dict(f) for f in im]
+    a, b, c, d = [f for f in antes if f["status_imovel"] == "AT" and f["cod_imovel"][3:10] == "4209102"][:4]
+    a["condicao"] = b["condicao"] = pede
+    c["condicao"] = d["condicao"] = foi
+    s.usar(antes)
+    roda()
+    depois = [dict(f) for f in antes]
+    por = {f["cod_imovel"]: f for f in depois}
+    por[a["cod_imovel"]]["condicao"] = foi                    # respondeu
+    por[b["cod_imovel"]]["status_imovel"] = "CA"              # cancelado não conta como resposta
+    por[c["cod_imovel"]]["condicao"] = pede                   # recebeu um pedido novo
+    s.usar(depois)
+    roda("2026-11-09")
+    ler = lambda n: json.loads((tmp / f"a/v1/mudancas/{n:06d}.json").read_text())["dono"]
+    assert ler(1) == {} and ler(2) == {"4209102": [1, 1, 1]}
 
 
 def test_disjuntor_segura_leitura_truncada(amb):
