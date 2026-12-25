@@ -19,5 +19,6 @@ jobs:
       - run: node --experimental-strip-types --no-warnings leitor/prova_leitor.mjs   # quem pode pedir, o que sai e quando para
       - run: node verde/prova.mjs                                                     # reserva legal e APP: o que guarda, o que nunca guarda e quando para
       - run: node testemunha/prova.mjs                                                # a segunda cópia dos selos: guarda o novo, recusa o que mudou
+      - run: node visita/prova.mjs                                                    # o contador de visitas: soma sem saber de quem
       - run: node relogio/prova.mjs                                                   # quem pode tocar o relógio e o que ele pede
       - run: python -m nossocar regiao /tmp/api/dados-sul publico && node api/prova.mjs /tmp/api     # a API contra uma base publicada
