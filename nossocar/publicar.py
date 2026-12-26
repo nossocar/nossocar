@@ -8,7 +8,7 @@ from . import geo, merkle
 from .diferencas import comparar, contornos
 from .modelo import (ALERTAS, AREA, ATU, COD, COND, CRI, GEOM, MOD, SIT, SITUACOES, TIPO, canonico,
                      espera_dono, faixa_fila, na_fila, porte, texto)
-from .qualidade import REGRAS, avaliar, normalizar
+from .qualidade import REGRAS, ao_lado, avaliar, normalizar
 
 LISTA_SIT = list(SITUACOES)
 LISTA_REGRAS = list(REGRAS)
@@ -70,8 +70,8 @@ def lembrar_data(r, antes):
 
 
 def processar(tarefa):
-    """Um município do começo ao fim. Roda em processo separado; não depende de nenhum outro."""
-    ibge, nome, bruto, v1, preparo, alvo, hoje, primeira, limite_pan, desde = tarefa
+    """Um município do começo ao fim. Roda em processo separado; dos outros só usa os desenhos que passam da divisa."""
+    ibge, nome, bruto, v1, preparo, alvo, hoje, primeira, limite_pan, desde, divisas = tarefa
     regs, informado, repetidos, quarentena = {}, {}, set(), {}
     with open(bruto, encoding="utf-8") as f:
         for linha in f:
@@ -93,7 +93,7 @@ def processar(tarefa):
     pasta_ant = os.path.join(v1, "imoveis", ibge)
     antes = {} if primeira else ler_particoes(pasta_ant)
     lembradas = sum(lembrar_data(r, antes[r[COD]]) for r in lista if r[COD] in antes)
-    pols, mf = avaliar(lista, informado, nome, repetidos, hoje)
+    pols, mf = avaliar(lista, informado, nome, repetidos, hoje, ao_lado(ibge, divisas))
     n_ant = len(os.listdir(pasta_ant)) if os.path.isdir(pasta_ant) else 0
     n = quantas(len(lista), alvo, n_ant)
     partes = [[] for _ in range(n)]

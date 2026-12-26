@@ -1,5 +1,7 @@
 """Regras automáticas. Um alerta é um ponto de atenção no dado, não uma acusação de irregularidade."""
+import json
 import math
+import os
 from statistics import median
 
 from . import geo
@@ -34,8 +36,9 @@ def normalizar(props, geom):
     return r, pols
 
 
-def avaliar(registros, municipio_informado, nome, repetidos, hoje):
-    """Aplica as regras a um município inteiro. Altera os registros no lugar."""
+def avaliar(registros, municipio_informado, nome, repetidos, hoje, de_fora=None):
+    """Aplica as regras a um município inteiro. Altera os registros no lugar.
+    de_fora: recebe as caixas dos imóveis daqui e devolve os desenhos que chegam perto, dos municípios ao lado (ver espalhar)."""
     pols, alertas = {}, {r[COD]: set() for r in registros}
     for r in registros:
         a = alertas[r[COD]]
@@ -60,7 +63,7 @@ def avaliar(registros, municipio_informado, nome, repetidos, hoje):
             alertas[r[COD]].add("R6")
     for c in _longe(pols):
         alertas[c].add("R1")
-    _sobrepostos(registros, pols, alertas)
+    _sobrepostos(registros, pols, alertas, de_fora)
     for r in registros:
         r[ALERTAS] = " ".join(sorted(alertas[r[COD]]))
     return pols, (mf or 0)
@@ -86,34 +89,79 @@ def _longe(pols, minimo=10, piso=50.0):
     return [c for c, d in dist.items() if d > limite]
 
 
-def _sobrepostos(registros, pols, alertas):
-    """Grade espacial: compara só com vizinhos, custo quase linear. Ignora cancelados.
+QUADRO = 0.1        # grau: tamanho do quadro que reúne os imóveis de municípios diferentes
 
-    Lote dentro de assentamento ou de território tradicional é o esperado, então só imóveis IRU contam.
-    """
-    ativos = {r[COD] for r in registros if r[SIT] != "CA" and r[TIPO] == "IRU"}
-    caixas = {c: geo.limites(p) for c, p in pols.items() if c in ativos}
-    if not caixas:
+
+def quadros(b, lado):
+    return ((i, j) for i in range(math.floor(b[0] / lado), math.floor(b[2] / lado) + 1) for j in range(math.floor(b[1] / lado), math.floor(b[3] / lado) + 1))
+
+
+def conta_na_sobreposicao(r):
+    """Lote dentro de assentamento ou de território tradicional é o esperado, e cancelado não vale: só imóvel particular ativo conta."""
+    return r[SIT] != "CA" and r[TIPO] == "IRU"
+
+
+def espalhar(tarefa):
+    """Guarda os imóveis de um município por quadro do mapa, para os municípios ao lado enxergarem o que passa da divisa."""
+    ibge, bruto, pasta = tarefa
+    por, vistos = {}, {}
+    with open(bruto, encoding="utf-8") as f:
+        for linha in f:
+            r, pols = normalizar(*json.loads(linha))
+            if r and pols and conta_na_sobreposicao(r):
+                vistos[r[COD]] = (geo.limites(pols), r[GEOM])
+    for cod, (b, desenho) in vistos.items():
+        if max(b[2] - b[0], b[3] - b[1]) < 2:       # desenho do tamanho de um estado é erro, não vizinho
+            for q in quadros(b, QUADRO):
+                por.setdefault(q, []).append(json.dumps([cod, desenho]) + "\n")
+    for (i, j), linhas in por.items():
+        d = os.path.join(pasta, f"{i}_{j}")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, ibge), "w", encoding="utf-8") as f:
+            f.writelines(linhas)
+
+
+def ao_lado(ibge, pasta):
+    """Leitor dos desenhos dos outros municípios, só nos quadros em que há imóvel daqui e só o que encosta em alguma caixa."""
+    def ler(caixas):
+        aqui, r = {}, {}
+        for b in caixas.values():
+            for q in quadros(b, QUADRO):
+                aqui.setdefault(q, []).append(b)
+        for (i, j), bs in aqui.items():
+            d = os.path.join(pasta, f"{i}_{j}")
+            for nome in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+                if nome == ibge:
+                    continue
+                with open(os.path.join(d, nome), encoding="utf-8") as f:
+                    for linha in f:
+                        cod, desenho = json.loads(linha)
+                        if cod not in r:
+                            p = geo.decodificar(desenho)
+                            c = geo.limites(p)
+                            if any(c[0] < b[2] and c[2] > b[0] and c[1] < b[3] and c[3] > b[1] for b in bs):
+                                r[cod] = p
+        return r
+    return ler
+
+
+def _sobrepostos(registros, pols, alertas, de_fora=None):
+    """Grade espacial: compara só com vizinhos, custo quase linear."""
+    ativos = {r[COD] for r in registros if conta_na_sobreposicao(r)}
+    daqui = {c: geo.limites(p) for c, p in pols.items() if c in ativos}
+    if not daqui:
         return
-    lados = sorted(max(b[2] - b[0], b[3] - b[1]) for b in caixas.values())
-    t = max(lados[len(lados) // 2] * 2, 1e-4)
+    fora = de_fora(daqui) if de_fora else {}
+    todos = {**fora, **{c: pols[c] for c in daqui}}
+    caixas = {**{c: geo.limites(p) for c, p in fora.items()}, **daqui}
+    lados = sorted(max(b[2] - b[0], b[3] - b[1]) for b in daqui.values())
+    lado = max(lados[len(lados) // 2] * 2, 1e-3)
     grade = {}
     for c, b in caixas.items():
-        for i in range(int(b[0] // t), int(b[2] // t) + 1):
-            for j in range(int(b[1] // t), int(b[3] // t) + 1):
-                grade.setdefault((i, j), []).append(c)
-    for c in caixas:
-        x, y = geo.ponto_interno(pols[c])
-        if not _coberto(c, x, y, t, grade, caixas, pols):
-            continue
-        ps = geo.pontos_internos(pols[c]) or [(x, y)]
-        if sum(_coberto(c, px, py, t, grade, caixas, pols) for px, py in ps) * 2 >= len(ps):
+        for q in quadros(b, lado):
+            grade.setdefault(q, []).append(c)
+    for c, b in daqui.items():
+        perto = {o for q in quadros(b, lado) for o in grade[q] if o != c
+                 and caixas[o][0] < b[2] and caixas[o][2] > b[0] and caixas[o][1] < b[3] and caixas[o][3] > b[1]}
+        if geo.parcela_coberta(pols[c], [todos[o] for o in sorted(perto)]) >= .5:
             alertas[c].add("R7")
-
-
-def _coberto(c, x, y, t, grade, caixas, pols):
-    for o in grade.get((int(x // t), int(y // t)), ()):
-        b = caixas[o]
-        if o != c and b[0] <= x <= b[2] and b[1] <= y <= b[3] and geo.contem(pols[o], x, y):
-            return True
-    return False

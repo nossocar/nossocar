@@ -22,6 +22,7 @@ import shutil
 from concurrent.futures import ProcessPoolExecutor
 
 from . import geo, novidades
+from .geo import linhas
 from .consulta import tabela
 from .modelo import AREA, ATU, CRI, GEOM, MOD, SIT, TIPO, sha
 from .prodes import ORDEM
@@ -229,12 +230,12 @@ def coberto(aneis, cx, ind):
         return {}, 0
     n = max(24, min(240, math.ceil((cx[3] - cx[1]) * 111000 / 12)))
     passo = (cx[3] - cx[1]) / n
-    imovel = _linhas(aneis, cx[1], passo, n)
+    imovel = linhas(aneis, cx[1], passo, n)
     por, total, trechos = {}, 0.0, [[] for _ in range(n)]
     largura = [0.0] * n
     for chave, _, p in pecas.values():
         m, largos = 0.0, []
-        for k, d in enumerate(_linhas(p, cx[1], passo, n)):
+        for k, d in enumerate(linhas(p, cx[1], passo, n)):
             u = imovel[k]
             if not d or not u:
                 continue
@@ -313,27 +314,6 @@ def restringe(r):
     return [round(emb) if por else 0, termos[:12], flo, len(termos)] + (beira if any(beira) else []), toca
 
 
-def _linhas(aneis, y0, passo, n):
-    """Onde cada linha horizontal cruza os contornos, já em pares de entrada e saída."""
-    r = [[] for _ in range(n)]
-    for anel in aneis:
-        xa, ya = anel[0]
-        for xb, yb in anel[1:]:
-            if ya != yb:
-                (x1, y1, x2, y2) = (xa, ya, xb, yb) if ya < yb else (xb, yb, xa, ya)
-                a, b = max(0, math.ceil((y1 - y0) / passo - .5)), min(n, math.ceil((y2 - y0) / passo - .5))
-                if a < b:
-                    m = (x2 - x1) / (y2 - y1)
-                    x = x1 + (y0 + (a + .5) * passo - y1) * m
-                    for k in range(a, b):
-                        r[k].append(x)
-                        x += m * passo
-            xa, ya = xb, yb
-    for v in r:
-        v.sort()
-    return r
-
-
 def _metros(y):
     """Metros por grau de longitude e de latitude, no elipsoide."""
     s = math.sin(math.radians(y))
@@ -371,7 +351,7 @@ def comum(imovel, cx, pol, cp):
         return 0
     n = max(24, min(240, math.ceil((y1 - y0) * 111000 / 6)))
     passo = (y1 - y0) / n
-    a, d = _linhas(imovel, y0, passo, n), _linhas(pol, y0, passo, n)
+    a, d = linhas(imovel, y0, passo, n), linhas(pol, y0, passo, n)
     soma, trechos = 0.0, []
     for k in range(n):
         u, v = a[k], d[k]

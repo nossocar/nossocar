@@ -311,6 +311,33 @@ def test_lote_dentro_de_assentamento_nao_e_alerta():
         assert [r[10] for r in rs] == ["", esperado]
 
 
+def test_sobreposicao_exata_e_do_municipio_ao_lado(tmp_path):
+    caixa = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+    eu = [[caixa(-49.01, -27.01, -49.0, -27.0)]]
+    assert geo.parcela_coberta(eu, []) == 0
+    assert abs(geo.parcela_coberta(eu, [[[caixa(-49.01, -27.01, -49.006, -27.0)]]]) - .4) < 1e-6
+    dois = [[[caixa(-49.01, -27.01, -49.006, -27.0)]], [[caixa(-49.008, -27.01, -49.004, -27.0)]]]        # o que se repete conta uma vez
+    assert abs(geo.parcela_coberta(eu, dois) - .6) < 1e-6
+    # os dois lados cobertos e o meio livre: o atalho antigo, que olhava primeiro o ponto do meio, deixava passar
+    lados = [[[caixa(-49.01, -27.01, -49.0064, -27.0)]], [[caixa(-49.0036, -27.01, -49.0, -27.0)]]]
+    def reg(cod, pols, sit="AT", tipo="IRU"):
+        return [cod, sit, tipo, None, "2015-01-01", None, geo.area(pols), 1, geo.codificar(pols), None, "", 0]
+    a, b, c = (f"SC-4209102-{i:032X}" for i in (1, 2, 3))
+    rs = [reg(a, eu), reg(b, lados[0]), reg(c, lados[1])]
+    qualidade.avaliar(rs, {}, "Joinville", set(), "2026-12-22")
+    assert "R7" in rs[0][10]
+    # o mesmo vizinho, só que registrado no município ao lado
+    linha = lambda cod, pols, sit: json.dumps([{"cod_imovel": cod, "status_imovel": sit, "tipo_imovel": "IRU", "condicao": None, "dat_criacao": "2015-01-01", "data_atualizacao": None,
+                                               "area": 60, "m_fiscal": 5, "municipio": "Garuva", "num_retific": 0}, {"type": "MultiPolygon", "coordinates": pols}]) + "\n"
+    for sit, esperado in (("AT", True), ("CA", False)):
+        bruto, pasta = tmp_path / f"{sit}.jsonl", tmp_path / f"d{sit}"
+        bruto.write_text(linha("SC-4205803-" + "A" * 32, [[caixa(-49.01, -27.01, -49.003, -27.0)]], sit), encoding="utf-8")
+        qualidade.espalhar(("4205803", str(bruto), str(pasta)))
+        r = reg(a, eu)
+        qualidade.avaliar([r], {}, "Joinville", set(), "2026-12-22", qualidade.ao_lado("4209102", str(pasta)))
+        assert ("R7" in r[10]) is esperado
+
+
 def test_mudanca_em_massa_pede_confirmacao_e_o_motivo_fica_no_diario(amb):
     s, im, *_, roda, tmp, cfg = amb
     roda()

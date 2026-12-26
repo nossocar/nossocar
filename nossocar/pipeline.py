@@ -14,6 +14,7 @@ from .diferencas import comparar, merece_atencao
 from .fonte import FonteIndisponivel
 from .modelo import CAMPOS_FONTE, canonico, codigo_ibge_do, sha, texto
 from .perfis import agrupar
+from .qualidade import espalhar
 from .publicar import folha_municipio, gravar, ler_particoes, processar
 
 ZERO = "0" * 64
@@ -128,9 +129,10 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
         preparo = os.path.join(tmp, "preparo")
         tarefas = [(i, nomes.get(i, i), os.path.join(tmp, i + ".jsonl"), v1, preparo,
                     cfg["particao"]["registros_por_arquivo"], hoje, anterior is None,
-                    max(20, cfg["particao"]["imoveis_no_panorama"] // len(contagem)), desde) for i in sorted(contagem)]
+                    max(20, cfg["particao"]["imoveis_no_panorama"] // len(contagem)), desde, os.path.join(tmp, "divisas")) for i in sorted(contagem)]
         tarefas.sort(key=lambda t: -contagem[t[0]])
         with ProcessPoolExecutor(processos) as ex:
+            list(ex.map(espalhar, [(t[0], t[2], t[10]) for t in tarefas]))
             res = sorted(ex.map(processar, tarefas), key=lambda r: r["ibge"])
         quarentena = {"código fora do padrão": sem_codigo} if sem_codigo else {}
         for r in res:

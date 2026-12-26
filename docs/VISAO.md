@@ -225,8 +225,9 @@ Preços consultados em 23/12/2026: [R2](https://developers.cloudflare.com/r2/pri
   INPE já publicou. Acima de 15 módulos, a lista oficial prevalece.
 - **Tamanho.** O GitHub Pages aceita até 1 GB por site e cerca de 100 GB de tráfego por mês. Por isso o país fica dividido
   em cinco sites de dados. Uso oficial com muito acesso pede armazenamento de objetos com CDN; os arquivos são os mesmos.
-- **Sobreposição (R7) é estimada.** Usa até 25 pontos dentro do imóvel e alerta quando metade ou mais cai em outros imóveis
-  particulares. No município real testado, 42% dos imóveis ficaram nessa condição: é um retrato da base, não uma acusação.
+- **Sobreposição (R7).** Mede, em faixas de uns 12 m, quanto do imóvel cai em outros imóveis particulares ativos, também nos registrados no
+  município ao lado, e alerta a partir da metade. Não compara com outro estado e não conta assentamento nem território tradicional.
+  É um retrato da base, não uma acusação.
 - **O que a carteira esconde.** O servidor não recebe códigos, só pedidos de blocos com dezenas de imóveis. Ele ainda sabe quais
   municípios e blocos foram pedidos. Para esconder até isso, baixe todos os blocos.
 - **Contorno que muda não é irregularidade.** Pode ser venda, divisão ou correção. O histórico começa na primeira publicação guardada.

@@ -86,6 +86,52 @@ def pontos_internos(pols, n=5):
             for x, y in [(x0 + (x1 - x0) * (i + .5) / n, y0 + (y1 - y0) * (j + .5) / n)] if contem(pols, x, y)]
 
 
+def linhas(aneis, y0, passo, n):
+    """Onde cada linha horizontal cruza os contornos, já em pares de entrada e saída."""
+    r = [[] for _ in range(n)]
+    for anel in aneis:
+        xa, ya = anel[0]
+        for xb, yb in anel[1:]:
+            if ya != yb:
+                (x1, y1, x2, y2) = (xa, ya, xb, yb) if ya < yb else (xb, yb, xa, ya)
+                a, b = max(0, math.ceil((y1 - y0) / passo - .5)), min(n, math.ceil((y2 - y0) / passo - .5))
+                if a < b:
+                    m = (x2 - x1) / (y2 - y1)
+                    x = x1 + (y0 + (a + .5) * passo - y1) * m
+                    for k in range(a, b):
+                        r[k].append(x)
+                        x += m * passo
+            xa, ya = xb, yb
+    for v in r:
+        v.sort()
+    return r
+
+
+def parcela_coberta(pols, vizinhos):
+    """Que parte do desenho (0 a 1) cai em pelo menos um dos vizinhos. Mede em faixas de uns 12 m, sem contar duas vezes o que se repete."""
+    x0, y0, x1, y1 = limites(pols)
+    if not vizinhos or y1 <= y0:
+        return 0.0
+    n = max(24, min(120, math.ceil((y1 - y0) * 111000 / 12)))
+    passo = (y1 - y0) / n
+    meu = linhas([a for p in pols for a in p], y0, passo, n)
+    deles = [linhas([a for p in v for a in p], y0, passo, n) for v in vizinhos]
+    total = coberto = 0.0
+    for k, u in enumerate(meu):
+        trechos = sorted((d[k][j], d[k][j + 1]) for d in deles for j in range(0, len(d[k]) - 1, 2))
+        for i in range(0, len(u) - 1, 2):
+            fim, b = u[i], u[i + 1]
+            total += b - fim
+            for e, s in trechos:
+                if s <= fim:
+                    continue
+                if e >= b or fim >= b:
+                    break
+                coberto += min(s, b) - max(e, fim)
+                fim = min(s, b)
+    return coberto / total if total else 0.0
+
+
 def _cruza(a, b, c, d):
     def o(p, q, r):
         v = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
