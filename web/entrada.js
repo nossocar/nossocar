@@ -184,7 +184,7 @@ function alvoEm(x, y) {
 }
 function marca(i, toque) {
   if (cena?.sel === i && !toque) return; if (cena) cena.sel = i; sujo = true; traco.classList.toggle("toca", i != null); if (i == null) { dica.hidden = true; return }
-  const t = cena.itens[i], [, texto] = R.curta(t.r), a = visao(), c = t.cx; mostrarDica(`<b>${R.hec(t.m2)}</b>, final ${t.cod.slice(-6)}<br>${esc(texto)} <u>Abrir</u>`, a.cx + (cena.x0 + (c[0] + c[2]) / 2 - a.x) / a.mpp, a.cy - (cena.y0 + c[3] - a.y) / a.mpp, () => ir({ tipo: "imovel", cod: t.cod }));
+  const t = cena.itens[i], [, texto] = R.curta(t.r, true), a = visao(), c = t.cx; mostrarDica(`<b>${R.hec(t.m2)}</b>, final ${t.cod.slice(-6)}<br>${esc(texto)} <u>Abrir</u>`, a.cx + (cena.x0 + (c[0] + c[2]) / 2 - a.x) / a.mpp, a.cy - (cena.y0 + c[3] - a.y) / a.mpp, () => ir({ tipo: "imovel", cod: t.cod }));
 }
 
 /* ---------- tocar nas luzes ---------- */
@@ -432,7 +432,7 @@ async function irMunicipio({ uf, ibge }, eu) {
     <h3>Mostrar no mapa</h3><div class="acoes so"><button type="button" data-verdes aria-pressed="false">Reserva legal e APP de todos</button></div><p class="nota" id="n-verdes" role="status">A imagem vem direto do Sicar, só do pedaço que está na tela.</p>
     <h3 style="border:0">Para olhar primeiro</h3><ul class="linhas" id="l-itens"></ul>${lido(M.E)}${opcoesDeBaixar("Só os imóveis que estão à mostra, com o desenho completo.")}
     <div class="acoes"><a href="painel.html?uf=${uf}&q=${encodeURIComponent(m.nome)}">Filtrar por tamanho, situação e alerta</a><button type="button" data-uf>Ver ${NOME_UF[uf]}</button></div>`);
-    $("#folha").scrollTop = rolou; const refaz = () => listar($("#l-itens"), lista.filter(t => cena.ligados?.[t.g] && !itens[t.i].fora), t => { const [cor, x] = R.curta(t.r); return `<li><button type="button"><i class="${cor}" aria-hidden="true"></i><div><b>${esc(so.estranho ? t.al.map(k => R.ESTRANHO[k][0]).join(". ") : x)}</b><span>final ${t.cod.slice(-6)}</span></div><em>${C.ha(t.m2)}</em></button></li>` }, t => ir({ tipo: "imovel", cod: t.cod })); refaz();
+    $("#folha").scrollTop = rolou; const refaz = () => listar($("#l-itens"), lista.filter(t => cena.ligados?.[t.g] && !itens[t.i].fora), t => { const [cor, x] = R.curta(t.r, true); return `<li><button type="button"><i class="${cor}" aria-hidden="true"></i><div><b>${esc(so.estranho ? t.al.map(k => R.ESTRANHO[k][0]).join(". ") : x)}</b><span>final ${t.cod.slice(-6)}</span></div><em>${C.ha(t.m2)}</em></button></li>` }, t => ir({ tipo: "imovel", cod: t.cod })); refaz();
     for (const b of document.querySelectorAll("#corpo [data-g]")) b.onclick = () => { const g = b.dataset.g; cena.ligados[g] = !cena.ligados[g]; b.setAttribute("aria-pressed", cena.ligados[g]); marca(null); refaz(); sujo = true };
     for (const b of document.querySelectorAll("#corpo [data-so]")) b.onclick = () => { const k = b.dataset.so; so[k] = !so[k]; b.setAttribute("aria-pressed", so[k]); filtra(); refaz() };
     let parou = ""; const nv = $("#n-verdes"), antes = nv.textContent, LEG = `<i class="reserva mini" aria-hidden="true"></i> Reserva legal <i class="app mini" aria-hidden="true"></i> APP: beira de rio, nascente, encosta e topo de morro.`;
@@ -562,7 +562,7 @@ const script = src => new Promise((ok, no) => { const s = document.createElement
 let vindo = null; const trazGlobo = () => vindo ??= (async () => {
   const foto = largo ? "img/brasil.webp" : "img/brasil-m.webp"; for (const f of ["img/terra.webp", foto]) new Image().src = f;
   try {
-    const [L, linhas] = await Promise.all([busca("luzes.json"), busca("contorno.json"), corpo.dataset.depois.split(" ").reduce((p, s) => p.then(() => script(s)), Promise.resolve())]); LUZ = L; if (L.lido) { $("#fresco").textContent = `Cadastro do Sicar lido ${N.quando(L.lido)}.`; $("#fresco").hidden = false } for (let i = 0; i < L.cel.length; i += 4) { const [a, b, n, m] = L.cel.slice(i, i + 4); luzes.push({ a, b, n, m, uf: Object.keys(NOME_UF).indexOf(L.nomes[m].slice(-2).toLowerCase()), lo: (a + .5) * L.passo, la: (b + .5) * L.passo }) }
+    const [L, linhas] = await Promise.all([busca("luzes.json"), busca("contorno.json"), corpo.dataset.depois.split(" ").reduce((p, s) => p.then(() => script(s)), Promise.resolve())]); LUZ = L; if (L.lido) { $("#fresco").textContent = `Cadastro do Sicar lido ${N.quando(L.lido)}.` } for (let i = 0; i < L.cel.length; i += 4) { const [a, b, n, m] = L.cel.slice(i, i + 4); luzes.push({ a, b, n, m, uf: Object.keys(NOME_UF).indexOf(L.nomes[m].slice(-2).toLowerCase()), lo: (a + .5) * L.passo, la: (b + .5) * L.passo }) }
     /* acendem do litoral para dentro; o contador anda junto */
     luzes.forEach((l, i) => { const s = Math.sin(i * 127.1) * 43758.5453; l.t = lim((-34.5 - l.lo) / 39.5) * .74 + (s - Math.floor(s)) * .26 }); luzes.sort((a, b) => a.t - b.t); luzes.reduce((s, l, i) => soma[i] = s + l.n, 0); luzes.forEach((l, i) => celula.set(`${l.a},${l.b}`, i));
     await new Promise((ok, no) => { try { const prazo = setTimeout(() => no(Error("o mapa demorou")), 20000); globo = Globo.montar(mundo, luzes, linhas, { pronto: () => { clearTimeout(prazo); ok() }, perdeu: () => { no(Error("sem mapa")); semMapa() } }, foto) } catch (e) { no(e) } });

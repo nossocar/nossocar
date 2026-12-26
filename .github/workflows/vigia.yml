@@ -25,6 +25,22 @@ jobs:
             done
           done
           exit $ruim
+      # Um estado sem o cruzamento responde "as listas ainda não estão prontas". É a verdade, mas alguém precisa saber.
+      - name: Ver se todo estado tem as listas públicas e se a entrada diz a hora da leitura
+        if: always()
+        run: |
+          python - <<'FIM'
+          import json, sys, urllib.request
+          le = lambda u: json.load(urllib.request.urlopen("https://nossocar.github.io/" + u, timeout=60))
+          sem, n = [], 0
+          for r in "norte nordeste centro-oeste sudeste sul".split():
+              for x in le(f"dados-{r}/indice.json"):
+                  n += 1
+                  if not (x.get("credito") or {}).get("ibama_em"): sem.append(x["uf"])
+          hora = le("nossocar/luzes.json").get("lido")
+          print(n, "estados;", "sem as listas:", sem or "nenhum", "; hora na entrada:", hora)
+          sys.exit(0 if n == 27 and not sem and hora else 1)
+          FIM
       # A conferência completa passa por cada estado uma vez por semana. Se um deles passa de 9 dias, a página mostra e o Vigia avisa.
       - name: Ver se a conferência semanal está em dia
         if: always()

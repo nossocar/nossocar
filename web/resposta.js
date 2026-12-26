@@ -77,8 +77,8 @@ const Resposta = (() => {
   }
 
   /* Uma linha só, para listas com muitos imóveis. */
-  function curta(r) {
-    if (!r) return ["nao", "Não está na base publicada"]; const p = C.pontos(r).filter(x => x.quando), g = C.grupo(r); if (g === "nada") return ["ok", r.semTemas ? "Nada até agora, falta uma lista" : "Nada encontrado"];
+  function curta(r, naBase) {
+    if (!r) return ["nao", naBase ? "Listas públicas ainda não conferidas" : "Não está na base publicada"]; const p = C.pontos(r).filter(x => x.quando), g = C.grupo(r); if (g === "nada") return ["ok", r.semTemas ? "Nada até agora, falta uma lista" : "Nada encontrado"];
     const nome = x => ({ 3: r.sit === "CA" ? "Cadastro cancelado" : "Cadastro suspenso", 5: "Unidade de conservação", 7: "Terra indígena", 8: "Território quilombola", 10: x.quando === "saber" ? "Aviso de embargo" : r.embargo ? "Embargo do Ibama" : "Embargo no Sicar", 14: /Floresta|floresta/.test(x.titulo) ? x.quando === "saber" ? "Floresta pública na divisa" : "Floresta pública" : "Terra da União", 17: "Derrubada depois de 2019" })[x.item];
     const vale = g === "saber" ? p : p.filter(x => x.quando !== "saber"); return [{ agora: "brasa", documento: "sol", saber: "ok" }[g], [...new Set(vale.map(nome))].join(", ")];
   }

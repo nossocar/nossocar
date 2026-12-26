@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import time
 import urllib.request
 from datetime import date, timedelta
 
@@ -296,6 +297,16 @@ def somar_luzes(partes):
             "cel": [k for (x, y), v in sorted(q.items()) for k in (x, y, v[0], nomes[v[2]])]}
 
 
+def _pede(url, vezes=3, espera=5):
+    for i in range(vezes):
+        try:
+            return urllib.request.urlopen(url, timeout=60).read()
+        except OSError:
+            if i == vezes - 1:
+                raise
+            time.sleep(espera * (i + 1))
+
+
 def portal(web, destino, dados=None):
     """O site principal: as mesmas páginas, avisadas de que os dados estão nos sites das regiões.
     `dados` é o endereço das regiões, para acender o mapa com os números de hoje. Se alguma não responder, valem os que vieram com o código."""
@@ -303,7 +314,7 @@ def portal(web, destino, dados=None):
     shutil.copytree(web, destino)
     if dados:
         try:
-            partes = [json.loads(urllib.request.urlopen(f"{dados}/dados-{r}/luzes.json", timeout=60).read()) for r in REGIOES]
+            partes = [json.loads(_pede(f"{dados}/dados-{r}/luzes.json")) for r in REGIOES]
             _grava(os.path.join(destino, "luzes.json"), json.dumps(somar_luzes(partes), ensure_ascii=False, separators=(",", ":")), False)
         except (OSError, ValueError, KeyError) as e:
             print("luzes de antes:", e)

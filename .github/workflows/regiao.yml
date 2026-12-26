@@ -79,8 +79,12 @@ jobs:
           dia=$( { basename "${p:-}" .leitura.gz | cut -c4-; python -c "import json,sys; print(max(f['data'] for f in json.load(open('mudancas/indice.json'))['ufs'][sys.argv[1]].values()))" "$UF" 2>/dev/null; } | sort | tail -1)
           ultima=$(python -c "import json; print(json.load(open('publico/v1/atual.json'))['ultima_execucao'])" 2>/dev/null || true)
           if [ -z "$p" ] || [[ ! "$dia" > "$ultima" ]]; then echo "nova=" >> "$GITHUB_OUTPUT"; echo "$UF: nada novo para publicar"; else echo "nova=$p" >> "$GITHUB_OUTPUT"; fi
-      - name: Buscar o desmatamento medido pelo INPE
-        run: curl -sfL "https://raw.githubusercontent.com/nossocar/nossocar/prodes/$UF.gz" -o prodes.gz || rm -f prodes.gz
+      # Ou as listas vêm todas, inteiras, ou o estado para aqui: a versão anterior continua no ar, o aviso sai e a próxima rodada tenta de novo.
+      - name: Buscar as listas públicas
+        id: listas
+        # Também sem leitura nova do Sicar, uma vez por semana: a lista do Ibama muda todo dia e a do INPE, toda semana.
+        if: vars.EXECUTOR != '' || steps.leitura.outputs.nova != '' || inputs.remontar || github.event_name == 'schedule'
+        run: bash codigo/ferramentas/listas.sh "$UF" "$PWD"
       - name: Ler, conferir, comparar e publicar
         if: vars.EXECUTOR != '' || steps.leitura.outputs.nova != ''
         id: ciclo
@@ -101,23 +105,14 @@ jobs:
         if: steps.ciclo.outputs.codigo == '0'
         continue-on-error: true
         run: python -m nossocar carimbar ../publico
-      - name: Buscar o que o crédito rural consulta
+      - name: Ver se já existe publicação
         id: credito
-        # Também sem leitura nova do Sicar, uma vez por semana: a lista do Ibama muda todo dia e a do INPE, toda semana.
-        if: steps.ciclo.outputs.codigo != '' || inputs.remontar || github.event_name == 'schedule'
-        run: |
-          junta() { : > "$2"; for i in 00 01 02 03 04 05; do curl -sfL "https://raw.githubusercontent.com/nossocar/nossocar/prodes/$1.$i" >> "$2" || break; done; test -s "$2" || rm -f "$2"; }
-          junta mcr-inpe.csv.gz mcr.csv.gz; junta temas-sicar.gz temas.gz; junta amazonia-extra.gz extra.gz
-          mkdir -p restricoes; junta embargos.gz restricoes/embargos.gz; junta florestas.gz restricoes/florestas.gz
-          curl -sfL "https://raw.githubusercontent.com/nossocar/nossocar/prodes/restricoes.json" -o restricoes/restricoes.json || true
-          # O que a Consulta Pública do CAR respondeu por último (consulta.yml). Se ainda não existir, vale a leitura guardada no ramo prodes.
-          mkdir -p consulta; for f in temas-sicar protegidas recompor; do curl -sfL --retry 3 "https://github.com/nossocar/nossocar/releases/download/consulta/$f.gz" -o "consulta/$f.gz" && gzip -t "consulta/$f.gz" || rm -f "consulta/$f.gz"; done
-          test ! -s consulta/temas-sicar.gz || cp consulta/temas-sicar.gz temas.gz
-          test -s mcr.csv.gz && test -s temas.gz && test -s prodes.gz && ls publico/v1/publicacoes/*.json >/dev/null 2>&1 && echo "tem=1" >> "$GITHUB_OUTPUT" || true
+        if: steps.listas.outcome == 'success'
+        run: ls publico/v1/publicacoes/*.json >/dev/null 2>&1 && echo "tem=1" >> "$GITHUB_OUTPUT" || true
       - name: Conferir cada imóvel com o Manual de Crédito Rural
         if: steps.credito.outputs.tem == '1'
         working-directory: codigo
-        run: python -m nossocar credito ../publico --prodes ../prodes.gz --temas ../temas.gz --lista ../mcr.csv.gz $(test -s ../extra.gz && echo --extra ../extra.gz) $(test -s ../restricoes/embargos.gz && test -s ../restricoes/florestas.gz && test -s ../restricoes/restricoes.json && echo --restricoes ../restricoes) $(test -s ../consulta/protegidas.gz && echo --protegidas ../consulta/protegidas.gz) $(test -s ../consulta/recompor.gz && echo --recompor ../consulta/recompor.gz)
+        run: python -m nossocar credito ../publico --prodes ../prodes.gz --temas ../temas.gz --lista ../mcr.csv.gz --extra ../extra.gz --restricoes ../restricoes --protegidas ../consulta/protegidas.gz --recompor ../consulta/recompor.gz
       # O elo do dia cobre o registro, a conferência com as listas públicas e o diário. É o que vai dentro do comprovante.
       - name: Selar o que vai ao ar
         if: steps.credito.outputs.tem == '1'

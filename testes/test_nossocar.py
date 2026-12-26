@@ -1305,3 +1305,54 @@ def test_comprovante_abre_do_html_do_json_e_do_pdf(tmp_path):
     (tmp_path / "outro.pdf").write_bytes(b"%PDF-1.4 outro")
     with pytest.raises(SystemExit):
         abrir_comprovante(tmp_path / "outro.pdf")
+
+
+def _listas(tmp_path, tira=(), corta=(), tira_consulta=()):
+    """Monta um ramo prodes de mentira e roda ferramentas/listas.sh, a que traz as listas públicas de um estado."""
+    import subprocess
+    o, c, d = tmp_path / "origem", tmp_path / "consulta", tmp_path / "destino"
+    for p in (o, c, d):
+        p.mkdir()
+    cheio = gzip.compress(os.urandom(4000))
+    for n in ("AL.gz", "mcr-inpe.csv.gz.00", "amazonia-extra.gz.00", "embargos.gz.00", "florestas.gz.00"):
+        if n not in tira:
+            (o / n).write_bytes(cheio[:900] if n in corta else cheio)
+    (o / "temas-sicar.gz.00").write_bytes(cheio[:2000])
+    (o / "temas-sicar.gz.01").write_bytes(cheio[2000:])
+    (o / "restricoes.json").write_text("{}")
+    for n in ("temas-sicar", "protegidas", "recompor"):
+        if n not in tira_consulta:
+            (c / f"{n}.gz").write_bytes(cheio)
+    git = ["git", "-C", str(o), "-c", "user.name=t", "-c", "user.email=t@t"]
+    for x in (["init", "-q", "-b", "prodes"], ["add", "."], ["commit", "-qm", "x"]):
+        subprocess.run(git + x, check=True)
+    r = subprocess.run(["bash", "ferramentas/listas.sh", "AL", str(d)], capture_output=True, text=True,
+                       env={**os.environ, "ORIGEM": f"file://{o}", "CONSULTA": f"file://{c}", "ESPERA": "0"})
+    return r, d
+
+
+def test_listas_vem_todas_ou_o_estado_para(tmp_path):
+    """Em 26/12/2026 uma lista de Alagoas falhou calada e o estado foi ao ar sem o cruzamento."""
+    for i, (caso, certo) in enumerate([({}, True), ({"tira": ("embargos.gz.00",)}, False), ({"tira": ("AL.gz",)}, False),
+                                       ({"corta": ("embargos.gz.00",)}, False), ({"tira_consulta": ("protegidas",)}, False)]):
+        (p := tmp_path / str(i)).mkdir()
+        r, d = _listas(p, **caso)
+        assert (r.returncode == 0) is certo, (caso, r.stderr)
+        if certo:
+            assert len(gzip.decompress((d / "temas.gz").read_bytes())) == 4000 and (d / "restricoes/embargos.gz").exists() and not (d / ".prodes").exists()
+
+
+def test_portal_insiste_antes_de_usar_luzes_antigas(monkeypatch):
+    from nossocar import empacotar
+    vezes = []
+
+    class R:
+        def read(self): return b"ok"
+
+    def abre(url, timeout):
+        vezes.append(url)
+        if len(vezes) < 3:
+            raise OSError("caiu")
+        return R()
+    monkeypatch.setattr(empacotar.urllib.request, "urlopen", abre)
+    assert empacotar._pede("x", espera=0) == b"ok" and len(vezes) == 3

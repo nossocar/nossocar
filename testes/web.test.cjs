@@ -314,3 +314,12 @@ test("relatório em PDF: abre, leva a prova dentro e não perde nenhum texto", a
   }
   assert.equal(await Rel.prova(new TextEncoder().encode("%PDF-1.4 outro")), null);
 });
+
+test("sem as listas públicas, a linha do imóvel não diz que ele sumiu da base", () => {
+  const R = require("../web/resposta.js"); assert.deepEqual(R.curta(null, true), ["nao", "Listas públicas ainda não conferidas"]); assert.deepEqual(R.curta(null), ["nao", "Não está na base publicada"]);
+  const t = R.montar(["AL-2700300-" + "0".repeat(32), "AT", "IRU", "Aguardando análise", "", "", 100000, 1, null], null, []); assert.equal(t.tom, "neutro"); assert.match(t.resumo, /ainda não estão prontas/);
+});
+
+test("o caminho para o calendário das leituras está sempre na entrada", () => {
+  const h = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8"), a = h.match(/<a id="fresco"[^>]*>[^<]+<\/a>/); assert.ok(a && !/hidden/.test(a[0]) && a[0].includes("funcionamento.html"));
+});
