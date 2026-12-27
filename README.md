@@ -1,4 +1,4 @@
-# NossoCAR
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/marca/nossocar-escuro.svg"><img src="docs/marca/nossocar-claro.svg" alt="NossoCAR" height="64"></picture>
 
 Projeto de código aberto, em construção.
 

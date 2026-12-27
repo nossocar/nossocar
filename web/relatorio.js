@@ -82,9 +82,13 @@ const Relatorio = (() => {
     if (D.pags.length > 2 && D.y < ALT * .45) { const E = await escrever(d, F, .5, { satelite, qr, guarda }); if (E.pags.length < D.pags.length) D = E }      // a última folha quase vazia: tenta de novo com tudo mais junto
     D.pags.forEach((p, i) => p.rodape = [d.rodape, `${d.final}, página ${i + 1} de ${D.pags.length}`]); return fecha(D, F, d);
   }
+  /* O símbolo: o lote de hoje, cheio, e os dias guardados em volta. */
+  const MARCA = [["7dbb9a", "19 80 77 25 220 50 235 192 218 196 204 64 83 43 20 102"], ["17724a", "22 134 91 70 181 86 194 201 177 204 166 100 96 88 23 156"], ["e08a00", "28 235 25 189 104 115 143 122 152 209"]];
+  const simbolo = (D, x, y, t) => MARCA.forEach(([cor, p]) => { const v = p.split(" "), k = t / 244, c = i => `${n2(x + (v[i] - 6) * k)} ${n2(ALT - y - (v[i + 1] - 6) * k)}`; D.op(`${rgb(cor)} rg ${rgb(cor)} RG ${n2(9 * k)} w 1 j ${c(0)} m ${v.map((_, i) => i && i % 2 === 0 ? c(i) + " l" : "").join(" ")} b`) });
+
   async function escrever(d, F, ar, { satelite, qr, guarda }) {
     const D = caderno(F, ar), G = COR.tinta2, S = ar < 1 ? 9.8 : 10.2;
-    D.bloco("P", () => D.escreve("NossoCAR", M, M + 13, "C", 17, COR.tinta)); const cab = `Relatório de consulta ao CAR`, feito = `Feito em ${d.feito}`;
+    D.enfeite(() => simbolo(D, M, M - 4, 25)); D.bloco("P", () => D.escreve("NossoCAR", M + 31, M + 14.5, "C", 19, COR.tinta)); const cab = `Relatório de consulta ao CAR`, feito = `Feito em ${d.feito}`;
     D.bloco("P", () => { D.escreve(cab, LARG - M - D.larg(cab, "N", 9.5), M + 5, "N", 9.5, COR.tinta); D.escreve(feito, LARG - M - D.larg(feito, "T", 9.5), M + 18, "T", 9.5, G) });
     D.y = M + 38; D.enfeite(() => sinal(D, d.tom, M, D.y + 4, 15)); D.y = D.texto(d.titulo.replace(/\n/g, " "), { x: M + 42, w: UTIL - 42, f: "C", s: 34, alt: 1.08, tag: "H1" }) + 9; D.y = D.texto(d.resumo, { s: 12.5, alt: 1.42 }) + 16;
 
