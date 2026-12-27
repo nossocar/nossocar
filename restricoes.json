@@ -6,6 +6,13 @@
   "sem_desenho": 40250,
   "desenho_ruim": 0,
   "vigentes_com_desenho": 52106,
+  "pontos": 25064,
+  "pontos_descartados": 1253,
+  "cego": 16,
+  "prova_do_ponto": {
+   "com_desenho_e_ponto": 49791,
+   "a_menos_de_5_km": 47705
+  },
   "por_tipo": {
    "desmatamento": 29738,
    "outro": 1302,
