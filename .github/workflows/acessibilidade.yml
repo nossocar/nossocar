@@ -3,7 +3,7 @@ name: Acessibilidade
 on:
   push:
     branches: [main]
-    paths: [web/**, testes/acessibilidade.py, .github/workflows/acessibilidade.yml]
+    paths: [web/**, nossocar/empacotar.py, testes/acessibilidade.py, testes/seguranca.py, .github/workflows/acessibilidade.yml]
   workflow_dispatch:
 concurrency: { group: acessibilidade, cancel-in-progress: true }
 permissions:
@@ -13,10 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with: { python-version: "3.13" }
       - run: pip install -q playwright==1.55.0
+      - name: Procurar texto de fora que vira programa
+        env: { NAVEGADOR: chrome }
+        run: python testes/seguranca.py
       - run: cd /tmp && npm pack --silent axe-core@4.10.3 && tar xzf axe-core-4.10.3.tgz
       - name: Montar o site como ele vai ao ar
         run: |

@@ -4,6 +4,7 @@ O conteúdo de cada bloco é o mesmo, byte a byte, então as provas e as impress
   d/{i}.json   tudo de um município (i = posição dele no manifesto)
   l/{k}.json   resumo e histórico de vários municípios, para buscas no estado inteiro
 """
+import base64
 import gzip
 import hashlib
 import json
@@ -247,6 +248,24 @@ def _marcar(destino, marca):
             open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", "<title>NossoCAR</title>\n" + marca, 1))
 
 
+# A página só roda os programas dela, só fala com o nosso serviço de consulta e só mostra imagens daqui, do satélite e do Sicar.
+# É a segunda barreira: se um texto de fora escapar do filtro das telas, o navegador se recusa a executá-lo.
+POLITICA = {"default-src": "'self'", "script-src": "'self'", "style-src": "'self' 'unsafe-inline'", "img-src": "'self' data: blob: https://tiles.maps.eox.at https://consulta.car.gov.br",
+            "connect-src": "'self' https://ilkkcruizmtrihkhbbyy.supabase.co", "object-src": "'none'", "base-uri": "'none'", "form-action": "'self'"}
+
+
+def proteger(destino):
+    """Escreve a política de segurança em cada página. O programa escrito dentro da própria página entra pela impressão digital: qualquer outro é recusado."""
+    for n in PAGINAS:
+        p = os.path.join(destino, n)
+        if os.path.exists(p):
+            s = open(p, encoding="utf-8").read()
+            dentro = [base64.b64encode(hashlib.sha256(x.encode()).digest()).decode() for x in re.findall(r"<script>(.*?)</script>", s, re.S)]
+            regra = {**POLITICA, "script-src": " ".join([POLITICA["script-src"], *(f"'sha256-{x}'" for x in dentro)])}
+            meta = f'<meta http-equiv="Content-Security-Policy" content="{"; ".join(f"{k} {v}" for k, v in regra.items())}">'
+            open(p, "w", encoding="utf-8").write(s.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + meta, 1))
+
+
 def versionar(destino):
     """Põe a impressão digital de cada programa no endereço dele: quem já visitou o site nunca mistura página nova com programa velho."""
     def versao(n):
@@ -319,5 +338,6 @@ def portal(web, destino, dados=None):
         except (OSError, ValueError, KeyError) as e:
             print("luzes de antes:", e)
     _marcar(destino, '<meta name="nossocar-brasil" content="1">')
+    proteger(destino)
     versionar(destino)
     open(os.path.join(destino, ".nojekyll"), "w").close()

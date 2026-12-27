@@ -627,6 +627,13 @@ def test_site_da_regiao(tmp_path):
             assert [n for n, _ in depois] == ["tres.js", "globo.js"]
             versoes += depois
         assert all(hashlib.sha256((tmp_path / "site" / n).read_bytes()).hexdigest().startswith(v) for n, v in versoes)
+    for nome in ("index.html", "painel.html", "dados.html", "diario.html", "o-que-faz.html", "funcionamento.html"):      # a política de segurança: só roda o que é nosso
+        pagina = (tmp_path / "site" / nome).read_text()
+        regra = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', pagina)
+        assert pagina.index(regra[0]) < pagina.index("<script") and "unsafe-inline" not in re.search(r"script-src [^;]+", regra[1])[0]
+        for dentro in re.findall(r"<script>(.*?)</script>", pagina, re.S):
+            assert f"'sha256-{base64.b64encode(hashlib.sha256(dentro.encode()).digest()).decode()}'" in regra[1]
+        assert not re.search(r"\son[a-z]+=[\"']", pagina)
     assert json.loads((tmp_path / "site/luzes.json").read_text())["total"] > 20000
     assert re.search(r'const CASCA = "casca-[0-9a-f]{10}"', casca)
 
@@ -1419,3 +1426,13 @@ def test_portal_insiste_antes_de_usar_luzes_antigas(monkeypatch):
         return R()
     monkeypatch.setattr(empacotar.urllib.request, "urlopen", abre)
     assert empacotar._pede("x", espera=0) == b"ok" and len(vezes) == 3
+
+
+def test_rotinas_do_github():
+    """Uma rotina que o GitHub não consegue ler para em silêncio, e um programa de fora sem versão presa pode mudar sem a gente ver."""
+    yaml = pytest.importorskip("yaml")
+    for f in sorted(Path(".github/workflows").glob("*.yml")):
+        r = yaml.safe_load(f.read_text())
+        assert r["jobs"], f
+        for uso in re.findall(r"uses: (\S+)", f.read_text()):
+            assert uso.startswith("./") or re.search(r"@[0-9a-f]{40}$", uso), f"{f.name}: {uso}"
