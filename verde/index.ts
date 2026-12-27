@@ -11,7 +11,7 @@ const banco = async (caminho: string, corpo: unknown) => {
   if (!r.ok) throw new Error(`banco fora do ar (${r.status}): ${t.slice(0, 120)}`);
   return t ? JSON.parse(t) : null;
 };
-const sal = crypto.randomUUID();       // muda a cada vez que a função acorda: o endereço de quem pede não é guardado nem dá para refazer
+const sal = crypto.randomUUID();       // muda a cada vez que a função acorda: o endereço de quem pede não é guardado nem dá para refazer. O primeiro cabeçalho é posto pela rede e não pela pessoa, que assim não troca de endereço para fugir do limite
 let gasto: { em: number; v: { visitas: number; projeto: number } } | null = null, chaves: { em: number; k: JsonWebKey[] } | null = null;
 const chavesDoGitHub = async () => {
   if (!chaves || Date.now() - chaves.em > 3600_000) chaves = { em: Date.now(), k: (await (await fetch("https://token.actions.githubusercontent.com/.well-known/jwks")).json()).keys };
@@ -26,7 +26,7 @@ Deno.serve(criar({
       headers: { "user-agent": AGENTE, accept: url === AVISO ? "text/html" : "application/json", ...(corpo ? { "content-type": "application/x-www-form-urlencoded" } : {}) } });
     return { http: r.status, tipo: r.headers.get("content-type") ?? "", destino: r.headers.get("location") ?? "", texto: await r.text() };
   },
-  quem: async (req: Request) => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + (req.headers.get("x-forwarded-for") ?? "").split(",")[0])); return btoa(String.fromCharCode(...new Uint8Array(h).slice(0, 9))); },
+  quem: async (req: Request) => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + (req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0]))); return btoa(String.fromCharCode(...new Uint8Array(h).slice(0, 9))); },
   identidade: (a: string | null) => identidade(a, { chaves: chavesDoGitHub, agora: () => Date.now() } as any, "nossocar/dados-ambientais"),
   situacao: () => banco("rpc/verde_situacao", {}),
   vez: (ms: number) => banco("rpc/verde_vez", { pausa_: ms }),

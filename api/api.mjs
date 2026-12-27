@@ -4,7 +4,8 @@
 const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
 const UFS = Object.values(REGIOES).join(" ").split(" "), CODIGO = /^([A-Z]{2})-(\d{7})-[0-9A-F]{32}$/;
 const AVISO = "Fatos públicos do Sicar, do Ibama e do Inpe. Não é decisão de crédito nem prova de irregularidade.";
-const TETO_MES = 1_000_000_000, POR_MINUTO = 60, MAXIMO = 2000;
+// O do dia existe para que ninguém gaste sozinho o mês de todos: no pior caso, a API volta no dia seguinte. O da hora é por pessoa.
+const TETO_MES = 1_000_000_000, TETO_DIA = 150_000_000, POR_HORA = 25_000_000, POR_MINUTO = 60, MAXIMO = 2000;
 
 export class Erro extends Error { constructor(codigo, m, extra = {}) { super(m); this.codigo = codigo; this.extra = extra } }
 
@@ -70,6 +71,8 @@ export function criar({ N, C, R, L, F }, amb) {
 
   const vezes = new Map();
   function freio(quem) { const m = Math.floor(amb.agora() / 6e4), v = vezes.get(quem); if (vezes.size > 5000) vezes.clear(); if (!v || v.m !== m) { vezes.set(quem, { m, n: 1 }); return } if (++v.n > POR_MINUTO) throw new Erro(429, `São no máximo ${POR_MINUTO} pedidos por minuto. Para a base inteira, use os arquivos abertos.`) }
+  const baixou = new Map(), hora = () => Math.floor(amb.agora() / 36e5);
+  function peso(quem, n = 0) { const h = hora(), v = baixou.get(quem); if (baixou.size > 5000) baixou.clear(); const x = v?.h === h ? v : { h, n: 0 }; x.n += n; baixou.set(quem, x); return x.n }
 
   async function responde(url) {
     const cam = url.pathname.replace(/^.*?\/api(?=\/|$)/, "").replace(/\/+$/, ""), q = url.searchParams, formato = (q.get("formato") || "json").toLowerCase(); let m;
@@ -85,8 +88,10 @@ export function criar({ N, C, R, L, F }, amb) {
   return async function atende(req) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...CAB, "access-control-max-age": "86400" } });
     try {
-      if (req.method !== "GET" && req.method !== "HEAD") throw new Erro(405, "Esta API só tem leitura: use GET."); freio(await amb.quem(req)); if (await amb.gasto() > TETO_MES) throw new Erro(503, "O limite do mês desta API acabou. Os arquivos abertos continuam no ar.");
-      const r = await responde(new URL(req.url)), b = r.arquivo ? r.arquivo[1] : new TextEncoder().encode(JSON.stringify(r.corpo)); amb.conta(b.length);
+      if (req.method !== "GET" && req.method !== "HEAD") throw new Erro(405, "Esta API só tem leitura: use GET."); const quem = await amb.quem(req); freio(quem);
+      if (peso(quem) > POR_HORA) throw new Erro(429, `São no máximo ${POR_HORA / 1e6} MB por hora. Para a base inteira, use os arquivos abertos.`);
+      const g = await amb.gasto(); if (g.mes > TETO_MES) throw new Erro(503, "O limite do mês desta API acabou. Os arquivos abertos continuam no ar."); if (g.dia > TETO_DIA) throw new Erro(503, "O limite de hoje desta API acabou. Ela volta amanhã, e os arquivos abertos continuam no ar.");
+      const r = await responde(new URL(req.url)), b = r.arquivo ? r.arquivo[1] : new TextEncoder().encode(JSON.stringify(r.corpo)); amb.conta(b.length); peso(quem, b.length);
       return new Response(req.method === "HEAD" ? null : b, { headers: { ...CAB, "cache-control": "public, max-age=600", "content-type": r.arquivo ? r.arquivo[2] : "application/json; charset=utf-8", ...(r.arquivo ? { "content-disposition": `attachment; filename="${r.arquivo[0]}"` } : {}), ...(r.paginas ? { "x-total": String(r.paginas.total), "x-paginas": String(r.paginas.paginas) } : {}) } });
     } catch (e) { const c = e instanceof Erro ? e.codigo : 502; if (c === 502) amb.erro?.(e); return new Response(JSON.stringify({ erro: c === 502 ? "Não deu para ler os arquivos públicos agora. Tente de novo em um minuto." : e.message }), { status: c, headers: { ...CAB, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } }) }
   };

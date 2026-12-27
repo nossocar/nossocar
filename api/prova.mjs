@@ -5,8 +5,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { criar } from "./api.mjs";
 const req = createRequire(import.meta.url), [N, C, R, L, F] = ["nucleo", "credito", "resposta", "lugar", "formatos"].map(n => req(`../web/${n}.js`)), pasta = process.argv[2];
-let relogio = Date.now(), gasto = 0, lidos = [];
-const amb = { site: "https://exemplo/", agora: () => relogio, quem: async r => r.headers.get("x-quem") || "a", gasto: async () => gasto, conta: n => gasto += n, erro: e => console.error(e),
+let relogio = Date.now(), gasto = 0, hoje = 0, lidos = [];
+const amb = { site: "https://exemplo/", agora: () => relogio, quem: async r => r.headers.get("x-quem") || "a", gasto: async () => ({ mes: gasto, dia: hoje }), conta: n => gasto += n, erro: e => console.error(e),
   busca: async p => { p = p.split("?")[0]; lidos.push(p); if (/indice\.json$/.test(p) && !existsSync(`${pasta}/${p}`)) return "[]"; const b = readFileSync(`${pasta}/${p}`); return (p.endsWith(".gz") ? gunzipSync(b) : b).toString() } };
 const atende = criar({ N, C, R, L, F }, amb), pede = (u, o = {}) => atende(new Request("https://x.supabase.co/functions/v1/api" + u, o)), j = async (u, o) => { const r = await pede(u, o); return [r.status, await r.json(), r] };
 const ini = ["norte", "sul", "sudeste", "nordeste", "centro-oeste"].map(r => `${pasta}/dados-${r}/indice.json`).filter(existsSync).flatMap(p => JSON.parse(readFileSync(p)))[0], ibge = String(ini.ibges[Math.max(0, ini.nomes.indexOf("Boa Vista"))]), real = existsSync(`${pasta}/dados-norte/${ini.uf.toLowerCase()}/credito.json`);
@@ -21,5 +21,9 @@ const [, susp] = await j(`/municipio/${ibge}?situacao=suspenso&limite=2000`); as
 for (const f of Object.keys(F.TIPOS)) { const r = await pede(`/municipio/${ibge}?${real ? "com=embargo" : "limite=50"}&formato=${f}`); assert.equal(r.status, 200); const b = new Uint8Array(await r.arrayBuffer()); assert.ok(b.length > 500 && r.headers.get("content-disposition").includes("nossocar-") && +r.headers.get("x-total") > 0, f) }
 assert.equal((await pede("", { method: "POST" })).status, 405); assert.equal((await pede("", { method: "OPTIONS" })).status, 204);
 let r; for (let i = 0; i < 61; i++) r = await pede("", { headers: { "x-quem": "b" } }); assert.equal(r.status, 429); assert.equal((await pede("", { headers: { "x-quem": "c" } })).status, 200);
+/* ninguém gasta sozinho o mês de todos: 25 MB por hora para cada um, e um limite por dia */
+{ relogio = Math.ceil(relogio / 36e5) * 36e5; const pesado = `/municipio/${ibge}?limite=2000&desenho=1`, guloso = { headers: { "x-quem": "guloso" } }; let r, b = 0, n = 0; while ((r = await pede(pesado, guloso)).status === 200 && n++ < 600) { b += (await r.arrayBuffer()).byteLength; relogio += 1100 }
+  assert.equal(r.status, 429, `${b} bytes`); assert.match((await r.json()).erro, /MB por hora/); assert.ok(b > 25e6 && b < 32e6); assert.equal((await pede("", { headers: { "x-quem": "outro" } })).status, 200, "quem não abusou continua"); relogio += 36e5; assert.equal((await pede("", guloso)).status, 200, "na hora seguinte, volta") }
+hoje = 2e8; { const [s3, y] = await j("", { headers: { "x-quem": "dia" } }); assert.equal(s3, 503); assert.match(y.erro, /amanhã/) } hoje = 0;
 gasto = 2e9; assert.equal((await pede("", { headers: { "x-quem": "d" } })).status, 503);
 console.log("api: tudo certo,", new Set(lidos).size, "arquivos lidos"); process.exit(0);
