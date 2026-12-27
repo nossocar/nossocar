@@ -34,12 +34,12 @@ jobs:
       - name: Contar os dias
         continue-on-error: true
         run: |
-          curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/mudancas/leituras.jsonl" -o /tmp/leituras.jsonl
-          curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/mudancas/indice.json" -o /tmp/indice.json || true
-          curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/mudancas/manutencoes.jsonl" -o /tmp/manutencoes.jsonl || true
-          mkdir -p /tmp/diarios
-          while read -r r u; do curl -sfL --retry 3 "https://raw.githubusercontent.com/${{ github.repository_owner }}/dados-$r/main/diarios/$u/diario.txt" -o "/tmp/diarios/$u.txt" || true; done < <(python -c "from nossocar.coletor import REGIOES; [print(r, u) for r, us in REGIOES.items() for u in us.split()]")
-          python -m nossocar funcionamento /tmp/site/funcionamento.json --leituras /tmp/leituras.jsonl --diarios /tmp/diarios --indice /tmp/indice.json --manutencoes /tmp/manutencoes.jsonl
+          if python -c "from nossocar.coletor import REGIOES; [print(r, u) for r, us in REGIOES.items() for u in us.split()]" | bash ferramentas/diarios.sh "${{ github.repository_owner }}" /tmp/f; then
+            python -m nossocar funcionamento /tmp/site/funcionamento.json --leituras /tmp/f/m/leituras.jsonl --diarios /tmp/f/diarios --indice /tmp/f/m/indice.json --manutencoes /tmp/f/m/manutencoes.jsonl
+          else
+            echo "::warning::Faltou o diário de algum estado: fica no ar a contagem de antes"
+            curl -sfL --retry 5 "https://${{ github.repository_owner }}.github.io/${GITHUB_REPOSITORY#*/}/funcionamento.json" -o /tmp/site/funcionamento.json
+          fi
       - uses: actions/upload-pages-artifact@v3
         with: { path: /tmp/site }
       - run: sleep 10               # dá tempo de o pacote aparecer para a publicação

@@ -1384,6 +1384,27 @@ def test_pontos_dos_embargos_vem_quando_a_rotina_ja_os_fez(tmp_path):
         assert (r.returncode == 0) is certo and (d / "restricoes/pontos.gz").exists() is certo, r.stderr
 
 
+def test_calendario_nao_conta_com_estado_faltando(tmp_path):
+    """Em 27/12/2026 sete diários não baixaram e a página disse que 20 estados tinham publicação nova, quando foram 27."""
+    import subprocess
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    g = lambda d, *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(d), *a], check=True, capture_output=True)
+    def repo(nome, ramo, arquivos):
+        (d := tmp_path / "o" / nome).mkdir(parents=True)
+        g(d, "init", "-q", "-b", ramo)
+        for n, t in arquivos.items():
+            (d / n).parent.mkdir(parents=True, exist_ok=True)
+            (d / n).write_text(t)
+        g(d, "add", "-A"), g(d, "commit", "-qm", "x")
+    repo("nossocar", "mudancas", {"leituras.jsonl": "{}"})
+    repo("dados-sul", "main", {"diarios/SC/diario.txt": "a", "diarios/PR/diario.txt": "b"})
+    roda = lambda dest, l: subprocess.run(["bash", f"{raiz}/ferramentas/diarios.sh", "nossocar", str(tmp_path / dest)], input=l, text=True, capture_output=True,
+                                          env={**os.environ, "ORIGEM": f"file://{tmp_path}/o", "ESPERA": "0"})
+    assert roda("d1", "sul SC\nsul PR\n").returncode == 0 and (tmp_path / "d1/diarios/PR.txt").read_text() == "b"
+    assert (r := roda("d2", "sul SC\nsul RS\n")).returncode == 1 and "RS" in r.stderr           # o estado não tem diário
+    assert (r := roda("d3", "sul SC\nnorte AM\n")).returncode == 1 and "dados-norte" in r.stderr   # a região não veio
+
+
 def test_portal_insiste_antes_de_usar_luzes_antigas(monkeypatch):
     from nossocar import empacotar
     vezes = []
