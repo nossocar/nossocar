@@ -89,12 +89,12 @@ def grupo(sit, x, ibama):
     """Em que grupo o imóvel cai, com as mesmas regras de web/credito.js: 0 impede ou precisa conferir já, 1 vai precisar de documento,
     2 bom saber, 3 nada consta. `x` é o registro do arquivo de crédito do município."""
     temas, _, lim, oficial = x[:4]
-    temas, e = temas or [0] * 5, ((x[4] if len(x) > 4 else 0) or []) + [0] * 6
+    temas, e = temas or [0] * 5, ((x[4] if len(x) > 4 else 0) or []) + [0] * 7
     emb = e[3] and any(t[2] != "o" for t in e[1])
     so_sicar = temas[3] > 0 and (not ibama or not e[3] and not e[4])
     if sit in "23" or emb or e[2] or any(v > 0 for v in temas[:3]) or so_sicar:
         return 0
-    return 1 if lim or oficial else 2 if e[3] or e[4] or e[5] or temas[4] > 0 else 3
+    return 1 if lim or oficial else 2 if e[3] or e[4] or e[5] or e[6] or temas[4] > 0 else 3
 
 
 def recentes(v1, hoje, dias=30):

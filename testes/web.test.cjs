@@ -332,3 +332,19 @@ test("embargo diz as exceções da regra, e assentamento não é tratado como do
   assert.equal(limpo.tom, "certo"); assert.match(limpo.resumo, /sem desenho, cerca de 4 em cada 10/);
   assert.match(C.pontos(r(3, emb))[0].texto, /item 13/); assert.match(C.pontos(r(0, emb))[0].texto, /item 12/);
 });
+
+test("embargo que é só um ponto pede para conferir, e nunca vira impedimento nem 'nenhum problema'", () => {
+  const C = require("../web/credito.js"), R = require("../web/resposta.js"), cod = "AC-1200104-" + "A".repeat(32), x = [0, 0, 0, 0, [0, [], 0, 0, 0, 0, [["X1-E", "2020-01-02", "d"]]]];
+  const arq = (linha, mais = {}) => ({ ibge: "1200104", k: 10, cod: "A".repeat(10), sit: "0", porte: "0", x: linha ? { AAAAAAAAAA: linha } : {}, ibama: "2026-12-23", ...mais }), reg = [cod, "AT", "IRU", "Aguardando análise", 0, 0, 1e6, 1e4, 1];
+  const r = C.achar(arq(x, { cego: 17 }), cod), s = R.montar(reg, r); assert.equal(C.grupo(r), "saber"); assert.equal(s.tom, "aviso"); assert.match(s.titulo, /pode ter embargo/); assert.match(s.quem, /X1-E/); assert.ok(!s.achados.some(a => a[1] === "Sem embargo do Ibama"));
+  assert.ok(C.conferidos(r).some(l => l[1] === "Só um ponto, sem a área" && l[2] === null)); assert.match(C.csv([{ codigo: cod, r }]), /bom saber/);
+  const limpo = R.montar(reg, C.achar(arq(0, { cego: 17 }), cod)); assert.equal(limpo.tom, "certo"); assert.match(limpo.resumo, /sem dizer onde, cerca de 17 em cada 100/); assert.match(R.montar(reg, C.achar(arq(0), cod)).resumo, /cerca de 4 em cada 10/);
+  assert.match(R.montar(["AC-1200104-" + "A".repeat(32), "AT", "AST", "Aguardando análise", 0, 0, 1e6, 1e4, 1], C.achar(arq(x, { porte: "3" }), cod)).muda, /só na área embargada/);
+});
+
+test("o véu azulado da foto de 2018 sai sem esconder derrubada", () => {
+  const Chao = require("../web/chao.js"), px = (n, f) => Uint8ClampedArray.from({ length: n * 4 }, (_, i) => i % 4 === 3 ? 255 : f(Math.floor(i / 4))[i % 4]), mata = [20, 45, 25], azul = [30, 60, 55], pasto = [150, 130, 120];
+  const campo = i => i % 10 < 5 ? azul : pasto, limpa = i => i % 10 < 5 ? mata : pasto, r = Chao.veu(px(7000, campo), px(7000, limpa)), passa = c => c.map((x, i) => Math.round(x * r[i][0] + r[i][1]));
+  assert.deepEqual(passa(azul), mata); assert.deepEqual(passa(pasto), pasto);      // some o véu, e o que era claro continua igual
+  assert.equal(Chao.veu(px(7000, () => mata), px(7000, i => i % 10 < 8 ? pasto : mata)), null);      // 80% derrubado: nada a descontar
+});

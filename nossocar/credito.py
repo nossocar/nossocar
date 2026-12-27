@@ -24,7 +24,7 @@ from concurrent.futures import ProcessPoolExecutor
 from . import geo, novidades
 from .geo import linhas
 from .consulta import tabela
-from .modelo import AREA, ATU, CRI, GEOM, MOD, SIT, TIPO, sha
+from .modelo import AREA, ATU, COD, CRI, GEOM, MOD, SIT, TIPO, sha
 from .prodes import ORDEM
 from .restricoes import fatiar
 from .publicar import LISTA_SIT, gravar, ler_particoes
@@ -194,10 +194,15 @@ def _guarda(ind, chave, aneis):
 
 def abrir_restricoes(pasta, caixa=None):
     """Embargos vigentes com desenho e florestas públicas sem destinação, por quadrado. Só o que passa perto da caixa."""
-    global _emb, _flo, _termo
-    _emb, _flo, _termo = {}, {}, []
+    global _emb, _flo, _termo, _pts, _cego
+    _emb, _flo, _termo, _pts, _cego = {}, {}, [], {}, None
     if not pasta:
         return
+    if os.path.exists(p := os.path.join(pasta, "pontos.gz")):
+        _cego = json.load(open(os.path.join(pasta, "restricoes.json"), encoding="utf-8"))["embargos"]["cego"]
+        with gzip.open(p, "rt", encoding="utf-8") as f:
+            for termo, dia, tipo, ibge, x, y in map(json.loads, f):
+                _pts.setdefault(ibge, []).append((x, y, [termo, dia, tipo]))
     x0, y0, x1, y1 = caixa or geo.BRASIL
     perto = lambda c: c[0] < x1 and c[2] > x0 and c[1] < y1 and c[3] > y0
     with gzip.open(os.path.join(pasta, "embargos.gz"), "rt", encoding="utf-8") as f:
@@ -291,9 +296,9 @@ def entra(aneis, m2, area_imovel, area_dele, largos, cy):
 
 def restringe(r):
     """[m² embargado, [[termo, data, tipo, m²], ...], m² em floresta pública sem destinação, quantos termos, m² de embargo e m² de floresta
-    que só encostam na divisa], ou None; e se algum embargo toca."""
+    que só encostam na divisa, [[termo, data, tipo], ...] dos embargos sem desenho com o ponto dentro], ou None; e se algum embargo toca."""
     p = desenho_de(r)
-    if not p or not (_emb or _flo):
+    if not p or not (_emb or _flo or _pts):
         return None, False
     cx = geo.limites(p)
     if cx[0] < geo.BRASIL[0] or cx[1] < geo.BRASIL[1] or cx[2] > geo.BRASIL[2] or cx[3] > geo.BRASIL[3]:
@@ -308,10 +313,12 @@ def restringe(r):
     beira = [0 if por else round(max((v for v, _ in todos.values()), default=0)), 0 if dentro else round(flo)]
     beira = [v if v >= MINIMO else 0 for v in beira]
     flo = round(flo) if dentro else 0
-    if not por and not flo and not any(beira):
+    # O ponto vale como aviso, e só no município que o termo declara: a coordenada pode ser a de onde o fiscal estava.
+    pts = sorted((t for x, y, t in _pts.get(r[COD][3:10], ()) if cx[0] <= x <= cx[2] and cx[1] <= y <= cx[3] and geo.contem(p, x, y)), key=lambda t: (t[1] or "", t[0]), reverse=True)
+    if not por and not flo and not any(beira) and not pts:
         return None, toca
     termos = sorted(([*_termo[k][:3], round(v)] for k, v in por.items()), key=lambda t: (t[2] != "d", -t[3], t[0]))
-    return [round(emb) if por else 0, termos[:12], flo, len(termos)] + (beira if any(beira) else []), toca
+    return [round(emb) if por else 0, termos[:12], flo, len(termos)] + (beira if any(beira) or pts else []) + ([pts[:12]] if pts else []), toca
 
 
 def _metros(y):
@@ -425,6 +432,8 @@ def municipio(tarefa):
          # imóveis: embargo do Ibama, dos quais por desmatamento, floresta; embargo nas duas fontes, só Ibama, só Sicar;
          # com todos os embargos de 2017 em diante, e quantos destes o Sicar também marca
          "restricoes": [0] * 8,
+         # imóveis com um embargo que é só um ponto; e os que não têm nenhum embargo desenhado
+         "pontos": [0, 0],
          # nossa medida contra a do Sicar, por tema: os dois acham, só o Sicar, só nós; e quantos valem pela nossa medida
          "prova": [[0] * 3 for _ in SIGLAS], "divergem": [], "nossa": 0, "alem": [0, 0, 0], "recompor": [0, 0], "onde": set()}
     # Quem entrou na base ou mudou de contorno depois da recarga dos cruzamentos do Sicar ainda não foi conferido por ele.
@@ -475,6 +484,9 @@ def municipio(tarefa):
             t["recompor"][1] += recompor
         s = imovel(r) if vale else {}
         rest, toca = restringe(r) if vale else (None, False)
+        if rest and len(rest) > 6:
+            t["pontos"][0] += 1
+            t["pontos"][1] += not rest[3]
         if (_emb or _flo) and vale:
             ib, sic = bool(rest and rest[3]), bool(tema and tema[3] >= MINIMO)
             novo = ib and all((x[1] or "")[:4] >= "2017" for x in rest[1])
@@ -509,7 +521,7 @@ def municipio(tarefa):
             t["acima"][q] += 1
             t["acima_m2"][q] += max(nosso, oficial)
     t["sem_temas"] = len(novos)
-    txt = json.dumps({"ibge": ibge, "k": n, **({"novos": [c[11:11 + n] for c in novos]} if novos else {}), **({"areas": areas} if areas else {}), "cod": "".join(c[11:11 + n] for c, _ in regs), "sit": "".join(sit), "porte": "".join(cls), "x": x},
+    txt = json.dumps({"ibge": ibge, "k": n, **({"cego": _cego} if _cego is not None else {}), **({"novos": [c[11:11 + n] for c in novos]} if novos else {}), **({"areas": areas} if areas else {}), "cod": "".join(c[11:11 + n] for c, _ in regs), "sit": "".join(sit), "porte": "".join(cls), "x": x},
                      ensure_ascii=False, separators=(",", ":")) + "\n"
     gravar(os.path.join(v1, "credito", ibge + ".json"), txt)
     return ibge, sha(txt), t
@@ -620,7 +632,7 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=N
          "fontes": {"prodes": digest(prodes), "prodes_amazonia": digest(extra) if extra else None, "sicar": [dia_temas, digest(temas)], "lista_inpe": [dia_lista, digest(lista)],
                     **({"ibama": [fr["embargos"]["data"], fr["embargos"]["sha256"]], "florestas": [fr["florestas"]["versao"], fr["florestas"]["sha256"]]} if fr else {}),
                     **({"protegidas": digest(protegidas)} if protegidas else {}), **({"recompor": digest(recompor)} if recompor else {})},
-         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), "sem_temas": sum(res[i][1]["sem_temas"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}, **({"restricoes": soma("restricoes"), "ibama_em": fr["embargos"]["data"]} if fr else {}),
+         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), "sem_temas": sum(res[i][1]["sem_temas"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}, **({"restricoes": soma("restricoes"), "ibama_em": fr["embargos"]["data"]} if fr else {}), **({"pontos": soma("pontos"), "cego": _cego} if _cego is not None else {}),
                    **({"medido": True, "nossa": sum(res[i][1]["nossa"] for i in ordem), "alem": soma("alem")} if protegidas else {}), **({"recompor": soma("recompor")} if recompor else {}), "carga": dia_temas},
          **({"prova_areas": {k: dict(zip(("iguais", "so_sicar", "so_nossocar"), [sum(res[i][1]["prova"][j][n] for i in ordem) for n in range(3)])) for j, k in enumerate(SIGLAS)},
              "divergem_areas": [x for i in ordem for x in res[i][1]["divergem"]][:200]} if protegidas else {}),

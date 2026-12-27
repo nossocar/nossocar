@@ -3,7 +3,10 @@
     python -m nossocar restricoes termo_de_embargo.csv cnfp.zip pasta
 
 As duas fontes são abertas. O arquivo do Ibama tem nome e CPF de pessoas: este programa lê só as colunas de CAMPOS e nada mais é guardado.
-Grava pasta/embargos.gz, pasta/florestas.gz (uma linha por pedaço) e pasta/restricoes.json, com datas, contagens e o que ficou de fora."""
+Grava pasta/embargos.gz, pasta/pontos.gz, pasta/florestas.gz (uma linha por pedaço) e pasta/restricoes.json, com datas, contagens e o que ficou de fora.
+
+Quatro em cada dez embargos vigentes não têm o desenho da área. Muitos trazem a coordenada do termo, que às vezes é a do lugar embargado e às vezes a de
+onde o fiscal estava: por isso o ponto vira aviso, nunca impedimento, e só vale com os filtros de `pontos`."""
 import csv
 import gzip
 import hashlib
@@ -15,7 +18,8 @@ from . import geo
 from .fonte import FonteArquivo
 
 CAMPOS = ("NUM_TAD", "SER_TAD", "DAT_EMBARGO", "TIPO_AREA", "QTD_AREA_EMBARGADA", "GEOM_AREA_EMBARGADA", "SIT_CANCELADO", "SIT_DESEMBARGO",
-          "DES_STATUS_FORMULARIO", "DES_STATUS_FORMULARIO_AIE", "ULTIMA_ATUALIZACAO_RELATORIO")
+          "DES_STATUS_FORMULARIO", "DES_STATUS_FORMULARIO_AIE", "ULTIMA_ATUALIZACAO_RELATORIO", "COD_MUNICIPIO", "NUM_LONGITUDE_TAD", "NUM_LATITUDE_TAD")
+REPETE = 10             # a mesma coordenada em tantos termos é escritório, não lugar embargado
 FATIA, VERTICES = 0.1, 40       # grau e pontos: desenho grande vira pedaços, para cada imóvel ler só o que está perto
 
 
@@ -70,10 +74,25 @@ def fatiar(aneis, passo=FATIA, vertices=VERTICES):
     return r
 
 
-def embargos(origem, destino):
+def _lugar(x):
+    """A coordenada do termo, ou None se falta ou cai fora do Brasil."""
+    try:
+        lon, lat = (round(float(x[k].replace(",", ".")), 5) for k in ("NUM_LONGITUDE_TAD", "NUM_LATITUDE_TAD"))
+    except ValueError:
+        return None
+    return (lon, lat) if geo.BRASIL[0] <= lon <= geo.BRASIL[2] and geo.BRASIL[1] <= lat <= geo.BRASIL[3] and (lon or lat) else None
+
+
+def pontos(candidatos, usos):
+    """Dos embargos sem desenho, os que têm um ponto que serve: [termo, data, tipo, município, lon, lat].
+    Fica de fora a coordenada usada em municípios diferentes ou em muitos termos. Quem cruza ainda exige que o imóvel seja do município do termo."""
+    return [c for c in candidatos if len(usos[tuple(c[4:])][0]) == 1 and usos[tuple(c[4:])][1] < REPETE]
+
+
+def embargos(origem, destino, destino_pontos=None):
     csv.field_size_limit(2 ** 31 - 1)
     c = dict.fromkeys(("termos", "cancelados", "desembargados", "sem_desenho", "desenho_ruim", "vigentes_com_desenho"), 0)
-    tipos, data = {}, ""
+    tipos, data, candidatos, usos, prova = {}, "", [], {}, [0, 0]
     with open(origem, encoding="utf-8-sig", errors="replace", newline="") as f, gzip.open(destino, "wt", encoding="utf-8", compresslevel=9) as s:
         leitor = csv.reader(f, delimiter=";")
         cab = next(leitor)
@@ -90,20 +109,37 @@ def embargos(origem, destino):
             if x["SIT_DESEMBARGO"] == "S":
                 c["desembargados"] += 1
                 continue
+            lugar, t = _lugar(x), x["TIPO_AREA"].lower()
+            tipo = "d" if "desmatamento" in t else "o" if t and not t.startswith("não se") else ""
+            termo, dia = x["NUM_TAD"] + (f"-{x['SER_TAD']}" if x["SER_TAD"] else ""), x["DAT_EMBARGO"][:10] or None
+            if lugar:
+                u = usos.setdefault(lugar, [set(), 0])
+                u[0].add(x["COD_MUNICIPIO"])
+                u[1] += 1
             if not x["GEOM_AREA_EMBARGADA"]:
                 c["sem_desenho"] += 1
+                if lugar and x["COD_MUNICIPIO"]:
+                    candidatos.append([termo, dia, tipo, x["COD_MUNICIPIO"], *lugar])
                 continue
             pols = wkt(x["GEOM_AREA_EMBARGADA"])
             cx = geo.limites(pols) if pols else None
             if not cx or cx[0] < geo.BRASIL[0] or cx[1] < geo.BRASIL[1] or cx[2] > geo.BRASIL[2] or cx[3] > geo.BRASIL[3]:
                 c["desenho_ruim"] += 1
                 continue
-            t = x["TIPO_AREA"].lower()
-            tipo = "d" if "desmatamento" in t else "o" if t and not t.startswith("não se") else ""
+            if lugar:       # onde há desenho dá para medir se a coordenada do termo costuma cair no lugar certo
+                prova[0] += 1
+                prova[1] += cx[0] - .045 <= lugar[0] <= cx[2] + .045 and cx[1] - .045 <= lugar[1] <= cx[3] + .045
             tipos[tipo] = tipos.get(tipo, 0) + 1
             c["vigentes_com_desenho"] += 1
-            s.write(json.dumps([x["NUM_TAD"] + (f"-{x['SER_TAD']}" if x["SER_TAD"] else ""), x["DAT_EMBARGO"][:10] or None, tipo,
-                                x["QTD_AREA_EMBARGADA"] or None, geo.codificar(pols, 5)], ensure_ascii=False, separators=(",", ":")) + "\n")
+            s.write(json.dumps([termo, dia, tipo, x["QTD_AREA_EMBARGADA"] or None, geo.codificar(pols, 5)], ensure_ascii=False, separators=(",", ":")) + "\n")
+    bons = pontos(candidatos, usos)
+    if destino_pontos:
+        with gzip.open(destino_pontos, "wt", encoding="utf-8", compresslevel=9) as s:
+            s.writelines(json.dumps(p, ensure_ascii=False, separators=(",", ":")) + "\n" for p in bons)
+        # quantos por cento dos vigentes ninguém consegue ver aqui: nem desenho, nem ponto que sirva
+        sem = c["sem_desenho"] + c["desenho_ruim"]
+        c.update(pontos=len(bons), pontos_descartados=len(candidatos) - len(bons), cego=round(100 * (sem - len(bons)) / max(1, sem + c["vigentes_com_desenho"])),
+                 prova_do_ponto={"com_desenho_e_ponto": prova[0], "a_menos_de_5_km": prova[1]})
     return {**c, "por_tipo": {"desmatamento": tipos.get("d", 0), "outro": tipos.get("o", 0), "nao_informado": tipos.get("", 0)}, "data": data}
 
 
@@ -132,7 +168,7 @@ def preparar(arquivo_embargos, arquivo_florestas, pasta, versao_florestas="2025/
             for b in iter(lambda: f.read(1 << 20), b""):
                 h.update(b)
         return h.hexdigest()
-    r = {"embargos": {**embargos(arquivo_embargos, os.path.join(pasta, "embargos.gz")), "sha256": digest(arquivo_embargos)},
+    r = {"embargos": {**embargos(arquivo_embargos, os.path.join(pasta, "embargos.gz"), os.path.join(pasta, "pontos.gz")), "sha256": digest(arquivo_embargos)},
          "florestas": {**florestas(arquivo_florestas, os.path.join(pasta, "florestas.gz")), "versao": versao_florestas, "sha256": digest(arquivo_florestas)}}
     with open(os.path.join(pasta, "restricoes.json"), "w", encoding="utf-8") as f:
         json.dump(r, f, ensure_ascii=False, indent=1)

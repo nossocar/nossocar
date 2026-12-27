@@ -31,7 +31,7 @@ jobs:
         run: |
           python -m nossocar restricoes ../embargos.csv ../cnfp.zip ../pronto
           ls -l ../pronto; rm -f ../embargos.csv ../cnfp.zip
-          test "$(zcat ../pronto/embargos.gz | wc -l)" -gt 20000 && test "$(zcat ../pronto/florestas.gz | wc -l)" -gt 1000
+          test "$(zcat ../pronto/embargos.gz | wc -l)" -gt 20000 && test "$(zcat ../pronto/florestas.gz | wc -l)" -gt 1000 && test "$(zcat ../pronto/pontos.gz | wc -l)" -gt 5000
       - uses: actions/checkout@v4
         with: { ref: prodes, path: ramo }
       - working-directory: ramo
@@ -39,7 +39,7 @@ jobs:
           rm -f embargos.gz.* florestas.gz.*
           split -b 45M -d -a 2 ../pronto/embargos.gz embargos.gz.
           split -b 45M -d -a 2 ../pronto/florestas.gz florestas.gz.
-          cp ../pronto/restricoes.json .
+          cp ../pronto/restricoes.json ../pronto/pontos.gz .
           git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
           git add -A . && git diff --cached --quiet || { git commit -qm "Embargos e florestas públicas em $(date -u +%F)" && git pull -q --rebase && git push -q; }
           git push -q origin :espia || true

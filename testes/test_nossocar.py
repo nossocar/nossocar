@@ -292,6 +292,38 @@ def test_embargo_e_floresta_dentro_do_imovel(tmp_path):
     assert n["embargos"] >= 1 and json.loads(gzip.decompress((tmp_path / "site/embargos/-240_-20.json.gz").read_bytes()))[0][0] == "A"
 
 
+def test_embargo_que_e_so_um_ponto_vira_aviso_com_filtro(tmp_path):
+    """O ponto é a coordenada do termo: às vezes a do lugar embargado, às vezes a do escritório. Só vale o que passa pelos filtros."""
+    cab = ["NOME_EMBARGADO", *restricoes.CAMPOS]
+    p = lambda n, mun, lon, lat, **k: ["FULANO DE TAL", *({"NUM_TAD": n, "SER_TAD": "E", "DAT_EMBARGO": "2020-01-02 00:00:00", "TIPO_AREA": "Desmatamento", "SIT_CANCELADO": "N",
+         "ULTIMA_ATUALIZACAO_RELATORIO": "2026-12-22", "COD_MUNICIPIO": mun, "NUM_LONGITUDE_TAD": lon, "NUM_LATITUDE_TAD": lat, **k}.get(c, "") for c in restricoes.CAMPOS)]
+    q = "POLYGON ((-60.5 -5.5, -60.49 -5.5, -60.49 -5.49, -60.5 -5.49, -60.5 -5.5))"
+    linhas = [p("1", "1300029", "-59.98", "-4.98"), p("2", "1300029", "-59,97", "-4,97"),       # valem: com ponto e com vírgula
+              p("3", "1300029", "-60.1", "-5.1"), p("4", "1300060", "-60.1", "-5.1"),           # a mesma coordenada em dois municípios
+              *[p(f"5{i}", "1300029", "-60.2", "-5.2") for i in range(10)],                     # um escritório com dez termos
+              p("6", "1300029", "0", "0"), p("7", "1300029", "", "-5"), p("8", "1300029", "-59.98", "4980"), p("9", "", "-59.96", "-4.96"),
+              p("A", "1300060", "-59.981", "-4.981"),                                             # cai no imóvel, mas o termo é de outro município
+              p("B", "1300029", "-60.495", "-5.495", GEOM_AREA_EMBARGADA=q), p("C", "1300029", "-62", "-5.495", GEOM_AREA_EMBARGADA=q)]
+    with open(tmp_path / "e.csv", "w", encoding="utf-8-sig", newline="") as f:
+        import csv
+        csv.writer(f, delimiter=";").writerows([cab, *linhas])
+    r = restricoes.embargos(str(tmp_path / "e.csv"), str(tmp_path / "embargos.gz"), str(tmp_path / "pontos.gz"))
+    txt = gzip.decompress((tmp_path / "pontos.gz").read_bytes()).decode()
+    assert "FULANO" not in txt and [json.loads(x)[0] for x in txt.splitlines()] == ["1-E", "2-E", "A-E"]
+    assert (r["sem_desenho"], r["pontos"], r["pontos_descartados"], r["cego"], r["prova_do_ponto"]) == (19, 3, 12, 76, {"com_desenho_e_ponto": 2, "a_menos_de_5_km": 1})
+    (tmp_path / "florestas.gz").write_bytes(gzip.compress(b""))
+    (tmp_path / "restricoes.json").write_text(json.dumps({"embargos": r}))
+    credito.abrir_restricoes(str(tmp_path))
+    c = [[_quadro(-60.0, -5.0, .04)]]
+    reg = ["AM-1300029-" + "A" * 32, "AT", "IRU", None, None, None, geo.area(c), 1, geo.codificar(c), geo.area(c), "", 0]
+    x, toca = credito.restringe(reg)
+    assert x == [0, [], 0, 0, 0, 0, [["2-E", "2020-01-02", "d"], ["1-E", "2020-01-02", "d"]]] and not toca
+    assert credito.restringe(reg[:8] + [geo.codificar([[_quadro(-59.0, -5.0, .04)]])] + reg[9:]) == (None, False)
+    from nossocar.empacotar import grupo
+    assert grupo("0", [0, 0, 0, 0, x], "2026-12-23") == 2          # bom saber: nunca impedimento
+    credito.abrir_restricoes(None)
+
+
 def test_porte_segue_a_lei():
     assert [modelo.porte(m) for m in (None, 9999, 10000, 40000, 40001, 150000, 150001)] == [0, 0, 1, 1, 2, 2, 3]
 
@@ -1307,7 +1339,7 @@ def test_comprovante_abre_do_html_do_json_e_do_pdf(tmp_path):
         abrir_comprovante(tmp_path / "outro.pdf")
 
 
-def _listas(tmp_path, tira=(), corta=(), tira_consulta=()):
+def _listas(tmp_path, tira=(), corta=(), tira_consulta=(), resumo="{}", pontos=False):
     """Monta um ramo prodes de mentira e roda ferramentas/listas.sh, a que traz as listas públicas de um estado."""
     import subprocess
     o, c, d = tmp_path / "origem", tmp_path / "consulta", tmp_path / "destino"
@@ -1319,7 +1351,9 @@ def _listas(tmp_path, tira=(), corta=(), tira_consulta=()):
             (o / n).write_bytes(cheio[:900] if n in corta else cheio)
     (o / "temas-sicar.gz.00").write_bytes(cheio[:2000])
     (o / "temas-sicar.gz.01").write_bytes(cheio[2000:])
-    (o / "restricoes.json").write_text("{}")
+    (o / "restricoes.json").write_text(resumo)
+    if pontos:
+        (o / "pontos.gz").write_bytes(cheio)
     for n in ("temas-sicar", "protegidas", "recompor"):
         if n not in tira_consulta:
             (c / f"{n}.gz").write_bytes(cheio)
@@ -1338,8 +1372,16 @@ def test_listas_vem_todas_ou_o_estado_para(tmp_path):
         (p := tmp_path / str(i)).mkdir()
         r, d = _listas(p, **caso)
         assert (r.returncode == 0) is certo, (caso, r.stderr)
+        assert not (d / "restricoes/pontos.gz").exists()
         if certo:
             assert len(gzip.decompress((d / "temas.gz").read_bytes())) == 4000 and (d / "restricoes/embargos.gz").exists() and not (d / ".prodes").exists()
+
+
+def test_pontos_dos_embargos_vem_quando_a_rotina_ja_os_fez(tmp_path):
+    for i, (pontos, certo) in enumerate([(True, True), (False, False)]):       # o resumo diz que existem: se faltam, o estado para
+        (p := tmp_path / str(i)).mkdir()
+        r, d = _listas(p, resumo='{"embargos": {"cego": 17}}', pontos=pontos)
+        assert (r.returncode == 0) is certo and (d / "restricoes/pontos.gz").exists() is certo, r.stderr
 
 
 def test_portal_insiste_antes_de_usar_luzes_antigas(monkeypatch):

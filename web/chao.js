@@ -43,6 +43,18 @@ const Chao = (() => {
       },
     };
   }
-  return { montar, X, Y, LON, LAT, nivel, cobertura, MUNDO };
+  const puxa = (src, cors, ms) => new Promise((ok, no) => { const i = new Image(), t = setTimeout(() => { i.src = ""; no(Error("demorou")) }, ms); if (cors) i.crossOrigin = "anonymous"; i.onload = () => { clearTimeout(t); ok(i) }; i.onerror = () => { clearTimeout(t); no(Error("sem imagem")) }; i.src = src });
+  /* A foto antiga às vezes tem um véu de neblina azulada. O que há de mais escuro na cena (mata fechada, água) é quase igual nos dois anos:
+     a diferença ali é o véu, não a paisagem, e é só ela que se desconta. Uma derrubada continua aparecendo como derrubada. */
+  function veu(antes, depois) {
+    const faixa = p => [0, 1, 2].map(c => { const l = []; for (let i = c; i < p.length; i += 4 * 7) l.push(p[i]); l.sort((a, b) => a - b); return [l[Math.floor(l.length * .05)], l[Math.floor(l.length * .95)]] }), a = faixa(antes), d = faixa(depois), r = a.map(([e, claro], i) => {
+      const novo = e + Math.max(-48, Math.min(12, d[i][0] - e)), k = Math.max(1, Math.min(1.6, (claro - novo) / Math.max(1, claro - e))); return [k, novo - e * k, novo - e] });      // o véu também tira contraste: o que era claro fica como estava
+    return Math.max(...r.map(x => Math.abs(x[2]))) < 8 ? null : r.map(x => x.slice(0, 2));
+  }
+  async function medirVeu(v, w, h) {
+    const z = Math.max(4, Math.min(12, Math.round(Math.log2(MUNDO / 256 / v.mpp)) - 2)), l = cobertura(v, w, h, z).slice(0, 9), t = document.createElement("canvas"), g = t.getContext("2d", { willReadFrequently: true }); t.width = 256 * l.length; t.height = 256;
+    const um = async ano => { const im = await Promise.all(l.map(q => puxa(Satelite.ladrilho(ano, ...q), true, 15000))); im.forEach((i, k) => g.drawImage(i, k * 256, 0)); return g.getImageData(0, 0, t.width, 256).data }; const a = await um(2018), d = await um(2025); return veu(a, d);
+  }
+  return { montar, X, Y, LON, LAT, nivel, cobertura, MUNDO, veu, medirVeu };
 })();
 if (typeof module !== "undefined") module.exports = Chao;

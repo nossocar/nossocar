@@ -125,9 +125,13 @@ O servidor da foto fica sabendo que área a pessoa olhou. Por isso, quando a fic
 
 O Sicar marca embargos, mas pode estar atrás da lista que a regra do crédito cita, a do Ibama. Por isso `restricoes.py` lê as fontes diretas:
 
-- **Termos de embargo**, dados abertos do Ibama, renovados todo dia. O arquivo tem nome e CPF: o programa lê só onze colunas, nenhuma delas pessoal,
+- **Termos de embargo**, dados abertos do Ibama, renovados todo dia. O arquivo tem nome e CPF: o programa lê só catorze colunas, nenhuma delas pessoal,
   numa máquina temporária do GitHub que é apagada em seguida. Saem os termos cancelados, os substituídos e os desembargados.
-  Dos 92.360 vigentes em 23/12/2026, 40.253 não têm desenho e não podem ser cruzados. A página avisa disso.
+  Dos 92.360 vigentes em 23/12/2026, 40.253 não têm desenho. A página avisa disso.
+- **Embargos que são só um ponto.** Muitos dos que não têm desenho trazem a coordenada do termo. Ela costuma ser a do lugar embargado, mas pode ser a de onde o fiscal
+  estava. Por isso o ponto vira aviso, nunca impedimento, e só quando cai dentro de um imóvel do município que o termo declara. Coordenada usada em mais de um município,
+  ou em dez termos ou mais, fica de fora. `restricoes.json` diz quantos pontos valeram, quantos foram descartados e, nos embargos com desenho, quantas coordenadas caem a
+  menos de 5 km dele (`prova_do_ponto`).
 - **Cadastro Nacional de Florestas Públicas 2025/2**, do Serviço Florestal Brasileiro: só o tipo B, sem destinação.
 
 A rotina roda aos domingos e às quartas e guarda o resultado no ramo `prodes`. Cada região refaz a conferência de crédito toda semana, mesmo sem
