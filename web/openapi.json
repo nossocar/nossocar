@@ -62,7 +62,7 @@
       "description": "Não está na base publicada"
      },
      "429": {
-      "description": "Mais de 60 pedidos em um minuto"
+      "description": "Mais de 60 pedidos em um minuto ou mais de 25 MB em uma hora"
      }
     }
    }
@@ -106,7 +106,7 @@
       "description": "Não está na base publicada"
      },
      "429": {
-      "description": "Mais de 60 pedidos em um minuto"
+      "description": "Mais de 60 pedidos em um minuto ou mais de 25 MB em uma hora"
      }
     }
    }
@@ -227,7 +227,7 @@
       "description": "Não está na base publicada"
      },
      "429": {
-      "description": "Mais de 60 pedidos em um minuto"
+      "description": "Mais de 60 pedidos em um minuto ou mais de 25 MB em uma hora"
      }
     }
    }

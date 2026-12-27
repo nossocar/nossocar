@@ -197,7 +197,7 @@ pelo desenho simplificado, com 60 m de folga, e a resposta final sai do contorno
 
 Uma função no Supabase, em São Paulo, que lê os arquivos públicos das regiões, confere a impressão digital de cada um e responde com as mesmas regras da página:
 importa `web/nucleo.js`, `credito.js`, `resposta.js`, `lugar.js` e `formatos.js`, sem cópia. Não tem banco de dados próprio e não pergunta nada ao Sicar.
-Aceita só leitura, até 60 pedidos por minuto e até 1 GB por mês; acima disso, manda usar os arquivos abertos. Guarda o total de pedidos e de bytes por dia, e nada
+Aceita só leitura. Cada pessoa tem até 60 pedidos por minuto e 25 MB por hora; somando todos, são até 150 MB por dia, para ninguém gastar sozinho o mês, e 1 GB por mês; acima disso, manda usar os arquivos abertos. Guarda o total de pedidos e de bytes por dia, e nada
 sobre quem pediu ou o que pediu. O que está no ar é o código deste repositório, preso a um commit.
 
 ## Funcionamento
