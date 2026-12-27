@@ -4,7 +4,7 @@
 #   cofre.sh buscar  UF PASTA      recupera a versão mais nova para PASTA (nada, se for a primeira vez)
 #   cofre.sh leitura UF PASTA      baixa a leitura mais nova do coletor, se houver
 #   cofre.sh guardar UF PASTA SITE sobe PASTA e a versão comprimida que vai para o site
-#   cofre.sh sites   DESTINO       monta em DESTINO a versão mais nova de cada estado
+#   cofre.sh sites   DESTINO [UF…] monta em DESTINO a versão mais nova de cada estado, ou só dos estados pedidos
 set -euo pipefail
 R="${GH_REPO:?}" T=estado MANTER=6
 nomes() { gh release view "$T" -R "$R" --json assets --jq '.assets[].name' 2>/dev/null | grep -E "^$1-[A-Z]{2}-" | sort || true; }
@@ -51,8 +51,9 @@ guardar)
   gh release view mensal -R "$R" >/dev/null 2>&1 || gh release create mensal -R "$R" --latest=false --title "Uma base por mês" --notes "A primeira publicação completa de cada estado em cada mês. Nunca é apagada."
   if ! gh release view mensal -R "$R" --json assets --jq '.assets[].name' | grep -qx "$m"; then mv "$w/estado-$2-$d.tar.gz" "$w/$m" && gh release upload mensal -R "$R" "$w/$m"; fi ;;
 sites)
-  mkdir -p "$2"
+  mkdir -p "$2"; so=" ${*:3} "
   for uf in $(nomes site | cut -d- -f2 | sort -u); do
+    [ -z "${so// }" ] || [[ "$so" == *" $uf "* ]] || { echo "$uf: não é desta região"; continue; }
     n=$(nomes site | grep -E "^site-$uf-" | tail -1)
     gh release download "$T" -R "$R" -p "$n" -O - | tar x -C "$2"
     echo "$n"

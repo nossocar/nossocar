@@ -1464,6 +1464,23 @@ def test_a_divisao_do_pais_e_a_mesma_em_todo_lugar():
         assert json.loads(re.search(r"inputs.ufs \|\| '(\[.+?\])'", le(f"regioes/dados-{r}/.github/workflows/atualizar.yml"))[1]) == u.upper().split(), r
 
 
+def test_cada_pagina_leva_so_os_estados_dela(tmp_path):
+    """A Bahia mudou de repositório; a base antiga continua guardada no Nordeste, mas não pode voltar para a página dele."""
+    gh = tmp_path / "gh"
+    gh.write_text("""#!/usr/bin/env bash
+if [ "$2" = view ]; then printf 'site-BA-20261227-0650.tar\\nsite-SE-20261226-0101.tar\\nsite-SE-20261227-0722.tar\\n'; exit; fi
+while [ $# -gt 0 ]; do [ "$1" = -p ] && n=$2; shift; done
+d=$(mktemp -d); u=$(echo "$n" | cut -d- -f2 | tr A-Z a-z); mkdir "$d/$u"; echo "$n" > "$d/$u/x"; tar c -C "$d" "$u"
+""")
+    gh.chmod(0o755)
+    amb = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "GH_REPO": "nossocar/dados-nordeste"}
+    cofre = os.path.join(os.path.dirname(__file__), "..", "ferramentas", "cofre.sh")
+    subprocess.run(["bash", cofre, "sites", str(tmp_path / "so"), "SE", "AL"], env=amb, check=True)
+    subprocess.run(["bash", cofre, "sites", str(tmp_path / "todos")], env=amb, check=True)
+    assert os.listdir(tmp_path / "so") == ["se"] and (tmp_path / "so/se/x").read_text() == "site-SE-20261227-0722.tar\n"
+    assert sorted(os.listdir(tmp_path / "todos")) == ["ba", "se"]
+
+
 def test_rotinas_do_github():
     """Uma rotina que o GitHub não consegue ler para em silêncio, e um programa de fora sem versão presa pode mudar sem a gente ver."""
     yaml = pytest.importorskip("yaml")
