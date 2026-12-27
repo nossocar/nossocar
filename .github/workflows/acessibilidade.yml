@@ -19,7 +19,7 @@ jobs:
       - run: pip install -q playwright==1.55.0
       - name: Procurar texto de fora que vira programa
         env: { NAVEGADOR: chrome }
-        run: python testes/seguranca.py
+        run: python -m simulador.demo > /dev/null && python testes/seguranca.py
       - run: cd /tmp && npm pack --silent axe-core@4.10.3 && tar xzf axe-core-4.10.3.tgz
       - name: Montar o site como ele vai ao ar
         run: |

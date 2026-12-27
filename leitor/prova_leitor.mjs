@@ -19,14 +19,14 @@ const bilhete = (muda = {}, chave = privateKey, cab = { alg: "RS256", kid: "k1" 
 const cod = (i) => `SC-4200051-${i.toString(16).toUpperCase().padStart(32, "0")}`;
 const base = Array.from({ length: 12 }, (_, i) => ({ cod_imovel: cod(i), status_imovel: "AT", dat_criacao: "2020-01-01T00:00:00Z", area: i + 0.5, condicao: "Aguardando análise", m_fiscal: 1, tipo_imovel: "IRU" }));
 let pedidos = [], resposta = null;
-const s = await servidor(45200, "folha", ["meio"], (f) => {
+const s = await servidor(0, "folha", ["meio"], (f) => {
   const q = Object.fromEntries(new URLSearchParams(f)); pedidos.push(q);
   if (resposta) return resposta;
   return http(gzipSync(JSON.stringify({ features: base.map((p) => ({ properties: p })), numberMatched: 438600 })), "Content-Type: application/json;charset=UTF-8\r\nContent-Encoding: gzip\r\n");
 });
 let estado = { enviados_mes: 0, recusa: null, ha_ms: null }, linhas = [], esperas = [];
 let buscas = [], devolve = null;
-const amb = { busca: async (url, agente) => { assert.ok(agente.includes("NossoCAR")); buscas.push(new URL(url)); return { http: 200, tipo: "application/json;charset=UTF-8", ...devolve, corpo: Buffer.from(devolve.corpo) }; }, raizes: lista([pem("raiz")]), canal: () => canal(45200), chaves: async () => [jwk], situacao: async () => estado, registra: async (l) => { linhas.push(l); }, espera: async (ms) => { esperas.push(ms); }, agora: () => Date.now() };
+const amb = { busca: async (url, agente) => { assert.ok(agente.includes("NossoCAR")); buscas.push(new URL(url)); return { http: 200, tipo: "application/json;charset=UTF-8", ...devolve, corpo: Buffer.from(devolve.corpo) }; }, raizes: lista([pem("raiz")]), canal: () => canal(s.address().port), chaves: async () => [jwk], situacao: async () => estado, registra: async (l) => { linhas.push(l); }, espera: async (ms) => { esperas.push(ms); }, agora: () => Date.now() };
 const chama = (q, b = bilhete(), metodo = "POST") => atende(new Request("http://x/", { method: metodo, headers: b ? { authorization: "Bearer " + b } : {}, body: metodo === "POST" ? JSON.stringify(q) : undefined }), amb);
 
 // 1. Quem não é a rotina do NossoCAR não chega ao Sicar.
