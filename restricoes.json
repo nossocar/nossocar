@@ -1,18 +1,18 @@
 {
  "embargos": {
-  "termos": 117715,
-  "cancelados": 6432,
-  "desembargados": 18923,
-  "sem_desenho": 40253,
+  "termos": 117728,
+  "cancelados": 6433,
+  "desembargados": 18939,
+  "sem_desenho": 40250,
   "desenho_ruim": 0,
-  "vigentes_com_desenho": 52107,
+  "vigentes_com_desenho": 52106,
   "por_tipo": {
-   "desmatamento": 29730,
+   "desmatamento": 29738,
    "outro": 1302,
-   "nao_informado": 21075
+   "nao_informado": 21066
   },
-  "data": "2026-12-23",
-  "sha256": "2737797faf4d4f0dc3626f2a363f3957a0eceea82a3ae4fcca446dda657a487b"
+  "data": "2026-12-25",
+  "sha256": "7967464a430a7d3773f9975d4a056238281735b3d8dee77e0af81d2b7a978993"
  },
  "florestas": {
   "glebas": 1730,
