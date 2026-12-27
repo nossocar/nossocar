@@ -19,7 +19,7 @@ from .mudancas import agora, dia_brasilia
 
 UFS = sorted(" ".join(REGIOES.values()).split())
 # O dia da conferência completa de cada região. Quem manda é .github/workflows/leitura.yml; um teste confere se os dois dizem o mesmo.
-DIA_DA_CONFERENCIA = {"norte": "segunda", "nordeste": "terça", "centro-oeste": "quarta", "sudeste": "quinta", "sul": "sexta"}
+DIA_DA_CONFERENCIA = {"norte": "segunda", "nordeste": "terça", "centro-oeste": "quarta", "sudeste": "quinta", "sul": "sexta", "bahia": "sábado"}
 
 
 def _hora(instante):

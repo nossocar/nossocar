@@ -21,7 +21,7 @@ const cor = k => getComputedStyle(document.documentElement).getPropertyValue("--
 let atual, man, manTxt, diario = [], linhas = [], q = vazio(), res = null, mostrar = 30, M = null, aba = "mapa";
 const cache = new Map(), mudancas = {}; let baixado = 0;
 /* Hospedagem com limite de arquivos: os mesmos blocos vêm juntos, um pacote por município (ver nossocar/empacotar.py). */
-const marca = document.querySelector("meta[name=nossocar-pacotes]"), UF = /^[a-z]{2}$/.test(new URLSearchParams(location.search).get("uf") || "") ? new URLSearchParams(location.search).get("uf") : null, REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
+const marca = document.querySelector("meta[name=nossocar-pacotes]"), UF = /^[a-z]{2}$/.test(new URLSearchParams(location.search).get("uf") || "") ? new URLSearchParams(location.search).get("uf") : null, REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ce ma pb pe pi rn se", bahia: "ba", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
 const BR = !UF && !!document.querySelector("meta[name=nossocar-brasil]"), regiaoDe = u => `../../dados-${Object.keys(REGIOES).find(r => REGIOES[r].split(" ").includes(u))}/`, BASE = UF ? regiaoDe(UF) + UF + "/" : (marca?.content || "v1") + "/", EMPACOTADO = !!(UF || marca), GZ = UF ? ".gz" : "", pacotes = new Map(); let lotes = marca?.dataset.lotes?.split(" ");
 function pega(p, como = "json", amplo) {
   const x = EMPACOTADO && man && /^(?:imoveis|municipios|mapas|historico|contornos|cruzamentos)\/(\d{7})/.exec(p); if (!x) return baixa(p, como);
@@ -393,7 +393,7 @@ function etapas(e) {
   $("etapas").hidden = !t; if (!t) return; $("etapas").innerHTML = `<h3 role="heading" aria-level="2">Quem precisa agir</h3><div class="trilho" role="img" aria-label="${f.map((x, i) => `${x[0]}: ${nf(e[i] / t * 100, 1)}%`).join("; ")}">${f.map((x, i) => `<i style="flex:${e[i]};background:var(--${x[2]})"></i>`).join("")}</div>` + f.map((x, i) => `<p><i style="background:var(--${x[2]})"></i><b class="num">${nf(e[i])}</b> ${x[0].toLowerCase()}${x[1] ? `<span class="sub">, ${x[1]}</span>` : ""}</p>`).join("");
 }
 /* ---------- crédito rural: a regra do banco, imóvel por imóvel, em qualquer estado ---------- */
-const C = Credito, indices = () => indices.p ??= Promise.allSettled(Object.keys(REGIOES).map(r => fetch(`../../dados-${r}/indice.json`).then(x => x.ok ? x.json() : []))).then(l => l.flatMap(x => x.value || [])).then(l => (l.length || (indices.p = null), l));
+const C = Credito, indices = () => indices.p ??= Promise.allSettled(Object.keys(REGIOES).map(r => fetch(`../../dados-${r}/indice.json`).then(x => x.ok ? x.json() : []).then(l => l.filter(e => REGIOES[r].includes(e.uf.toLowerCase()))))).then(l => l.flatMap(x => x.value || [])).then(l => (l.length || (indices.p = null), l));
 const SOLTO = !UF && !BR, creditos = new Map(), municipiosC = new Map();
 const baseDe = uf => SOLTO ? BASE : regiaoDe(uf) + uf + "/", junto = (m, k, f) => { if (!m.has(k)) m.set(k, f().catch(e => { m.delete(k); throw e })); return m.get(k) };
 const creditoUF = uf => junto(creditos, uf, async () => { const r = await fetch(baseDe(uf) + "credito.json"); if (r.status === 404) return null; if (!r.ok) throw Error(r.status); return r.json() });

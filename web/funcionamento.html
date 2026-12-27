@@ -96,7 +96,7 @@ fetch("funcionamento.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : P
   mostra(abre.dia); $("#par").hidden = false;
   /* O que a leitura do dia não pega, e quando cada região foi conferida inteira. Vale a data do estado mais antigo: uma data só esconderia quem ficou para trás. */
   const C = D.conferencia; if (!C) return;
-  const lista = l => new Intl.ListFormat("pt-BR").format(l), NOME = { norte: "Norte", nordeste: "Nordeste", "centro-oeste": "Centro-Oeste", sudeste: "Sudeste", sul: "Sul" }, passou = d => Math.round((Date.parse(hoje) - Date.parse(d)) / 864e5);
+  const lista = l => new Intl.ListFormat("pt-BR").format(l), NOME = { norte: "Norte", nordeste: "Nordeste, sem a Bahia", bahia: "Bahia", "centro-oeste": "Centro-Oeste", sudeste: "Sudeste", sul: "Sul" }, passou = d => Math.round((Date.parse(hoje) - Date.parse(d)) / 864e5);
   $("#sem-data").textContent = C.sem_data.length ? `Em ${C.sem_data.length} estados essa espera é mais comum, porque o Sicar não informa a data de atualização: ${lista(C.sem_data)}.` : "";
   $("#conferencias tbody").innerHTML = C.regioes.map(r => { const v = Object.values(r.ufs).map(x => x.dia).sort()[0]; return `<tr><th scope="row">${NOME[r.regiao]}</th><td>${r.quando}</td><td${passou(v) > 9 ? ` class="atrasada"` : ""}>${v.slice(8)}/${v.slice(5, 7)}${passou(v) > 9 ? `, atrasada: ${dias(passou(v))}` : ""}</td></tr>`; }).join("");
   const f = C.regioes.flatMap(r => Object.values(r.ufs)).filter(x => x.total), t = f.reduce((a, x) => a + x.total, 0), n = f.reduce((a, x) => a + x.diferentes, 0);

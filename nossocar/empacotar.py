@@ -295,11 +295,11 @@ def empacotar(origem, web, destino, base="dados"):
     return sum(len(f) for _, _, f in os.walk(destino))
 
 
-REGIOES = ("norte", "nordeste", "centro-oeste", "sudeste", "sul")
+REGIOES = ("norte", "nordeste", "bahia", "centro-oeste", "sudeste", "sul")
 
 
 def somar_luzes(partes):
-    """As luzes das cinco regiões num arquivo só, que é o primeiro que a entrada do site abre."""
+    """As luzes de todas as regiões num arquivo só, que é o primeiro que a entrada do site abre."""
     q, total = {}, 0
     for p in partes:
         total += p["total"]
@@ -333,6 +333,9 @@ def portal(web, destino, dados=None):
     shutil.copytree(web, destino)
     if dados:
         try:
+            ufs = [e["uf"] for r in REGIOES for e in json.loads(_pede(f"{dados}/dados-{r}/indice.json"))]
+            if len(ufs) != len(set(ufs)):              # um estado mudando de repositório aparece nos dois por alguns minutos
+                raise ValueError("estado repetido em duas regiões")
             partes = [json.loads(_pede(f"{dados}/dados-{r}/luzes.json")) for r in REGIOES]
             _grava(os.path.join(destino, "luzes.json"), json.dumps(somar_luzes(partes), ensure_ascii=False, separators=(",", ":")), False)
         except (OSError, ValueError, KeyError) as e:

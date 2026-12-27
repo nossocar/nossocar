@@ -1,4 +1,4 @@
-# O trabalho de uma região inteira. Os repositórios dados-norte, dados-nordeste, dados-centro-oeste,
+# O trabalho de uma região inteira. Os repositórios dados-norte, dados-nordeste, dados-bahia, dados-centro-oeste,
 # dados-sudeste e dados-sul só chamam este arquivo, então a regra é uma só para o país.
 name: Região
 on:

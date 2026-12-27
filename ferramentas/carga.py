@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 SITE, API = "https://nossocar.github.io", "https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/api"
-REGIOES = {"norte": "ac am ap pa ro rr to", "nordeste": "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", "sudeste": "es mg rj sp", "sul": "pr rs sc"}
+REGIOES = {"norte": "ac am ap pa ro rr to", "nordeste": "al ce ma pb pe pi rn se", "bahia": "ba", "centro-oeste": "df go ms mt", "sudeste": "es mg rj sp", "sul": "pr rs sc"}
 DEGRAUS, SEGUNDOS, PAUSA, TETO = (25, 50, 100), 45, (10, 20), 400e6        # pessoas ao mesmo tempo, duração de cada degrau, leitura entre uma consulta e outra, bytes por máquina
 PASSO = SEGUNDOS + 45             # com várias máquinas, um degrau começa em todas ao mesmo tempo, a cada tantos segundos
 AGENTE = {"User-Agent": "NossoCAR-prova-de-carga (+https://github.com/nossocar/nossocar)", "Accept-Encoding": "gzip"}
@@ -136,7 +136,7 @@ def roda(maquina=0, inicio=None):
 
 def mede_api():
     p, tempos, falhas = Pessoa(API), [], 0
-    cods = [c for uf, r in (("sc", "sul"), ("pa", "norte"), ("mg", "sudeste"), ("ba", "nordeste"), ("mt", "centro-oeste"))
+    cods = [c for uf, r in (("sc", "sul"), ("pa", "norte"), ("mg", "sudeste"), ("ba", "bahia"), ("mt", "centro-oeste"))
             for c in json.loads(Pessoa(SITE).pega(f"/dados-{r}/{uf}/credito.json")[2])["exemplos"][:8]]
     for c in cods:
         t = time.time()

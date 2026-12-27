@@ -1,6 +1,6 @@
 // O relógio do NossoCAR: avisa o GitHub que está na hora. O agendamento do GitHub atrasa ou pula sem avisar; o do banco, em São Paulo, não.
 // Só sabe pedir as tarefas desta lista, sempre no ramo main. Quem chama é o próprio banco, com um bilhete que vale uma vez e por cinco minutos.
-const DADOS = ["norte", "nordeste", "centro-oeste", "sudeste", "sul"].map((r) => "dados-" + r);
+const DADOS = ["norte", "nordeste", "bahia", "centro-oeste", "sudeste", "sul"].map((r) => "dados-" + r);
 export const TAREFAS = {
   leitura: [["nossocar", "leitura.yml", { atraso: "8" }]],            // a do dia: lê tudo o que foi lido há mais de 8 horas
   reforco: [["nossocar", "leitura.yml", { atraso: "18" }]],           // só pega o que a do dia não conseguiu

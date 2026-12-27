@@ -33,7 +33,7 @@ jobs:
   regiao:
     uses: nossocar/nossocar/.github/workflows/regiao.yml@main
     with:
-      ufs: ${{ inputs.ufs || '["AL","BA","CE","MA","PB","PE","PI","RN","SE"]' }}
+      ufs: ${{ inputs.ufs || '["AL","CE","MA","PB","PE","PI","RN","SE"]' }}
       aceitar: ${{ inputs.aceitar || '' }}
       recomecar: ${{ inputs.recomecar || '' }}
       remontar: ${{ inputs.remontar || false }}

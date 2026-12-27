@@ -17,7 +17,7 @@ jobs:
       - name: Sortear municípios de cada estado e refazer as contas
         run: |
           ruim=0
-          for r in norte nordeste centro-oeste sudeste sul; do
+          for r in norte nordeste bahia centro-oeste sudeste sul; do
             site="https://nossocar.github.io/dados-$r"
             ufs=$(curl -sf "$site/indice.json" | python -c "import json,sys; print(*[x['uf'].lower() for x in json.load(sys.stdin)])") || { echo "dados-$r: ainda sem site"; continue; }
             for uf in $ufs; do
@@ -33,7 +33,7 @@ jobs:
           import json, sys, urllib.request
           le = lambda u: json.load(urllib.request.urlopen("https://nossocar.github.io/" + u, timeout=60))
           sem, n = [], 0
-          for r in "norte nordeste centro-oeste sudeste sul".split():
+          for r in "norte nordeste bahia centro-oeste sudeste sul".split():
               for x in le(f"dados-{r}/indice.json"):
                   n += 1
                   if not (x.get("credito") or {}).get("ibama_em"): sem.append(x["uf"])

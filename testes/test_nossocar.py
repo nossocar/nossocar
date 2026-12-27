@@ -1167,8 +1167,8 @@ def test_a_pagina_diz_o_que_espera_a_conferencia_da_semana():
     assert sul["ufs"] == {"PR": {"dia": cfg["base"]}, "RS": {"dia": cfg["base"]}, "SC": {"dia": "2026-12-25", "total": 1000, "diferentes": 6}}
     assert sorted(u for r in c["regioes"] for u in r["ufs"]) == UFS and len(c["sem_data"]) == 12 and not set(c["sem_data"]) & set(cfg["com_data"])
     rotina = open(os.path.join(raiz, ".github", "workflows", "leitura.yml"), encoding="utf-8").read()
-    semana = dict(zip("12345", ("segunda", "terça", "quarta", "quinta", "sexta")))
-    assert {r: semana[n] for n, r in re.findall(r"([1-5])\) r=([a-z-]+);;", rotina)} == DIA_DA_CONFERENCIA
+    semana = dict(zip("123456", ("segunda", "terça", "quarta", "quinta", "sexta", "sábado")))
+    assert {r: semana[n] for n, r in re.findall(r"([1-6])\) r=([a-z-]+);;", rotina)} == DIA_DA_CONFERENCIA
 
 
 def test_acervo_da_reserva_legal(tmp_path, monkeypatch):
@@ -1426,6 +1426,42 @@ def test_portal_insiste_antes_de_usar_luzes_antigas(monkeypatch):
         return R()
     monkeypatch.setattr(empacotar.urllib.request, "urlopen", abre)
     assert empacotar._pede("x", espera=0) == b"ok" and len(vezes) == 3
+
+
+def test_portal_nao_soma_duas_vezes_o_estado_que_mudou_de_repositorio(tmp_path, monkeypatch):
+    from nossocar import empacotar
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web/index.html").write_text("<html><head></head><body></body></html>")
+    (tmp_path / "web/luzes.json").write_text('{"total": 1}')
+    luzes = {"total": 10, "ibama": "2026-12-27", "lido": "2026-12-27", "nomes": ["X"], "cel": [1, 2, 3, 0]}
+    casa = {"nordeste": ["SE"], "bahia": ["BA"]}
+
+    def pede(url):
+        regiao = re.search(r"/dados-([a-z-]+)/", url)[1]
+        return json.dumps(luzes if url.endswith("luzes.json") else [{"uf": u} for u in casa.get(regiao, [])]).encode()
+    monkeypatch.setattr(empacotar, "_pede", pede)
+    total = lambda: json.loads((tmp_path / "site/luzes.json").read_text())["total"]
+    empacotar.portal(str(tmp_path / "web"), str(tmp_path / "site"), "https://x")
+    assert total() == 60
+    casa["nordeste"] = ["BA", "SE"]                    # por alguns minutos, a Bahia está nos dois
+    empacotar.portal(str(tmp_path / "web"), str(tmp_path / "site"), "https://x")
+    assert total() == 1
+
+
+def test_a_divisao_do_pais_e_a_mesma_em_todo_lugar():
+    """O país está dividido em arquivos de cinco linguagens; um estado fora do lugar em um deles sumiria só ali."""
+    from nossocar.coletor import REGIOES
+    from nossocar import empacotar
+    raiz = os.path.join(os.path.dirname(__file__), "..")
+    le = lambda p: open(os.path.join(raiz, p), encoding="utf-8").read()
+    certo = {r: u.lower() for r, u in REGIOES.items()}
+    assert len(" ".join(certo.values()).split()) == 27 and set(empacotar.REGIOES) == set(certo)
+    for p in ("web/app.js", "web/entrada.js", "web/faz.js", "api/api.mjs", "testemunha/testemunha.mjs", "ferramentas/carga.py"):
+        assert dict(re.findall(r'"?([a-z-]+)"?: "((?:[a-z]{2} ?)+)"', re.search(r"REGIOES = \{(.+?)\}", le(p))[1])) == certo, p
+    for p in ("web/diario.js", "relogio/relogio.mjs"):
+        assert set(re.search(r'\["norte"[^\]]+\]', le(p))[0].strip("[]").replace('"', "").split(", ")) == set(certo), p
+    for r, u in certo.items():
+        assert json.loads(re.search(r"inputs.ufs \|\| '(\[.+?\])'", le(f"regioes/dados-{r}/.github/workflows/atualizar.yml"))[1]) == u.upper().split(), r
 
 
 def test_rotinas_do_github():

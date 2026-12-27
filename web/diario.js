@@ -43,9 +43,9 @@ const Diario = (() => {
 if (typeof module !== "undefined") module.exports = Diario;
 else {
   const $ = s => document.querySelector(s), D = Diario, R = Resposta, esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const REGIOES = ["norte", "nordeste", "centro-oeste", "sudeste", "sul"], UFS = { AC: "Acre", AL: "Alagoas", AM: "Amazonas", AP: "Amapá", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MG: "Minas Gerais", MS: "Mato Grosso do Sul", MT: "Mato Grosso", PA: "Pará", PB: "Paraíba", PE: "Pernambuco", PI: "Piauí", PR: "Paraná", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RO: "Rondônia", RR: "Roraima", RS: "Rio Grande do Sul", SC: "Santa Catarina", SE: "Sergipe", SP: "São Paulo", TO: "Tocantins" };
+  const REGIOES = ["norte", "nordeste", "bahia", "centro-oeste", "sudeste", "sul"], UFS = { AC: "Acre", AL: "Alagoas", AM: "Amazonas", AP: "Amapá", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MG: "Minas Gerais", MS: "Mato Grosso do Sul", MT: "Mato Grosso", PA: "Pará", PB: "Paraíba", PE: "Pernambuco", PI: "Piauí", PR: "Paraná", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RO: "Rondônia", RR: "Roraima", RS: "Rio Grande do Sul", SC: "Santa Catarina", SE: "Sergipe", SP: "São Paulo", TO: "Tocantins" };
   const pega = (r, p) => fetch(`../dados-${r}/${p}`, { cache: "no-cache" }).then(x => x.ok ? x.json() : null), guardado = new Map(), num = D.num;
-  const doDia = d => guardado.get(d) || guardado.set(d, Promise.all(REGIOES.map(r => onde.get(d)?.has(r) ? pega(r, `novidades/${d}.json`).catch(() => null) : null)).then(l => l.filter(Boolean).flat())).get(d);
+  const doDia = d => guardado.get(d) || guardado.set(d, Promise.all(REGIOES.map(r => onde.get(d)?.has(r) ? pega(r, `novidades/${d}.json`).catch(() => null) : null)).then(l => { const vistos = new Set(); return l.filter(Boolean).flat().filter(e => !vistos.has(e.uf) && vistos.add(e.uf)) })).get(d);
   const onde = new Map(), iguais = new Map(); let datas = [], dia = null, uf = "", quantosFora = 6, vez = 0;
   const linha = (n, nome, texto) => `<li><b>${num(n)}</b><div><strong>${nome}</strong>${texto ? `<span>${texto}</span>` : ""}</div></li>`;
 

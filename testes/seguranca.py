@@ -24,7 +24,7 @@ def main():
     with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
         for c in (["regiao", f"{d}/dados-sul", "publico"], ["portal", f"{d}/nossocar"]):
             subprocess.run([sys.executable, "-m", "nossocar", *c], check=True, stdout=subprocess.DEVNULL)
-        for r in ("norte", "nordeste", "centro-oeste", "sudeste"):
+        for r in ("norte", "nordeste", "bahia", "centro-oeste", "sudeste"):
             Path(d, f"dados-{r}").mkdir(); Path(d, f"dados-{r}/indice.json").write_text("[]")
         s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quieto, directory=d)); threading.Thread(target=s.serve_forever, daemon=True).start()
         base, b = f"http://127.0.0.1:{s.server_port}/nossocar/", p.chromium.launch(channel=os.environ.get("NAVEGADOR") or None)

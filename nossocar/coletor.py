@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from .fonte import FonteWFS
 from .modelo import sha
 
-REGIOES = {"norte": "AC AM AP PA RO RR TO", "nordeste": "AL BA CE MA PB PE PI RN SE", "centro-oeste": "DF GO MS MT",
+REGIOES = {"norte": "AC AM AP PA RO RR TO", "nordeste": "AL CE MA PB PE PI RN SE", "bahia": "BA", "centro-oeste": "DF GO MS MT",
            "sudeste": "ES MG RJ SP", "sul": "PR RS SC"}
 
 

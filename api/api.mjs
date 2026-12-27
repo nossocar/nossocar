@@ -1,7 +1,7 @@
 // A API de consulta do NossoCAR: um imóvel, um ponto ou um município filtrado, sem baixar a base inteira.
 // Não tem banco próprio e não pergunta nada ao Sicar: lê os mesmos arquivos públicos que o site lê, confere a impressão digital e responde.
 // As regras são as do site (web/credito.js, web/resposta.js, web/lugar.js, web/formatos.js), sem cópia.
-const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
+const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ce ma pb pe pi rn se", bahia: "ba", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
 const UFS = Object.values(REGIOES).join(" ").split(" "), CODIGO = /^([A-Z]{2})-(\d{7})-[0-9A-F]{32}$/;
 const AVISO = "Fatos públicos do Sicar, do Ibama e do Inpe. Não é decisão de crédito nem prova de irregularidade.";
 // O do dia existe para que ninguém gaste sozinho o mês de todos: no pior caso, a API volta no dia seguinte. O da hora é por pessoa.
@@ -14,7 +14,7 @@ export function criar({ N, C, R, L, F }, amb) {
   /* arquivos pequenos ficam na memória por alguns minutos; os de município, só os últimos */
   const junto = (k, ms, f) => { const g = guardados.get(k); if (g && amb.agora() - g.t < ms) return g.p; const p = f().catch(e => { guardados.delete(k); throw e }); guardados.delete(k); guardados.set(k, { t: amb.agora(), p }); const pesados = [...guardados.keys()].filter(x => x[0] === "m"); for (const x of pesados.slice(0, -2)) guardados.delete(x); return p };
   const json = async u => JSON.parse(await amb.busca(u)), base = uf => `dados-${Object.keys(REGIOES).find(r => REGIOES[r].split(" ").includes(uf))}/${uf}/`;
-  const indices = () => junto("indices", 6e5, async () => (await Promise.all(Object.keys(REGIOES).map(r => json(`dados-${r}/indice.json`)))).flat().map(e => ({ ...e, uf: e.uf.toLowerCase() })));
+  const indices = () => junto("indices", 6e5, async () => (await Promise.all(Object.keys(REGIOES).map(async r => (await json(`dados-${r}/indice.json`)).filter(e => REGIOES[r].includes(e.uf.toLowerCase()))))).flat().map(e => ({ ...e, uf: e.uf.toLowerCase() })));
   const estado = uf => junto("e" + uf, 3e5, async () => {
     const b = base(uf), atual = await json(b + "atual.json"), nome = `publicacoes/${String(atual.publicacao).padStart(6, "0")}.json`, [txt, credTxt, diario] = await Promise.all([amb.busca(b + nome), amb.busca(b + "credito.json").catch(() => null), amb.busca(b + "diario.txt")]);
     if (N.sha256(txt) !== atual.manifesto) throw new Erro(503, "A publicação está sendo trocada. Tente de novo em um minuto."); return { uf, b, atual, man: JSON.parse(txt), cred: credTxt && JSON.parse(credTxt), diario };

@@ -90,17 +90,17 @@ Depois da primeira visita, o site abre sem internet com a última publicação v
 
 ## O país inteiro, sem servidor e sem computador ligado
 
-A hospedagem gratuita aceita 1 GB por site, então o Brasil fica em seis repositórios da organização `nossocar`:
+A hospedagem gratuita aceita 1 GB por site, então o Brasil fica em sete repositórios da organização `nossocar`:
 
 | Repositório | O que guarda | Quando roda |
 |---|---|---|
 | `nossocar` | código, regras, página, a leitura do Sicar (ramo `mudancas`) e o Vigia | todo dia |
-| `dados-norte`, `dados-nordeste`, `dados-centro-oeste`, `dados-sudeste`, `dados-sul` | a base de cada estado, o diário e o site de dados | todo dia, quando há leitura nova; um estado por vez |
+| `dados-norte`, `dados-nordeste` (sem a Bahia), `dados-bahia`, `dados-centro-oeste`, `dados-sudeste`, `dados-sul` | a base de cada estado, o diário e o site de dados | todo dia, quando há leitura nova; um estado por vez |
 
-Os cinco de dados só chamam `.github/workflows/regiao.yml`, então a regra é uma só. A versão completa de cada publicação fica guardada como
+A Bahia tem repositório próprio porque sozinha ocupa mais que o Centro-Oeste inteiro. Os seis de dados só chamam `.github/workflows/regiao.yml`, então a regra é uma só. A versão completa de cada publicação fica guardada como
 arquivo de uma *release*, com as seis mais novas por estado, e o diário também entra no histórico do Git.
 
-Para montar uma cópia: crie os seis repositórios públicos, ponha em cada um de dados o conteúdo de `regioes/`, escolha
+Para montar uma cópia: crie os sete repositórios públicos, ponha em cada um de dados o conteúdo de `regioes/`, escolha
 **GitHub Actions** em *Settings > Pages* e rode **Atualizar** uma vez. Trocar `nossocar` pelo nome da sua organização nos arquivos de `.github/workflows` basta.
 
 Um estado só, no seu computador: `python -m nossocar atualizar --uf PR`.

@@ -10,7 +10,7 @@ const vaivem = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, freia = 
 const plural = (n, um, varios) => `${num(n)} ${n === 1 ? um : varios}`;
 
 /* ---------- dados: os sites das regiões ---------- */
-const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
+const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ce ma pb pe pi rn se", bahia: "ba", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
 const NOME_UF = { ac: "Acre", al: "Alagoas", am: "Amazonas", ap: "Amapá", ba: "Bahia", ce: "Ceará", df: "Distrito Federal", es: "Espírito Santo", go: "Goiás", ma: "Maranhão", mg: "Minas Gerais", ms: "Mato Grosso do Sul", mt: "Mato Grosso", pa: "Pará", pb: "Paraíba", pe: "Pernambuco", pi: "Piauí", pr: "Paraná", rj: "Rio de Janeiro", rn: "Rio Grande do Norte", ro: "Rondônia", rr: "Roraima", rs: "Rio Grande do Sul", sc: "Santa Catarina", se: "Sergipe", sp: "São Paulo", to: "Tocantins" };
 const baseDe = uf => `../dados-${Object.keys(REGIOES).find(r => REGIOES[r].split(" ").includes(uf))}/${uf}/`;
 const feitos = new Map(), junto = (k, f) => { if (!feitos.has(k)) feitos.set(k, f().catch(e => { feitos.delete(k); throw e })); const p = feitos.get(k); feitos.delete(k); feitos.set(k, p); return p };
@@ -19,7 +19,7 @@ async function busca(url, como = "json") {
     const r = await fetch(url); if (!r.ok) throw Error(`${url}: ${r.status}`); const x = url.split("?")[0].endsWith(".gz") ? await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text() : await r.text(); return como === "txt" ? x : JSON.parse(x);
   } catch (e) { if (t >= 2 || /: 4\d\d$/.test(e.message)) throw e; await espera(400 * 2 ** t) }
 }
-const indices = () => junto("indices", async () => { const l = (await Promise.all(Object.keys(REGIOES).map(r => busca(`../dados-${r}/indice.json`).catch(() => [])))).flat(); if (!l.length) throw Error("sem índice"); return l.map(e => ({ ...e, uf: e.uf.toLowerCase() })) });
+const indices = () => junto("indices", async () => { const l = (await Promise.all(Object.keys(REGIOES).map(r => busca(`../dados-${r}/indice.json`).then(l => l.filter(e => REGIOES[r].includes(e.uf.toLowerCase()))).catch(() => [])))).flat(); if (!l.length) throw Error("sem índice"); return l.map(e => ({ ...e, uf: e.uf.toLowerCase() })) });
 const estado = uf => junto("e" + uf, async () => {
   const b = baseDe(uf), atual = await busca(b + "atual.json"), [txt, cred, prob, diario] = await Promise.all([busca(`${b}publicacoes/${String(atual.publicacao).padStart(6, "0")}.json`, "txt"), busca(b + "credito.json").catch(() => null), busca(b + "problemas.json").catch(() => null), busca(b + "diario.txt", "txt").catch(() => "")]);
   return { uf, b, atual, txt, man: JSON.parse(txt), cred, prob, diario };

@@ -100,7 +100,7 @@ A área é medida por varredura em 400 linhas, com o contorno de antes, o de ago
 imagem de 6.000 pontos de lado, deu 224,2 hectares onde o diário diz 223,8. Entram pedaços a partir de meio hectare. O dia calculado fica congelado: vale a lista do Ibama daquele dia.
 
 **As luzes.** Cada estado publica `problemas.json`: por município, quantos imóveis têm algo para conferir já, quantos vão precisar de documento e quantos
-têm embargo do Ibama; e, por quadrado de 0,25 grau, quantos embargados o Sicar ainda não marca (menos de 0,1 ha). O portal soma as cinco regiões em
+têm embargo do Ibama; e, por quadrado de 0,25 grau, quantos embargados o Sicar ainda não marca (menos de 0,1 ha). O portal soma os seis repositórios de dados em
 `luzes.json` uma vez por dia. `testes/grupos.json` é conferido em Python e em JavaScript: a contagem de um município e a resposta de um imóvel não podem discordar.
 
 **A prova.** Ao abrir um imóvel, o aparelho refaz a conta do registro até o diário público. A frase "Dado original, sem alteração ✓" só aparece se ela fechar.
@@ -220,7 +220,7 @@ Cada toque fica registrado com a resposta do GitHub. Os agendamentos do próprio
 |---|---|
 | 1h30 | Mais alguns milhares de imóveis no acervo da reserva legal e das APP |
 | 3h10 | A leitura do dia, em todos os estados |
-| 3h35 | A publicação, nas cinco regiões. De novo às 7h35 e às 13h35, se houver leitura nova |
+| 3h35 | A publicação, nos seis repositórios de dados. De novo às 7h35 e às 13h35, se houver leitura nova |
 | 7h10 e 13h10 | O reforço: só os estados que ficaram para trás |
 
 ## Reserva legal e APP

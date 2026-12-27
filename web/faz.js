@@ -2,7 +2,7 @@
 /* A página que mostra o que já funciona e se confere na hora: cada prova é uma consulta de verdade, feita no aparelho de quem abriu. */
 {
 const $ = s => document.querySelector(s), N = Nucleo, num = n => n.toLocaleString("pt-BR"), seg = ms => ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
-const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" }, API = "https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/api";
+const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ce ma pb pe pi rn se", bahia: "ba", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" }, API = "https://ilkkcruizmtrihkhbbyy.supabase.co/functions/v1/api";
 const pega = async (u, como = "json") => { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) throw Error(r.status); return r[como]() }, dia = d => d.split("-").reverse().slice(0, 2).join("/");
 const PROVAS = {
   api: async () => { const t = performance.now(), r = await pega(API + "/imovel/SC-4200606-1231035B6AF549D687DE7A1B9CF7774F"); if (!r || typeof r !== "object") throw Error("vazia"); return `Respondeu agora em ${seg(performance.now() - t)}.` },

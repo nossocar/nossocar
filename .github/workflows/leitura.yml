@@ -1,4 +1,4 @@
-# Lê no Sicar só o que mudou, todo dia, e guarda no ramo "mudancas". Em cada dia útil, uma região inteira passa pelo repasso.
+# Lê no Sicar só o que mudou, todo dia, e guarda no ramo "mudancas". De segunda a sábado, uma região inteira passa pelo repasso.
 # Quem fala com o Sicar é o leitor, em São Paulo (pasta leitor/). Esta rotina prova quem é com a assinatura do GitHub: não há senha.
 name: Leitura do Sicar
 on:
@@ -10,7 +10,7 @@ on:
     inputs:
       ufs: { description: "Só estes estados na leitura do dia, separados por espaço", required: false }
       atraso: { description: "Usado pelo relógio: pula o estado lido há menos horas que isso", required: false }
-      repasso: { description: "Região ou estados para o repasso (norte, nordeste, centro-oeste, sudeste, sul)", required: false }
+      repasso: { description: "Região ou estados para o repasso (norte, nordeste, bahia, centro-oeste, sudeste, sul)", required: false }
 permissions:
   contents: write
   id-token: write                 # a assinatura que o leitor confere
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -o pipefail
           r="$PEDIDO"
-          if [ "$CADA" != 0 ]; then case $(date -u +%u) in 1) r=norte;; 2) r=nordeste;; 3) r=centro-oeste;; 4) r=sudeste;; 5) r=sul;; esac; fi
+          if [ "$CADA" != 0 ]; then case $(date -u +%u) in 1) r=norte;; 2) r=nordeste;; 3) r=centro-oeste;; 4) r=sudeste;; 5) r=sul;; 6) r=bahia;; esac; fi
           [ -n "$r" ] || exit 0
           ufs=$(python -c "import sys; from nossocar.coletor import REGIOES as R; print(R.get(sys.argv[1], sys.argv[1]))" "$r")
           mkdir -p bases

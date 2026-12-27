@@ -1,6 +1,6 @@
 // A testemunha: uma segunda cópia dos selos, fora do GitHub, em São Paulo. Uma vez por dia lê a corrente publicada de cada estado e guarda só o que é novo.
 // Se um elo antigo tiver mudado, não guarda nada por cima: avisa. Assim, nem quem controla os repositórios consegue refazer o passado sem deixar rastro.
-export const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ba ce ma pb pe pi rn se", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
+export const REGIOES = { norte: "ac am ap pa ro rr to", nordeste: "al ce ma pb pe pi rn se", bahia: "ba", "centro-oeste": "df go ms mt", sudeste: "es mg rj sp", sul: "pr rs sc" };
 const BILHETE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, SITE = "https://nossocar.github.io/", ZERO = "0".repeat(64), MAIOR = 4_000_000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const sha = async (t) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), (x) => x.toString(16).padStart(2, "0")).join("");
