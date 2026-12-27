@@ -19,7 +19,7 @@ GitHub Actions, um estado por vez
                          Vigia diário confere por fora <------------------------------------------------+---> portal, QGIS, bancos, pesquisadores
 ```
 
-O que o público acessa são arquivos prontos: o acesso não gera carga no Sicar e não existe serviço para cair ou ser invadido.
+O que o público acessa são arquivos prontos: o acesso não gera carga no Sicar, e a consulta não depende de um servidor nosso no ar.
 A exceção são a reserva legal e as APP, que vêm da Consulta Pública na hora em que alguém olha (ver abaixo). Se essa parte parar, o resto continua igual.
 A API (pasta `api/`) é só uma porta a mais para os mesmos arquivos: se ela parar, nada do que está acima muda.
 O leitor não atende o público. Se ele parar, o site continua no ar com a última leitura, e a próxima rodada recomeça de onde a anterior parou.

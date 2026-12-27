@@ -323,3 +323,12 @@ test("sem as listas públicas, a linha do imóvel não diz que ele sumiu da base
 test("o caminho para o calendário das leituras está sempre na entrada", () => {
   const h = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8"), a = h.match(/<a id="fresco"[^>]*>[^<]+<\/a>/); assert.ok(a && !/hidden/.test(a[0]) && a[0].includes("funcionamento.html"));
 });
+
+test("embargo diz as exceções da regra, e assentamento não é tratado como dono único", () => {
+  const C = require("../web/credito.js"), R = require("../web/resposta.js"), cod = "RO-1100015-" + "A".repeat(32), reg = tipo => [cod, "AT", tipo, "Aguardando análise", 0, 0, 1e6, 1e4, 1];
+  const r = (porte, mais = {}) => ({ ibama: "2026-12-23", areas: [], recompor: 0, alem: 0, embargo: null, floresta: 0, beira: [0, 0], codigo: cod, sit: "AT", porte, temas: [0, 0, 0, 0, 0], prodes: [], acima: false, oficial: 0, ...mais }), emb = { embargo: { m2: 4e4, n: 1, termos: [{ termo: "X1", dia: "2020-01-01", tipo: "d", m2: 4e4 }] } };
+  const um = R.montar(reg("IRU"), r(0, emb)), col = R.montar(reg("AST"), r(3, emb)), limpo = R.montar(reg("IRU"), r(0));
+  assert.match(um.muda, /não pode dar crédito rural\. Há exceções.*30\/06\/2027.*5%/); assert.match(col.muda, /só na área embargada e para quem causou/); assert.doesNotMatch(col.muda, /o banco não pode/); assert.doesNotMatch(col.resumo + col.quem, /propriedade|[Oo] dono/);
+  assert.equal(limpo.tom, "certo"); assert.match(limpo.resumo, /sem desenho, cerca de 4 em cada 10/);
+  assert.match(C.pontos(r(3, emb))[0].texto, /item 13/); assert.match(C.pontos(r(0, emb))[0].texto, /item 12/);
+});

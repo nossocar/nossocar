@@ -9,7 +9,7 @@ const Credito = (() => {
     ["Terra indígena", 7, "A regra veda o crédito em terra homologada, regularizada ou reserva, salvo para quem é da comunidade."],
     ["Unidade de conservação", 5, "A regra veda o crédito, salvo se a atividade respeita o plano de manejo da unidade."],
     ["Território quilombola", 8, "A regra veda o crédito em território titulado, salvo para quem é do grupo."],
-    ["Área embargada", 10, "A regra veda o crédito quando o embargo é por desmatamento ilegal e está na lista do Ibama. Há exceções para recuperar a área."],
+    ["Área embargada", 10, "A regra veda o crédito quando o embargo é por desmatamento ilegal e está na lista do Ibama. Há exceções, como o dinheiro para recuperar a área."],
     ["Terras da União", 14, "Sozinha, não impede o crédito. A regra só veda quando é floresta pública ainda sem destinação, e há exceções, como o imóvel com título de propriedade."]];
   const MOTIVO = { d: "por desmatamento", o: "por outro motivo", "": "sem motivo informado" };
   const dia = d => d.split("-").reverse().join("/"), ha = m2 => { if (m2 > 0 && m2 < 50) return "menos de 0,01 ha"; const h = m2 / 1e4; return h.toLocaleString("pt-BR", { maximumFractionDigits: h < 10 ? 2 : h < 100 ? 1 : 0 }) + " ha" };
@@ -39,7 +39,7 @@ const Credito = (() => {
     const pouco = v => v < 1000 ? " Aqui o toque é menor que 0,1 ha e pode ser só encontro de limites." : "";
     if (r.embargo) {
       const { m2, n, termos } = r.embargo, so = termos.every(t => t.tipo === "o");
-      p.push({ item: 10, quando: so ? "saber" : "agora", m2, titulo: `Embargo na lista do Ibama: ${ha(m2)}`, texto: `${so ? "A regra trata do embargo por desmatamento, e o Ibama registra outro motivo aqui." : "A regra veda o crédito quando o embargo é por desmatamento ilegal. Há exceções para recuperar a área."} ${termos.slice(0, 3).map(t => `Termo ${t.termo}${t.dia ? `, de ${dia(t.dia)}` : ""}, ${MOTIVO[t.tipo]}: ${ha(t.m2)}.`).join(" ")}${n > 3 ? ` E mais ${n - 3}.` : ""}` });
+      p.push({ item: 10, quando: so ? "saber" : "agora", m2, titulo: `Embargo na lista do Ibama: ${ha(m2)}`, texto: `${so ? "A regra trata do embargo por desmatamento, e o Ibama registra outro motivo aqui." : r.porte === 3 ? "Em assentamento e comunidade tradicional, a regra veda o crédito só na área embargada e para quem causou o embargo (item 13)." : `A regra veda o crédito quando o embargo é por desmatamento ilegal. Há exceções: recuperar a área (item 11) e, até 30/06/2027, embargo de até 5% do imóvel com a regularização em curso (item 12).`} ${termos.slice(0, 3).map(t => `Termo ${t.termo}${t.dia ? `, de ${dia(t.dia)}` : ""}, ${MOTIVO[t.tipo]}: ${ha(t.m2)}.`).join(" ")}${n > 3 ? ` E mais ${n - 3}.` : ""}` });
     }
     if (r.beira?.[0]) p.push({ item: 10, quando: "saber", m2: r.beira[0], titulo: `Um embargo do Ibama encosta na divisa: ${ha(r.beira[0])}`, texto: "É uma faixa estreita ou pequena, que pode ser só diferença entre dois mapas. O banco pode perguntar." });
     if (r.beira?.[1]) p.push({ item: 14, quando: "saber", m2: r.beira[1], titulo: `Uma floresta pública encosta na divisa: ${ha(r.beira[1])}`, texto: "É uma faixa estreita ou pequena, que pode ser só diferença entre dois mapas. O banco pode perguntar." });
