@@ -52,13 +52,15 @@ const mundo = $("#mundo"), chaoEl = $("#chao"), traco = $("#traco"), t2 = traco.
 /* v: onde olha (lo, la), metros de mapa por ponto da tela, inclinação, onde o alvo cai na tela a partir do centro, e a força das torres. */
 const v = { lo: 26, la: 4, mpp: 14000, inc: 8, ox: 0, oy: 0, torre: 1 }; let arr = { lo: 0, la: 0 }, op = 0, troca = 1300;
 let modo = "abrindo", anima = null, varre = null, corte = 0, tracado = 1, sujo = true, rodando = false, ultimo = 0, inicio = 0, mexendo = 0;
+let virada = 1;             // de uma data da história para outra, de 0 a 1
 let cena = null;            // o que está desenhado no chão: {tipo: "imovel" ou "municipio", ...}
 /* no celular a folha cobre a parte de baixo: ali o mapa não é pedido nem pintado */
 const aVista = () => largo || !corpo.classList.contains("folha-aberta") ? H : Math.ceil(livre()[3]) + 22, saltos = () => largo ? [6, 4, 2, 0] : [7, 5, 2, 0];      // a mais larga cobre a tela inteira na troca do globo pela foto
+const pe = () => corpo.classList.contains("na-historia") ? largo ? 92 : 80 : 0;        // o que a barra das datas cobre
 const livre = () => largo ? [0, 0, W - Math.min(520, W * .42) - 24, H] : [0, 0, W, H * .43];
 const casa = () => largo ? { lo: -53.5, la: -14.5, mpp: .86 * 6378137 / H / Math.cos(14.5 * Math.PI / 180), inc: 40, ox: W * .2, oy: H * .05, torre: 1 } : { lo: -54, la: -14, mpp: Math.max(.82 / W, .62 / H) * 6378137 / Math.cos(14 * Math.PI / 180), inc: 30, ox: 0, oy: -H * .22, torre: 1 };
 /* enquadra uma caixa [oeste, sul, leste, norte] na parte livre da tela */
-function enquadra([a, b, c, d], folga = .86, minimo = 0) { const [x0, y0, x1, y1] = livre(), topo = largo ? 0 : 20, lx = Chao.X(c) - Chao.X(a), ly = Chao.Y(d) - Chao.Y(b); return { lo: (a + c) / 2, la: Chao.LAT((Chao.Y(b) + Chao.Y(d)) / 2), mpp: Math.max(lx / ((x1 - x0) * folga), ly / ((y1 - y0 - topo) * folga), minimo), ox: (x0 + x1) / 2 - W / 2, oy: (y0 + y1 + topo) / 2 - H / 2 } }
+function enquadra([a, b, c, d], folga = .86, minimo = 0) { const [x0, y0, x1, y] = livre(), y1 = y - pe(), topo = pe() ? largo ? 60 : 40 : largo ? 0 : 20, lx = Chao.X(c) - Chao.X(a), ly = Chao.Y(d) - Chao.Y(b); return { lo: (a + c) / 2, la: Chao.LAT((Chao.Y(b) + Chao.Y(d)) / 2), mpp: Math.max(lx / ((x1 - x0) * folga), ly / ((y1 - y0 - topo) * folga), minimo), ox: (x0 + x1) / 2 - W / 2, oy: (y0 + y1 + topo) / 2 - H / 2 } }
 const visao = () => ({ x: Chao.X(v.lo), y: Chao.Y(v.la), mpp: v.mpp, cx: W / 2 + v.ox, cy: H / 2 + v.oy });
 
 function medir() {
@@ -68,7 +70,7 @@ function medir() {
 const alvoAtual = () => modo === "casa" ? casa() : cena?.alvo ? cena.alvo() : ultimoAlvo?.() || casa(); let ultimoAlvo = null;
 function desenhar() {
   let vivo = false; if (op < 1 && globo) { const a = { ...v, lo: v.lo + arr.lo, la: v.la + arr.la }; globo.u.noite.value = noite(); globo.u.torre.value = v.torre * suave(900, desceDe ? Math.min(2600, desceDe) : 1500, v.mpp); globo.u.esc.value = lim(v.mpp / casa().mpp, .3, 1); globo.desenhar(a) }
-  chaoEl.style.opacity = op; corpo.classList.toggle("no-chao", op > .5); if (op > 0) { const a = visao(); const y = aVista(); vivo = chao.pintar(2025, a, !!anima, y); if (corte > 0) vivo = chao.pintar(2018, a, false, y) || vivo; riscar() } return vivo;
+  chaoEl.style.opacity = op; corpo.classList.toggle("no-chao", op > .5); if (op > 0) { const a = visao(); const y = aVista(); const p = !anima && cena?.passo; vivo = p ? chao.pintar(p.foto, a, false, y, 2025, cena.fotoAntes, vaivem(virada)) : chao.pintar(2025, a, !!anima, y); if (corte > 0) vivo = chao.pintar(2018, a, false, y) || vivo; riscar() } return vivo;
 }
 let amanhece = 1, desceDe = 0; const noite = () => modo === "abrindo" ? amanhece : desceDe ? suave(Math.log(650), Math.log(desceDe), Math.log(v.mpp)) : suave(1050, 1400, v.mpp);      // na descida o dia nasce aos poucos, não de uma vez
 function laco(t) {
@@ -80,6 +82,7 @@ function laco(t) {
     if (largo && t - inicio < BALANCO) { vivo = true; v.lo = casa().lo + Math.sin((t - inicio) / BALANCO * 2 * Math.PI) * 2.6 }
   }
   if (varre) { vivo = true; varre.t = lim(varre.t + dt / varre.ms); corte = mist(varre.de, varre.ate, vaivem(varre.t)); guia(); if (varre.t >= 1) varre = null }
+  if (virada < 1 && cena?.passo && !anima) { vivo = true; virada = lim(virada + dt / 800) }
   if (tracado < 1 && cena && !anima) { vivo = true; tracado = lim(tracado + dt / 1100) }
   if (vivo || sujo) { sujo = false; quieto = 0; if (desenhar()) sujo = true } else quieto += dt;
   /* sem nada para mostrar, olha só dez vezes por segundo: o celular descansa */
@@ -129,6 +132,7 @@ function riscar() {
     if (cena.sel != null) { const p = via(new Path2D(), cena.itens[cena.sel].pols); linha(5.5); t2.strokeStyle = "rgba(5,18,23,.7)"; t2.stroke(p); linha(2.6); t2.strokeStyle = "#fff"; t2.stroke(p) }
     return;
   }
+  if (cena.passo) return riscarPasso(a, base, linha);
   const xc = corte * livre()[2];
   /* a propriedade fica clara, a volta escurece */
   base(); t2.save(); t2.beginPath(); const F = 9e6; t2.rect(-F, -F, 2 * F, 2 * F); via(t2, cena.contorno); t2.fillStyle = `rgba(5,18,23,${.4 * s})`; t2.fill("evenodd"); t2.restore();
@@ -150,6 +154,18 @@ function riscar() {
   }
   if (cena.velho) { base(); const q = via(new Path2D(), cena.velho); linha(4.4); t2.strokeStyle = `rgba(5,18,23,${.5 * m})`; t2.stroke(q); linha(2.2); t2.setLineDash([9 * a.mpp, 7 * a.mpp]); t2.strokeStyle = `rgba(255,214,120,${m})`; t2.stroke(q); t2.setLineDash([]) }
   base(); const p = via(new Path2D(), cena.contorno), c = cena.comprimento; if (tracado < 1) t2.setLineDash([c * freia(tracado), c]); linha(6); t2.strokeStyle = "rgba(5,18,23,.55)"; t2.stroke(p); linha(2.6); t2.strokeStyle = "#fff"; t2.stroke(p); t2.setLineDash([]);
+}
+
+/* Uma data da história: o contorno que valia naquele dia, o embargo riscado, a derrubada recente cheia e a terra que saiu em amarelo. */
+let risca = null; const risco = () => { if (risca) return risca; const c = document.createElement("canvas"); c.width = c.height = 22; const g = c.getContext("2d"); g.strokeStyle = "rgba(255,92,56,.9)"; g.lineWidth = 2; for (const d of [-22, 0, 22]) { g.beginPath(); g.moveTo(d - 2, 24); g.lineTo(d + 24, -2); g.stroke() } return risca = t2.createPattern(c, "repeat") };
+function riscarPasso(a, base, linha) {
+  const { formas: f, passo: p } = cena, m = calmo ? 1 : suave(.15, .9, virada), F = 9e6, tela = () => t2.setTransform(dpr, 0, 0, dpr, 0, 0), cheio = (alvo, tinta) => { t2.save(); t2.clip(alvo, "nonzero"); tela(); t2.fillStyle = tinta; t2.fillRect(0, 0, W, H); t2.restore(); base() }, traca = (alvo, cor, l) => { linha(l + 2.8); t2.strokeStyle = `rgba(5,18,23,${.5 * m})`; t2.stroke(alvo); linha(l); t2.strokeStyle = cor; t2.stroke(alvo) };
+  base(); if (f.dentro) { t2.save(); t2.beginPath(); t2.rect(-F, -F, 2 * F, 2 * F); for (const x of [f.contorno, f.velho]) if (x) { const q = new Path2D(); q.rect(-F, -F, 2 * F, 2 * F); q.addPath(x); t2.clip(q, "evenodd") } t2.fillStyle = "rgba(5,18,23,.42)"; t2.fillRect(-F, -F, 2 * F, 2 * F); t2.restore() }
+  if (f.velho) { t2.save(); const q = new Path2D(); q.rect(-F, -F, 2 * F, 2 * F); q.addPath(f.contorno); t2.clip(q, "evenodd"); t2.fillStyle = `rgba(255,207,92,${.2 * m})`; t2.fill(f.velho, "evenodd"); t2.restore() }
+  t2.globalAlpha = m; for (const alvo of f.dentro || [null]) { t2.save(); if (alvo) t2.clip(alvo, "evenodd"); if (f.embargo) { cheio(f.embargo, risco()); linha(1.6); t2.strokeStyle = "rgba(255,92,56,.95)"; t2.stroke(f.embargo) } if (f.desmate) { t2.fillStyle = "rgba(255,174,26,.82)"; t2.fill(f.desmate, "nonzero"); linha(1.8); t2.strokeStyle = "rgb(255,190,70)"; t2.stroke(f.desmate) } t2.restore(); base() } t2.globalAlpha = 1;
+  if (f.velho) { t2.setLineDash([9 * a.mpp, 7 * a.mpp]); traca(f.velho, `rgba(255,214,120,${m})`, 2.2); t2.setLineDash([]) } if (f.contorno) traca(f.contorno, "#fff", 2.8);
+  tela(); t2.font = `600 ${largo ? 18 : 15}px "Texto",sans-serif`; t2.textAlign = "center"; t2.textBaseline = "middle"; t2.lineWidth = 4.5; t2.strokeStyle = `rgba(5,18,23,${.85 * m})`;
+  for (const [t, x, y, c] of p.nomes) { const l = t2.measureText(t).width / 2 + 10, X = lim(a.cx + (Chao.X(x) - a.x) / a.mpp, l, livre()[2] - l), Y = a.cy - (Chao.Y(y) - a.y) / a.mpp; t2.strokeText(t, X, Y); t2.fillStyle = { embargo: `rgba(255,190,176,${m})`, saiu: `rgba(255,224,154,${m})`, derrubada: `rgba(255,214,120,${m})` }[c] || `rgba(255,255,255,${m})`; t2.fillText(t, X, Y) }
 }
 
 /* ---------- antes e depois ---------- */
@@ -218,15 +234,15 @@ const endereco = d => !d || d.tipo === "casa" ? "" : d.tipo === "imovel" ? d.cod
 const ler = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)) } catch { /* endereço cortado no meio: abre a entrada */ } const c = N.lerLista(h)[0], m = /^([a-z]{2})(?:-(\d{7}))?$/i.exec(h), uf = m?.[1].toLowerCase(); return c ? { tipo: "imovel", cod: c } : m && NOME_UF[uf] ? m[2] ? { tipo: "municipio", uf, ibge: m[2] } : { tipo: "estado", uf } : h === "lista" && listaAtual ? { tipo: "lista", cods: listaAtual } : { tipo: "casa" } };
 /* O endereço muda junto: dá para voltar com o botão do navegador e mandar o link. Uma lista nunca vai para o endereço. */
 function ir(d, anda = true) {
-  pula(); const eu = ++vez, de = pilha.at(-1); if (anda) { if (endereco(de) !== endereco(d) || d.tipo === "lista") { pilha.push(d); history.pushState({ n: pilha.length }, "", location.pathname + location.search + (endereco(d) ? "#" + endereco(d) : "")) } } else { const i = pilha.findLastIndex(x => endereco(x) === endereco(d)); pilha = i >= 0 ? pilha.slice(0, i + 1) : [d] }
+  fechaConto(); pula(); const eu = ++vez, de = pilha.at(-1); if (anda) { if (endereco(de) !== endereco(d) || d.tipo === "lista") { pilha.push(d); history.pushState({ n: pilha.length }, "", location.pathname + location.search + (endereco(d) ? "#" + endereco(d) : "")) } } else { const i = pilha.findLastIndex(x => endereco(x) === endereco(d)); pilha = i >= 0 ? pilha.slice(0, i + 1) : [d] }
   dica.hidden = true; varre = null; $("#recado").textContent = ""; fecharOpcoes(); document.activeElement?.blur?.(); if (globo) { globo.u.sel.value = -1; globo.u.uf.value = d.tipo === "estado" ? Object.keys(NOME_UF).indexOf(d.uf) : -1 } if (d.tipo !== "lista" && d.tipo !== "casa") globo?.marcar(null);
   corpo.classList.remove("folha-aberta"); return ({ casa: irCasa, imovel: irImovel, municipio: irMunicipio, estado: irEstado, lista: irLista, comprovante: irComprovante })[d.tipo](d, () => eu !== vez).catch(e => { if (eu !== vez) return; console.error(e); falhar(navigator.onLine === false ? "Você está sem internet, e este lugar ainda não foi visto neste aparelho." : "Não deu para abrir agora. Confira a internet e tente de novo.") });
 }
-addEventListener("popstate", () => { if (/^#(c=|(mapa|credito|carteira|amostra|mudancas|auditoria|guia)$)/.test(location.hash)) location.replace("painel.html" + location.hash); else ir(ler(), false) });
+addEventListener("popstate", () => { if (conto) { fechaConto(true); return } if (/^#(c=|(mapa|credito|carteira|amostra|mudancas|auditoria|guia)$)/.test(location.hash)) location.replace("painel.html" + location.hash); else ir(ler(), false) });
 const poeModo = (n, extra = "") => { modo = n; corpo.className = [corpo.classList.contains("cursor-fino") && "cursor-fino", corpo.classList.contains("sem3d") && "sem3d", LUZ && "contando", n, extra].filter(Boolean).join(" ") };
 function falhar(t) { falar(""); ir({ tipo: "casa" }).then(() => $("#recado").textContent = t) }
 function nomeVoltar() { const a = pilha.at(-2), n = !a || a.tipo === "casa" ? "Voltar ao mapa" : a.tipo === "lista" ? "Voltar à lista" : a.tipo === "estado" ? `Voltar: ${NOME_UF[a.uf]}` : a.tipo === "municipio" ? "Voltar ao município" : "Voltar"; $("#voltar span").textContent = n }
-$("#voltar").addEventListener("click", () => pilha.length > 1 ? history.back() : ir({ tipo: "casa" }));
+$("#voltar").addEventListener("click", () => conto ? history.back() : pilha.length > 1 ? history.back() : ir({ tipo: "casa" }));
 addEventListener("keydown", e => { if (e.key === "Escape" && modo !== "casa" && modo !== "abrindo" && !$("#menu").open) $("#voltar").click() });
 function abrirFolha(tom, html) { const f = $("#folha"); f.dataset.tom = tom; $("#corpo").innerHTML = html; const h = $("#veredito"); h?.setAttribute("role", "heading"); h?.setAttribute("aria-level", "1"); f.scrollTop = 0; nomeVoltar(); falar(""); corpo.classList.add("folha-aberta"); focaResposta(h) }
 /* Quem usa teclado ou leitor de tela vai direto para a resposta. A folha só aceita o foco depois de aparecer: num aparelho lento isso demora, então insiste por 3 segundos. */
@@ -285,6 +301,42 @@ function mostraVerde(D, c, eu) {
     for (const b of el.querySelectorAll("[data-v]")) b.onclick = () => { const k = b.dataset.v; c.ver[k] = !c.ver[k]; b.setAttribute("aria-pressed", c.ver[k]); if (c.ver[k] && corte > .05) varre = { t: 0, ms: calmo ? 1 : 900, de: corte, ate: 0 }; sujo = true };
   }).catch(e => { if (!eu()) pede(`<p>${e.fora ? `${Verde.aviso(e.fora)} A reserva legal, os rios e as nascentes deste imóvel vêm de lá na hora, por isso ainda não aparecem.` : "Os desenhos não chegaram agora."} O resto da resposta continua valendo.</p><div class="acoes"><button type="button">Tentar de novo</button></div>`) });
 }
+/* ---------- a história de um imóvel ---------- */
+/* Pede ao Sicar os envios anteriores deste cadastro, só quando a pessoa toca no botão. As contas são feitas neste aparelho (historia.js). */
+let conto = null;            // { cena, passos, i, vez }
+async function pegaHistoria({ cod, reg, pols }) {
+  const j = await Verde.historia(cod, [reg[4], reg[5]].filter(Boolean).sort().at(-1)), versoes = j.v.map(([d, m2, t]) => [d, m2, t ? N.decodificar(t, 5) : []]), todos = [...pols, ...versoes.flatMap(v => v[2])], cx = Satelite.limites(todos);
+  /* se a lista não vier inteira, ela fica de fora da conta, e nada se diz sobre ela */
+  const perto = async base => Satelite.quadros(cx).length > 60 ? null : Satelite.manchas(todos, N.decodificar, base).catch(() => null), [embargos, desmate] = await Promise.all([perto("embargos/"), perto("desmate/")]);
+  return { ...Historia.montar({ versoes, atual: { criado: reg[4], atualizado: reg[5], m2: reg[6], pols }, embargos, desmate, hoje: new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) }, R.hec), antigo: j.antigo, listas: !!embargos && !!desmate, cx };
+}
+async function abreConto(D, c, eu, botao) {
+  const nota = $("#n-historia"), diz = t => { if (nota?.isConnected) nota.textContent = t }; $("#ver-historia").disabled = botao.disabled = true; diz("Buscando no Sicar os envios anteriores deste cadastro…");
+  try {
+    const h = await pegaHistoria(D); if (eu() || cena !== c) return; const p = h.passos;
+    if (p.length < 2) { diz(`O Sicar não guarda nenhum envio anterior deste cadastro. ${p[0].dia ? `Ele foi enviado em ${dia(p[0].dia)} e continua igual.` : ""}`); $("#ver-historia").hidden = true; return } diz("");
+    const [x0, y0] = [c.x0, c.y0], faz = q => q?.length ? via(new Path2D(), relativo(q, x0, y0)) : null, cenas = p.map(q => { const contorno = faz(q.contorno), velho = faz(q.velho); return { tipo: "imovel", x0, y0, passo: q, alvo: () => enquadra(h.cx, .86, 1.1), formas: { contorno, velho, embargo: faz(q.embargos), desmate: faz(q.desmate), dentro: contorno && [contorno, velho].filter(Boolean) } } });
+    varre = null; corte = 0; guia(); conto = { cena: c, cenas, passos: p, h, i: -1, vez: 0 }; corpo.classList.add("na-historia"); history.pushState({ conto: true }, "", location.href); $("#voltar span").textContent = "Voltar à resposta"; $("#folha").scrollTop = 0;
+    $("#datas").innerHTML = p.map((q, i) => `<button type="button" data-i="${i}" class="${q.alerta ? "alerta" : ""}" aria-label="${esc(q.rotulo)}: ${esc(q.titulo)}">${q.curto}</button>`).join("");
+    $("#conto-l").innerHTML = `<h3>Todas as datas</h3><ul class="linhas sem-cor">${p.map((q, i) => `<li><button type="button" data-i="${i}"><span><b>${esc(q.rotulo)}</b><span>${esc(q.titulo)}</span></span></button></li>`).join("")}</ul>
+    <p class="nota">O contorno pode mudar por venda, divisão ou correção de erro. O NossoCAR mostra o que mudou, não o motivo.</p><p class="nota">Envios: versões que o Sicar publica, ${plural(h.envios, "ao todo", "ao todo")}. Elas não dizem quando um cadastro foi suspenso ou cancelado. Embargos: os que estão hoje na lista do Ibama, na data de cada termo. Derrubada: Prodes, do Inpe, que diz o ano, contado de agosto a julho. A foto é a do ano, ou a mais próxima que existe.${h.listas ? "" : " As listas de embargo e de derrubada não chegaram agora, então não entraram na conta."}${h.antigo ? " O Sicar não respondeu agora: esta é a nossa última cópia." : ""}</p>`;
+    voar(cenas[0].alvo(), { ms: 700, noChao: true }); passa(0); filme();
+  } catch (e) { console.error(e); if (!eu()) diz(e.fora ? `${Verde.aviso(e.fora)} Os envios anteriores vêm de lá na hora.` : "Os envios anteriores não chegaram agora. Tente de novo em um minuto.") } finally { $("#ver-historia").disabled = botao.disabled = false }
+}
+function passa(i) {
+  const k = conto; if (!k || i === k.i) return; const de = k.cenas[k.i]?.passo.foto ?? 2025, q = k.passos[i]; k.i = i; cena = k.cenas[i]; cena.fotoAntes = de; virada = calmo ? 1 : 0; tracado = 1; sujo = true; acorda(); for (const n of [k.passos[i + 1]?.foto]) if (n) chao.preparar(n, visao(), aVista(), [0]);
+  $("#hoje").style.filter = q.foto === 2018 ? $("#antes").style.filter : ""; $("#ajuste").hidden = !$("#hoje").style.filter;      // a foto de 2018 sem a neblina, como na comparação
+  const [b, s] = $("#quando").children; b.textContent = q.rotulo; s.textContent = `Foto de satélite de ${q.foto}`; const t = $("#conto-t"); t.textContent = q.titulo; t.classList.toggle("alerta", q.alerta); $("#conto-x").textContent = q.texto;
+  $("#conto-n").innerHTML = [[q.numeros[0] == null ? "Nenhum" : R.hec(q.numeros[0]), q.numeros[0] == null ? "cadastro ainda" : "no cadastro"], [q.numeros[1] < 1000 ? "Nada" : R.hec(q.numeros[1]), "com embargo"], [q.numeros[2] < 1000 ? "Nada" : R.hec(q.numeros[2]), "de derrubada recente"]].map(([a, c]) => `<div><b>${a.replace(/ hectares?$/, " ha")}</b><span>${c}</span></div>`).join("");
+  for (const x of $("#datas").children) { const e = +x.dataset.i === i; x.setAttribute("aria-pressed", e); if (e) $("#datas").scrollTo({ left: x.offsetLeft - $("#datas").clientWidth / 2 + x.offsetWidth / 2, behavior: calmo ? "auto" : "smooth" }) }
+}
+async function filme() { const k = conto, eu = ++k.vez; corpo.classList.add("tocando"); $("#toca").setAttribute("aria-label", "Parar"); if (k.i === k.passos.length - 1) passa(0); await espera(calmo ? 0 : 3600); while (conto === k && k.vez === eu && k.i < k.passos.length - 1) { passa(k.i + 1); if (k.i < k.passos.length - 1) await espera(Math.max(3200, k.passos[k.i].texto.length * 42)) } if (conto === k && k.vez === eu) paraFilme() }
+function paraFilme() { if (conto) conto.vez++; corpo.classList.remove("tocando"); $("#toca").setAttribute("aria-label", "Ver o filme") }
+function fechaConto(volta) { if (!conto) return; paraFilme(); const c = conto.cena; conto = null; corpo.classList.remove("na-historia"); $("#hoje").style.filter = ""; if (!volta) return; $("#ajuste").hidden = !$("#antes").style.filter; cena = c; tracado = 1; nomeVoltar(); $("#folha").scrollTop = 0; voar(c.alvo(), { ms: 700, noChao: true }); sujo = true; $("#abre-historia")?.focus({ preventScroll: true }) }
+$("#toca").addEventListener("click", () => corpo.classList.contains("tocando") ? paraFilme() : filme());
+for (const n of ["#datas", "#conto-l"]) $(n).addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (!b || !conto) return; paraFilme(); passa(+b.dataset.i); if (n === "#conto-l") { $("#folha").scrollTop = 0; $("#conto-t").focus({ preventScroll: true }) } });
+$("#ver-historia").addEventListener("click", () => $("#abre-historia")?.click());
+
 /* Um arquivo só, já com as cores, para quem trabalha no Google Earth. */
 function ligarEarth({ cod, M, x }, c, s) {
   const b = $("#corpo [data-earth]"), nota = $("#n-earth"), antes = nota.textContent; b.onclick = async () => {
@@ -323,6 +375,7 @@ function respondeImovel(D, s, eu) {
   if (contado !== cod) { contado = cod; if (typeof Visita !== "undefined") Visita.consulta() }      /* soma uma consulta, sem dizer qual */
   abrirFolha(s.tom, `<p id="onde">${esc(M.m.nome)} (${uf.toUpperCase()}), ${R.hec(reg[6])}</p><h2 id="veredito" tabindex="-1">${esc(s.titulo)}</h2><p id="resumo">${esc(s.resumo)}</p>${!reg[8] ? `<p class="nota">Este cadastro não tem um desenho válido, então não dá para mostrar no mapa.</p>` : `<p class="nota" id="sem-foto" hidden>A foto de satélite não chegou agora. O contorno e a resposta continuam valendo.</p>`}
   <ul class="achados">${s.achados.map(([c, t, b]) => `<li><i class="${c}" aria-hidden="true"></i><div><b>${esc(t)}</b>${b ? `<span>${esc(b)}</span>` : ""}${de(t)}</div></li>`).join("")}</ul>
+  ${reg[8] ? `<div class="acoes"><button type="button" id="abre-historia">Ver a história desta terra</button></div><p class="nota" id="n-historia" role="status">${pilha.at(-2)?.tipo === "lista" && !listaNoPonto ? "Você abriu este imóvel de uma lista. Para mostrar a história, o código dele vai para o nosso servidor, que pergunta ao Sicar." : ""}</p>` : ""}
   <p class="nota">${reg[2] === "IRU" ? "Quem declara o CAR é o próprio dono." : `Este cadastro é de ${reg[2] === "AST" ? "um assentamento" : "um território tradicional"}: é uma terra coletiva, declarada pelo órgão ou pela entidade responsável.`} O cadastro não prova de quem é a terra nem que os dados estão certos.</p>
   <div class="acoes" id="relatorio" hidden><button type="button" data-relatorio>Baixar relatório em PDF</button></div><p class="nota" id="n-relatorio" role="status"></p>
   <section id="selo">${SELO}<div><b class="verdade" id="prova" role="status">Conferindo se o dado é o original…</b><p id="hora"></p><div class="acoes"><button type="button" data-guardar hidden>Guardar o comprovante</button></div></div>
@@ -330,7 +383,7 @@ function respondeImovel(D, s, eu) {
   ${historia(D)}<section id="verde"></section>${reg[8] ? `<div class="acoes"><button type="button" data-earth>Abrir no Google Earth</button></div><p class="nota" id="n-earth" role="status">Baixa um arquivo já pintado: contorno branco, reserva verde, APP azul, derrubada amarela e embargo vermelho. No celular, abra com o aplicativo Google Earth. No computador, arraste para earth.google.com.</p>` : ""}<h3>O que isso muda</h3><p>${esc(s.muda)}</p><h3>Quem precisa agir</h3><p>${esc(s.quem)}</p>${lido(M.E)}
   <details><summary>Ver detalhes</summary><dl>${linhas.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd>${a === "O que não entra" ? "" : `<dd>${de(a)}</dd>`}</div>`).join("")}</dl></details>
   ${opcoesDeBaixar("O cadastro, o que achamos nas listas públicas e o desenho deste imóvel.")}<div class="acoes"><a href="painel.html?uf=${uf}&q=${cod}">Ficha completa e comprovante com QR</a><button type="button" data-mun>Ver o município inteiro</button></div>`);
-  if (reg[8]) { mostraVerde(D, cena, eu); ligarEarth(D, cena, s) } if ($("#fora")) embargoFora(D, eu);
+  $("#ver-historia").hidden = !reg[8]; if (reg[8]) { const c = cena, b = $("#abre-historia"); b.onclick = () => abreConto(D, c, eu, b); mostraVerde(D, cena, eu); ligarEarth(D, cena, s) } if ($("#fora")) embargoFora(D, eu);
   ligarBaixar(`nossocar-${cod.toLowerCase()}`, async () => [paraArquivo(M, reg, x)]); $("#corpo [data-mun]").onclick = () => ir({ tipo: "municipio", uf, ibge: M.m.ibge }); $("#corpo [data-copia]").onclick = e => copiar(cod, e.currentTarget);
   verdadeiro(D).catch(() => ({ ok: false })).then(v => {
     const p = $("#prova"), h = $("#hora"), b = $("#corpo [data-guardar]"); if (!p || eu()) return; p.textContent = v.ok ? "Dado original, sem alteração ✓" : "Este dado não confere com o diário"; for (const e of [p, $("#selo")]) e.classList.toggle("falso", !v.ok);

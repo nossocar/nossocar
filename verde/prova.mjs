@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { gunzipSync } from "node:zlib";
-import { criar, codificar, resumir, pergunta, CAMADAS, LOTE } from "./verde.mjs";
+import { criar, codificar, resumir, pergunta, perguntaHistoria, versoes, CAMADAS, LOTE } from "./verde.mjs";
 const N = createRequire(import.meta.url)("../web/nucleo.js"), A = "SC-4209102-0123456789ABCDEF0123456789ABCDEF", B = "SC-4209102-FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF";
 const quadrado = (x, y, l = .01) => [[[x, y], [x + l, y], [x + l, y + l], [x, y + l], [x, y]]], fei = (camada, cod, ha, g, dia = "2025-09-09Z") => ({ type: "Feature", id: camada + ".x-1", geometry: g, properties: { cod_imovel: cod, nu_area_imovel: ha, dt_atualizacao: dia } });
 const furo = [[...quadrado(-48.84, -26.3)[0]], quadrado(-48.837, -26.297, .002)[0]]; assert.deepEqual(N.decodificar(codificar([furo, quadrado(-48.9, -26.4)]), 5), [furo, quadrado(-48.9, -26.4)].map(p => p.map(a => a.map(q => q.map(v => Math.round(v * 1e5) / 1e5)))));
@@ -30,4 +30,15 @@ for (const c of ["abc", A + "0", "..%2f", ""]) assert.equal((await pede(monta().
   assert.equal(v.fora, 2, "uma pergunta e a leitura do aviso"); assert.equal((await pede(atende, B)).status, 503); assert.equal(v.fora, 2, "nos dez minutos seguintes, nada sai"); assert.ok(v.diario.every(l => ![401, 403, 429].includes(l.http)));
   assert.deepEqual(await (await pede(atende, "situacao")).json(), { manutencao: { ate: "2026-12-26T07:00" } }); v.cofre.set(A, { carga: "2026-12-17", dados: { em: null, c: [] } }); assert.equal((await pede(atende, A)).status, 200);
   assert.deepEqual(await (await pede(monta().atende, "situacao")).json(), { manutencao: null }); const s = await (await pede(monta({ fora: "Sistema em manutenção, indisponível no momento" }).atende, A)).json(); assert.equal(s.manutencao.ate, null); assert.equal(s.erro, "O Sicar está em manutenção."); }
+{ // A história: um pedido por imóvel, a cópia vale até o próximo envio, e o diário não diz qual foi aberto.
+  const g = (x, l) => ({ type: "Polygon", coordinates: quadrado(x, -26.3, l) }), ver = (dia, ha, geo, cod = A) => ({ type: "Feature", geometry: geo, properties: { cod_imovel: cod, dat_criacao: dia, area: ha } });
+  const json = { features: [ver("2021-09-26T01:14:07.174Z", 9, g(-48.8, .02)), ver("2016-01-05T12:00:00Z", 7.5, g(-48.8, .01)), ver("2016-01-05T13:00:00Z", 7.5, g(-48.8, .01)), ver("2017-01-01T12:00:00Z", 1, g(-48.8, .01), B), ver(null, 1, g(-48.8, .01)), ver("2018-02-02T12:00:00Z", 3, null)] };
+  assert.deepEqual(versoes(json, A).map(x => x.slice(0, 2)), [["2016-01-05", 75000], ["2018-02-02", 30000], ["2021-09-25", 90000]], "em ordem, no horário de Brasília, sem repetir"); assert.equal(versoes(json, A)[1][2], ""); assert.deepEqual(N.decodificar(versoes(json, A)[0][2], 5)[0][0][0], [-48.8, -26.3]);
+  const q = perguntaHistoria(A); assert.equal(q.get("typeNames"), "sicar:sicar_imoveis_historico_sc"); assert.equal(q.get("cql_filter"), `cod_imovel='${A}'`);
+  const com = (o = {}) => { const { v } = monta(), pedidos = [], amb = { agora: () => v.agora ?? 1.8e12, espera: async () => {}, quem: async () => "a", situacao: async () => ({ recusa: o.recusa || null }), vez: async () => 0, guardado: async c => v.cofre.get(c) || null, guarda: async (c, carga, dados) => { v.cofre.set(c, { carga, dados }) }, registra: async l => { v.diario.push(l) }, gasto: async () => ({ visitas: 0, projeto: 0 }), conta() {}, erro() {}, busca: async () => { throw Error("não devia perguntar à Consulta Pública") }, geo: async (c, b) => { pedidos.push(b); return o.resposta || { http: 200, tipo: "application/json", texto: JSON.stringify(json) } } }; return { v, pedidos, t: criar(amb) } };
+  const { v, pedidos, t } = com(), ir = (d = "") => pede(t, `historia/${A}${d}`), j = await (await ir("?desde=2026-12-22")).json(); assert.equal(j.v.length, 3); assert.equal(pedidos.length, 1); await ir("?desde=2026-12-22"); await ir(); assert.equal(pedidos.length, 1, "a cópia vale"); assert.ok(v.cofre.has("h:" + A)); assert.ok(!JSON.stringify(v.diario).includes(A));
+  await ir("?desde=" + j.lida.slice(0, 10)); assert.equal(pedidos.length, 2, "um envio do mesmo dia da cópia pede de novo"); v.agora = 1.8e12 + 8 * 864e5; await ir(); assert.equal(pedidos.length, 3, "sem data, a cópia vale uma semana");
+  assert.equal((await pede(t, "historia/abc")).status, 400); assert.equal((await pede(t, "historia")).status, 400); assert.equal((await pede(com({ recusa: "2026-12-23" }).t, `historia/${A}`)).status, 503);
+  const n = com({ resposta: { http: 403, tipo: "text/html", texto: "Acesso negado" } }); assert.equal((await pede(n.t, `historia/${A}`)).status, 502); assert.equal(n.v.diario[0].http, 403); assert.equal(n.v.diario[0].pedido, "verde", "a recusa vale para o serviço inteiro");
+}
 console.log("verde: tudo certo");

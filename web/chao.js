@@ -25,18 +25,21 @@ const Chao = (() => {
       chegaram(ano, v, ate = h) { const l = cobertura(v, w, Math.min(h, ate), nivel(v.mpp, dpr) - 2); return l.length > 0 && l.every(([z, x, y]) => { const f = fotos.get(`${ano}/${z}/${x}/${y}`); return f && (f.ok || f.falhou) }) },
       get semFoto() { return !certas && erros > 3 },
       /* Em viagem não pede nada: mostra as fotos que preparar() já pediu. Com todas as fotos certas na tela, as mais largas não são pintadas por baixo.
+         tela: em qual tela pintar. antes: o ano que estava à vista, que fica por baixo enquanto o novo clareia (k vai de 0 a 1).
          Devolve true se algum ladrilho ainda está clareando. */
-      pintar(ano, v, viagem, ate = h) {
-        const q = g[ano], agora = performance.now(); const z = nivel(v.mpp, dpr), alto = Math.min(h, ate); let vivo = false, vistas = [];
+      pintar(ano, v, viagem, ate = h, tela = ano, antes = null, k = 1) {
+        const q = g[tela], agora = performance.now(); const z = nivel(v.mpp, dpr), alto = Math.min(h, ate); let vivo = false;
         q.setTransform(dpr, 0, 0, dpr, 0, 0); q.fillStyle = "#0a1a16"; q.fillRect(0, 0, w, h); q.imageSmoothingQuality = "high";
         /* na viagem, a foto mais próxima entra clareando conforme a altura cai, em vez de surgir como um remendo no meio da tela */
         const zc = Math.log2(MUNDO / 256 / v.mpp) + Math.log2(dpr) * .5, firme = fz => viagem ? Math.max(0, Math.min(1, (zc - fz + 1.1) / .6)) : 1;
-        const certo = viagem ? [] : cobertura(v, w, alto, z).map(l => pede(ano, ...l));
+        for (const [de, forca] of antes != null && antes !== ano && (k < 1 || !cobertura(v, w, alto, z).every(l => fotos.get([ano, ...l].join("/"))?.ok)) ? [[antes, 1], [ano, k]] : [[ano, 1]]) {
+        const certo = viagem || de !== ano ? [] : cobertura(v, w, alto, z).map(l => pede(ano, ...l)); let vistas = [];
         if (certo.length && certo.every(f => f.ok && agora - f.t > 220)) vistas = certo;
-        else for (const f of fotos.values()) if (f.ok && f.ano === ano && f.z <= z + 1 && f.z >= z - 9 && firme(f.z) > 0) vistas.push(f); vistas.sort((a, b) => a.z - b.z);
+        else for (const f of fotos.values()) if (f.ok && f.ano === de && f.z <= z + 1 && f.z >= z - 9 && firme(f.z) > 0) vistas.push(f); vistas.sort((a, b) => a.z - b.z);
         for (const f of vistas) {
           const lado = MUNDO / 2 ** f.z, e = lado / v.mpp, x = v.cx + (f.x * lado - MUNDO / 2 - v.x) / v.mpp, y = v.cy + (v.y - MUNDO / 2 + f.y * lado) / v.mpp; if (x > w || y > alto || x + e < 0 || y + e < 0) continue;
-          const a = Math.min(1, (agora - f.t) / 220); if (a < 1) vivo = true; q.globalAlpha = a * firme(f.z); q.drawImage(f.i, x, y, e + .6, e + .6);
+          const a = Math.min(1, (agora - f.t) / 220); if (a < 1) vivo = true; q.globalAlpha = a * firme(f.z) * forca; q.drawImage(f.i, x, y, e + .6, e + .6);
+        }
         }
         q.globalAlpha = 1; if (fotos.size > 700) for (const [k, f] of fotos) { if (fotos.size < 500) break; if (f.z !== z) fotos.delete(k) }
         return vivo;

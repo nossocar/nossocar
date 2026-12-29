@@ -1,6 +1,9 @@
 // Liga o serviço de reserva legal e APP ao Supabase. O que está no ar é este código: a função publicada importa verde/index.ts de um commit deste repositório.
-import { identidade } from "../leitor/leitor.ts";
+import { Buffer } from "node:buffer";
+import { rootCertificates } from "node:tls";
+import { HOST, identidade } from "../leitor/leitor.ts";
 import { AVISO } from "../leitor/manutencao.mjs";
+import { abrir, lista, pede } from "../leitor/tls.ts";
 import { criar } from "./verde.mjs";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!, AGENTE = "NossoCAR/1.0 (projeto aberto, consulta de dados publicos; github.com/nossocar)";
@@ -18,6 +21,7 @@ const chavesDoGitHub = async () => {
   return chaves.k;
 };
 
+let raizes: ReturnType<typeof lista> | null = null;
 Deno.serve(criar({
   agora: () => Date.now(),
   espera: (ms: number) => new Promise((ok) => setTimeout(ok, ms)),
@@ -25,6 +29,15 @@ Deno.serve(criar({
     const r = await fetch(url, { method: corpo ? "POST" : "GET", redirect: "manual", signal: AbortSignal.timeout(corpo && corpo.length > 6000 ? 90_000 : 20_000), body: corpo,
       headers: { "user-agent": AGENTE, accept: url === AVISO ? "text/html" : "application/json", ...(corpo ? { "content-type": "application/x-www-form-urlencoded" } : {}) } });
     return { http: r.status, tipo: r.headers.get("content-type") ?? "", destino: r.headers.get("location") ?? "", texto: await r.text() };
+  },
+  /* o servidor das versões antigas só aceita a cifra que o Deno não traz (ver leitor/tls.ts) */
+  async geo(caminho: string, corpo: string) {
+    const c = await Deno.connect({ hostname: HOST, port: 443 }), prazo = setTimeout(() => { try { c.close(); } catch { /* já fechada */ } }, 20_000);
+    try {
+      const r = await pede({ async ler() { const b = new Uint8Array(65536), n = await c.read(b); return n === null ? null : b.subarray(0, n); }, async escrever(b) { for (let i = 0; i < b.length;) i += await c.write(b.subarray(i)); }, fechar() { try { c.close(); } catch { /* já fechada */ } } },
+        HOST, caminho, AGENTE, raizes ??= lista(rootCertificates), corpo, 8_000_000), cab = (n: string) => new RegExp(`^${n}:\\s*(.+)$`, "im").exec(r.cabecalho)?.[1].trim() ?? "";
+      return { http: r.http, tipo: cab("content-type"), destino: cab("location"), texto: Buffer.from(r.gzip ? await abrir(r.corpo) : r.corpo).toString("utf8") };
+    } finally { clearTimeout(prazo); }
   },
   quem: async (req: Request) => { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + (req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0]))); return btoa(String.fromCharCode(...new Uint8Array(h).slice(0, 9))); },
   identidade: (a: string | null) => identidade(a, { chaves: chavesDoGitHub, agora: () => Date.now() } as any, "nossocar/dados-ambientais"),

@@ -348,3 +348,26 @@ test("o véu azulado da foto de 2018 sai sem esconder derrubada", () => {
   assert.deepEqual(passa(azul), mata); assert.deepEqual(passa(pasto), pasto);      // some o véu, e o que era claro continua igual
   assert.equal(Chao.veu(px(7000, () => mata), px(7000, i => i % 10 < 8 ? pasto : mata)), null);      // 80% derrubado: nada a descontar
 });
+
+test("história: cada envio, embargo e derrubada na sua data, com frases pelas mesmas regras", () => {
+  const H = require("../web/historia.js"), q = (x, y, l, a = l) => [[[[x, y], [x + l, y], [x + l, y + a], [x, y + a], [x, y]]]], hec = m => `${Math.round(m / 1e4)} ha`, hoje = "2026-12-29";
+  const antes = q(-50, -3, .02), agora = q(-50, -3, .02, .01), topo = q(-50, -2.99, .02, .01), m = H.area(antes), base = { atual: { criado: "2021-09-25", atualizado: "2026-12-22", m2: m / 2, pols: agora }, hoje };
+  assert.ok(Math.abs(m / 1e4 - 492.4) < 1, "20 milésimos de grau no equador dão uns 492 ha: " + m / 1e4);
+  /* a terra embargada e a derrubada recente ficam na metade que saiu */
+  const r = H.montar({ versoes: [["2018-09-27", m, antes], ["2020-09-23", m, antes], ["2021-09-25", m, antes]], ...base, embargos: [["A", topo, "2016-03-28"], ["B", topo, "2925-09-25"], ["C", q(-49, -3, .01), "2019-01-01"]], desmate: [[2022, q(-50, -2.985, .0005)], [2023, q(-50, -2.985, .002)]] }, hec), p = r.passos;
+  assert.deepEqual(p.map(x => [x.curto, x.tipo]), [["2016", "embargo"], ["2018", "primeiro"], ["2020", "igual"], ["2021", "igual"], ["2023", "derrubada"], ["2026", "mudou"]]); assert.equal(r.envios, 4);
+  assert.equal(p[0].contorno, null); assert.equal(p[0].numeros[0], null); assert.match(p[0].texto, /Ainda não havia cadastro/); assert.match(p[1].texto, /Já havia 246 ha com embargo dentro dele/); assert.equal(p[5].titulo, "O contorno encolhe");
+  assert.match(p[5].texto, /^O cadastro passa de 492 ha para 246 ha\. Na terra que saiu há 246 ha com embargo e 5 ha de derrubada depois de julho de 2019\.$/); assert.ok(p[5].numeros[1] < 1000 && p[5].numeros[2] < 1000); assert.deepEqual(p.map(x => x.foto), [2016, 2018, 2020, 2021, 2023, 2025]);
+  assert.deepEqual(p[5].nomes.map(n => n[0]), ["Saiu do cadastro", "Cadastro de hoje"]); assert.ok(p[5].nomes[0][2] > -2.99 && p[5].nomes[1][2] < -2.99, "cada nome cai no seu pedaço");
+  /* sem as listas, nada se diz sobre a terra que saiu; com elas vazias, diz que não havia nada */
+  const v = [["2018-09-27", m, antes]]; assert.doesNotMatch(H.montar({ versoes: v, ...base, embargos: null, desmate: [] }, hec).passos.at(-1).texto, /embargo/); assert.match(H.montar({ versoes: v, ...base, embargos: [], desmate: [] }, hec).passos.at(-1).texto, /não há embargo nem derrubada recente nas listas/);
+  /* um embargo sem dia certo só conta no cadastro de hoje */
+  const s = H.montar({ versoes: v, ...base, embargos: [["B", antes, ""]], desmate: [] }, hec).passos; assert.deepEqual(s.map(x => x.tipo), ["primeiro", "mudou"]); assert.equal(s[0].numeros[1], 0); assert.ok(s[1].numeros[1] > 2e6);
+  /* o Sicar já guardou o envio que a base ainda chama de atual; e um cadastro que nunca mudou */
+  assert.deepEqual(H.montar({ versoes: [["2018-09-27", m / 2, agora]], atual: { criado: "2018-09-27", atualizado: null, m2: m / 2, pols: agora }, hoje }, hec).passos.map(x => x.dia), ["2018-09-27"]);
+  const so = H.montar({ versoes: [], atual: { criado: "2019-02-01", atualizado: null, m2: m, pols: antes }, hoje }, hec).passos; assert.equal(so.length, 1); assert.equal(so[0].rotulo, "1º de fevereiro de 2019"); assert.equal(so[0].titulo, "Chega o cadastro");
+  /* embargo depois do cadastro, dois termos perto um do outro contam juntos; muitos envios iguais viram um passo */
+  const t = H.montar({ versoes: Array.from({ length: 9 }, (_, i) => [`201${i}-05-05`.replace("2010", "2010"), m, antes]), atual: { criado: "2020-01-01", atualizado: null, m2: m, pols: antes }, embargos: [["A", topo, "2020-03-01"], ["B", topo, "2020-04-01"]], desmate: [], hoje }, hec).passos;
+  assert.deepEqual(t.map(x => x.tipo), ["primeiro", "igual", "embargo"]); assert.match(t[1].titulo, /9 vezes, igual/); assert.match(t[2].texto, /cobre 246 ha, 50% do cadastro/);
+  assert.equal(H.montar({ versoes: [["2018-01-01", m, q(-40, -3, .02)]], ...base, embargos: [], desmate: [] }, hec).passos.at(-1).titulo, "O desenho muda de lugar");
+});

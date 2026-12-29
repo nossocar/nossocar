@@ -289,7 +289,8 @@ def test_embargo_e_floresta_dentro_do_imovel(tmp_path):
     credito.abrir_restricoes(None)
     (tmp_path / "restricoes.json").write_text("{}")
     n = credito.quadros_restricoes(str(tmp_path), str(tmp_path / "site"))
-    assert n["embargos"] >= 1 and json.loads(gzip.decompress((tmp_path / "site/embargos/-240_-20.json.gz").read_bytes()))[0][0] == "A"
+    quadro = json.loads(gzip.decompress((tmp_path / "site/embargos/-240_-20.json.gz").read_bytes()))[0]
+    assert n["embargos"] >= 1 and quadro[0] == "A" and len(quadro) == 3      # termo, desenho e dia
 
 
 def test_embargo_que_e_so_um_ponto_vira_aviso_com_filtro(tmp_path):
@@ -618,7 +619,7 @@ def test_site_da_regiao(tmp_path):
     assert any("diferente do publicado" in e for e in verificar(str(pasta))[0])
     portal("web", str(tmp_path / "site"))
     casca = (tmp_path / "site/sw.js").read_text()
-    for nome, quantos in (("index.html", 11), ("painel.html", 11), ("dados.html", 5), ("diario.html", 5), ("o-que-faz.html", 3)):
+    for nome, quantos in (("index.html", 12), ("painel.html", 11), ("dados.html", 5), ("diario.html", 5), ("o-que-faz.html", 3)):
         pagina = (tmp_path / "site" / nome).read_text()
         versoes = re.findall(r'<script src="([a-z0-9]+\.js)\?v=([0-9a-f]{10})"(?: defer)?>', pagina)
         assert len(versoes) == quantos == len(re.findall(r"<script src=", pagina)) and "nossocar-brasil" in pagina

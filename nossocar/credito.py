@@ -570,17 +570,17 @@ def manchas(ramo, destino, processos=None):
 
 
 def quadros_restricoes(pasta, destino):
-    """Os desenhos dos embargos e das florestas, nos mesmos quadrados das manchas: destino/embargos e destino/florestas."""
+    """Os desenhos dos embargos (com o termo e o dia) e das florestas, nos mesmos quadrados das manchas: destino/embargos e destino/florestas."""
     n = {}
-    for nome, le in (("embargos", lambda x: (x[0], x[4])), ("florestas", lambda x: (0, x[1]))):
+    for nome, le in (("embargos", lambda x: (x[0], x[4], x[1])), ("florestas", lambda x: (0, x[1]))):
         q = {}
         with gzip.open(os.path.join(pasta, nome + ".gz"), "rt", encoding="utf-8") as f:
             for linha in f:
-                chave, desenho = le(json.loads(linha))
-                cx = geo.limites(geo.decodificar(desenho, 5))
+                registro = le(json.loads(linha))
+                cx = geo.limites(geo.decodificar(registro[1], 5))
                 for i in range(math.floor(cx[0] / QUADRO), math.floor(cx[2] / QUADRO) + 1):
                     for j in range(math.floor(cx[1] / QUADRO), math.floor(cx[3] / QUADRO) + 1):
-                        q.setdefault((i, j), []).append([chave, desenho])
+                        q.setdefault((i, j), []).append(registro)
         d = os.path.join(destino, nome)
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)

@@ -19,6 +19,8 @@ const Verde = (() => {
   async function naHora(cod) {
     const r = await fetch(`${FUNCAO}${cod}?forceFunctionRegion=sa-east-1`, { signal: AbortSignal.timeout(25000) }), j = await r.json(); if (!r.ok) throw Object.assign(Error(j.erro || r.status), { fora: j.manutencao }); return { carga: j.carga, em: j.em, camadas: j.c, antigo: !!j.antigo };
   }
+  /* Os envios anteriores deste cadastro, que o Sicar guarda: [[dia, m², desenho], …]. desde: o dia do último envio que a base conhece. Só é pedido quando a pessoa toca no botão. */
+  const historia = (cod, desde) => junto("h" + cod, async () => { const r = await fetch(`${FUNCAO}historia/${cod}?desde=${desde || ""}&forceFunctionRegion=sa-east-1`, { signal: AbortSignal.timeout(25000) }), j = await r.json(); if (!r.ok) throw Object.assign(Error(j.erro || r.status), { fora: j.manutencao }); return j });
   /* O governo às vezes tira o Sicar do ar, com aviso. Então dizemos isso, com a volta prevista, em vez de "tente de novo em um minuto". */
   const MESES = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split(" ");
   const aviso = m => `O Sicar está em manutenção${m.ate ? `, e o governo prevê a volta em ${+m.ate.slice(8, 10) === 1 ? "1º" : +m.ate.slice(8, 10)} de ${MESES[+m.ate.slice(5, 7) - 1]}, às ${+m.ate.slice(11, 13)}h${m.ate.slice(14, 16) === "00" ? "" : m.ate.slice(14, 16)}` : ""}.`;
@@ -68,6 +70,6 @@ const Verde = (() => {
       },
     };
   }
-  return { RESERVA, APP, CAMADAS, PERTO, CAMPOS, itens, buscar, aviso, situacao, uniao, grupos, lista, COR, figura, pintadas, pedacos, mosaico };
+  return { RESERVA, APP, CAMADAS, PERTO, CAMPOS, itens, buscar, historia, aviso, situacao, uniao, grupos, lista, COR, figura, pintadas, pedacos, mosaico };
 })();
 if (typeof module !== "undefined") module.exports = Verde;

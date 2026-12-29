@@ -4,7 +4,7 @@
    As fotos são mosaicos Sentinel-2 sem nuvens da EOX, de uso livre sem fins comerciais e com crédito. Trocar de fonte é trocar FOTO. */
 const Satelite = (() => {
   const FOTO = [{ ano: 2018, dados: "2017 & 2018", botao: "Antes, 2018" }, { ano: 2025, dados: "2025", botao: "Agora, 2025" }];
-  const ladrilho = (ano, z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-${ano}_3857/default/g/${z}/${y}/${x}.jpg`;
+  const ladrilho = (ano, z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless${ano > 2016 ? "-" + ano : ""}_3857/default/g/${z}/${y}/${x}.jpg`;
   const QUADRO = .25, ZMAX = 14, PERTO = 16.6;       // a foto tem 10 m por ponto: além de PERTO só haveria borrão
   /* Mundo de 0 a 1, na projeção dos ladrilhos. */
   const X = lon => (lon + 180) / 360, Y = lat => { const s = Math.sin(lat * Math.PI / 180); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) };
@@ -25,12 +25,12 @@ const Satelite = (() => {
   function quadros([a, b, c, d]) { const r = []; for (let i = Math.floor(a / QUADRO); i <= Math.floor(c / QUADRO); i++) for (let j = Math.floor(b / QUADRO); j <= Math.floor(d / QUADRO); j++) r.push(`${i}_${j}`); return r }
   const cruza = (p, q) => p[0] < q[2] && p[2] > q[0] && p[1] < q[3] && p[3] > q[1];
 
-  /* Desenhos perto do imóvel: [rótulo, polígonos]. desmate/ tem o ano, embargos/ o termo e florestas/ nada. Um quadrado sem arquivo é um lugar sem registro. */
+  /* Desenhos perto do imóvel: [rótulo, polígonos]. desmate/ tem o ano, embargos/ o termo e o dia, e florestas/ nada. Um quadrado sem arquivo é um lugar sem registro. */
   async function manchas(pols, decodificar, base = "desmate/") {
     const cx = limites(pols), q = quadros(cx); if (q.length > 60) return [];
     const partes = await Promise.all(q.map(async n => { const r = await fetch(`${base}${n}.json.gz`); if (r.status === 404) return []; if (!r.ok) throw Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text()) }));
     const vistos = new Set(), r = [];
-    for (const [ano, t] of partes.flat()) { if (vistos.has(t)) continue; vistos.add(t); const p = decodificar(t, 5); if (cruza(limites(p), cx)) r.push([ano, p]) }
+    for (const [ano, t, dia] of partes.flat()) { if (vistos.has(t)) continue; vistos.add(t); const p = decodificar(t, 5); if (cruza(limites(p), cx)) r.push([ano, p, dia]) }
     return r;
   }
 
