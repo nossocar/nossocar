@@ -1,5 +1,5 @@
 {
- "ate": "2026-12-29T01:19:58Z",
+ "ate": "2026-12-29T01:24:29Z",
  "formato": 1,
  "ufs": {
   "AC": {
@@ -237,6 +237,26 @@
     "de": "2026-12-29T01:11:53Z",
     "desde": "2026-12-27",
     "lidos": 82
+   },
+   "repasso": {
+    "anunciado": 421195,
+    "ate": "2026-12-29T01:24:29Z",
+    "conferidos": 421195,
+    "data": "2026-12-28",
+    "de": "2026-12-29T01:20:02Z",
+    "lidos": 370,
+    "medida": {
+     "campos": {
+      "area": 1,
+      "condicao": 1,
+      "criacao": 2,
+      "modulos": 1,
+      "situacao": 367
+     },
+     "entraram": 0,
+     "mudaram": 369,
+     "sairam": 0
+    }
    }
   },
   "MG": {
