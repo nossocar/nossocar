@@ -272,6 +272,16 @@ def arquivos(pasta, uf):
     return sorted(os.path.join(pasta, uf, n) for n in os.listdir(os.path.join(pasta, uf)) if n.endswith(".gz")) if os.path.isdir(os.path.join(pasta, uf)) else []
 
 
+def em_dia(ate, atraso, tipo, instante=None):
+    """Se o estado já foi lido há pouco e pode esperar. As chances de reserva (12 horas ou mais) só leem o estado que ainda não foi lido hoje, no dia de Brasília.
+    Contar só as horas não serve: uma reserva que o GitHub atrasou até as 22h lia de novo, e a leitura das 3h10 do dia seguinte ficava para o fim da tarde."""
+    instante = instante or agora()
+    h = (datetime.strptime(instante, "%Y-%m-%dT%H:%M:%SZ") - datetime.strptime(ate, "%Y-%m-%dT%H:%M:%SZ")).total_seconds() / 3600
+    if tipo == "dia" and atraso >= 12:
+        return h < 4 or dia_brasilia(ate) == dia_brasilia(instante)
+    return h < atraso
+
+
 def rodada(leitor, cfg, pasta, ufs=(), atraso=0, bases=None, avisa=print):
     """Lê os estados um por vez. Um estado com problema não segura os outros; uma recusa do Sicar encerra tudo. Código 3 quando algo ficou para trás."""
     from .coletor import REGIOES
@@ -281,7 +291,7 @@ def rodada(leitor, cfg, pasta, ufs=(), atraso=0, bases=None, avisa=print):
     for uf in ufs or sorted(" ".join(REGIOES.values()).split()):
         tipo = "repasso" if bases else "dia"
         ult = ind.get("ufs", {}).get(uf, {}).get(tipo)
-        if atraso and ult and time.time() - datetime.strptime(ult["ate"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() < atraso * 3600:
+        if atraso and ult and em_dia(ult["ate"], atraso, tipo):
             continue
         t, n, b = time.time(), leitor.pedidos, leitor.bytes
         try:

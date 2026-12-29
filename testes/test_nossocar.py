@@ -908,6 +908,16 @@ def _igual(fonte, s):
     assert sorted((chave(p), g["coordinates"][0][0][0][0]) for p, g in fonte.ler()) == sorted((chave(p), p["v"]) for p in s.itens)
 
 
+def test_reserva_atrasada_nao_empurra_a_leitura_do_dia_seguinte():
+    lido, em = "2026-12-28T06:10:25Z", mudancas.em_dia                                                # 3h10 em Brasília
+    assert em(lido, 18, "dia", "2026-12-29T01:09:42Z")                                                # 22h09 do mesmo dia: 19 horas depois, e já foi lido hoje
+    assert not em(lido, 8, "dia", "2026-12-29T06:10:00Z")                                             # 3h10 do dia seguinte: lê
+    assert not em(lido, 18, "dia", "2026-12-29T10:10:00Z")                                            # a das 3h10 falhou: a reserva das 7h10 lê
+    assert not em("2026-12-29T01:10:01Z", 18, "dia", "2026-12-29T10:10:00Z")                          # lido às 22h10 da véspera: hoje ainda não foi
+    assert em("2026-12-29T02:50:00Z", 18, "dia", "2026-12-29T03:30:00Z")                              # virou o dia há pouco: não pede duas vezes seguidas
+    assert em("2026-12-27T00:00:00Z", 72, "repasso", "2026-12-29T10:00:00Z") and not em("2026-12-25T00:00:00Z", 72, "repasso", "2026-12-29T10:00:00Z")
+
+
 def test_leitura_do_dia_junta_so_o_que_mudou(copia, monkeypatch):
     monkeypatch.setattr(mudancas, "PAGINA_DIA", 3)
     s, p, base, ramo = copia

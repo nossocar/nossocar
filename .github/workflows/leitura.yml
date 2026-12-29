@@ -4,7 +4,7 @@ name: Leitura do Sicar
 on:
   schedule:
     # Quem dá a hora é o relógio (pasta relogio/), no banco de São Paulo. O GitHub atrasa ou pula agendamentos sem avisar (já vimos 7 horas),
-    # então estas seis chances ficam de reserva: só pegam o estado lido há mais de 18 horas.
+    # então estas seis chances ficam de reserva: só pegam o estado que ainda não foi lido hoje.
     - cron: "23 5,8,11,14,17,20 * * *"
   workflow_dispatch:
     inputs:
