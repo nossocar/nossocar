@@ -32,7 +32,8 @@ Deno.serve(criar({
   },
   /* o servidor das versões antigas só aceita a cifra que o Deno não traz (ver leitor/tls.ts) */
   async geo(caminho: string, corpo: string) {
-    const c = await Deno.connect({ hostname: HOST, port: 443 }), prazo = setTimeout(() => { try { c.close(); } catch { /* já fechada */ } }, 20_000);
+    const liga = Deno.connect({ hostname: HOST, port: 443 }); let relogio = 0;       // fora do Brasil, o Sicar não responde nem recusa: sem este limite, a espera passa de um minuto
+    const c = await Promise.race([liga, new Promise<never>((_, no) => { relogio = setTimeout(() => { liga.then((x) => x.close(), () => {}); no(new Error("sem conexão com o Sicar")); }, 8_000); })]).finally(() => clearTimeout(relogio)), prazo = setTimeout(() => { try { c.close(); } catch { /* já fechada */ } }, 20_000);
     try {
       const r = await pede({ async ler() { const b = new Uint8Array(65536), n = await c.read(b); return n === null ? null : b.subarray(0, n); }, async escrever(b) { for (let i = 0; i < b.length;) i += await c.write(b.subarray(i)); }, fechar() { try { c.close(); } catch { /* já fechada */ } } },
         HOST, caminho, AGENTE, raizes ??= lista(rootCertificates), corpo, 8_000_000), cab = (n: string) => new RegExp(`^${n}:\\s*(.+)$`, "im").exec(r.cabecalho)?.[1].trim() ?? "";
