@@ -385,3 +385,7 @@ test("história: a data é a do embargo que pega o imóvel, o ano de 2019 não s
   const g = q(-68, -9.8, .2), m = H.montar({ versoes: [], atual: { criado: "2018-01-01", atualizado: null, m2: H.area(g), pols: g }, embargos: [], desmate: [[2026, q(-67.99, -9.80036, .004, .00036)], [2025, q(-67.9, -9.7, .003)]], hoje }, hec).passos;
   assert.deepEqual(m.map(x => x.curto), ["2018", "2025"]); assert.ok(Math.abs(m[1].numeros[2] / H.area(q(-67.9, -9.7, .003)) - 1) < .03);
 });
+
+test("o cartão do mapa cabe na tela do telefone, com o Abrir à vista", () => {
+  const h = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8"), r = h.match(/#dica\{position[^}]*\}/)[0]; assert.match(r, /max-width:min\(\d+px,calc\(100vw - 24px\)\)/); assert.doesNotMatch(r, /nowrap/);
+});

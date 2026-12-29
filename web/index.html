@@ -70,8 +70,8 @@ h1{font-size:clamp(46px,6.1vw,92px)}
 .contando #contagem{opacity:1}
 #fresco{display:block;width:max-content;margin-top:2px;padding:4px 0;color:var(--luar);text-decoration-color:rgba(230,241,236,.45);text-underline-offset:4px}#fresco:hover{text-decoration-color:currentColor}#fresco[hidden]{display:none}
 #contagem b{color:var(--lampada);font-weight:600;font-variant-numeric:tabular-nums}
-#dica{position:fixed;left:0;top:0;border:0;background:var(--papel);color:var(--tinta);padding:9px 13px;min-height:44px;border-radius:8px;font-size:15px;white-space:nowrap;text-align:left;line-height:1.35}
-#dica b{font-weight:600}#dica u{text-underline-offset:3px}
+#dica{position:fixed;left:0;top:0;border:0;background:var(--papel);color:var(--tinta);padding:9px 13px;min-height:44px;border-radius:8px;font-size:15px;width:max-content;max-width:min(380px,calc(100vw - 24px));text-align:left;line-height:1.35}
+#dica b{font-weight:600}#dica u{text-underline-offset:3px;white-space:nowrap}
 .cursor-fino #dica{pointer-events:none}.cursor-fino #dica u{display:none}
 
 /* ferramentas */
