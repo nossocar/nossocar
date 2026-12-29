@@ -80,7 +80,7 @@ const Historia = (() => {
     return { envios: env.length, passos: passos.map(p => {
       const e = p.e, eE = ate(E, p.dia), dD = valem(e || p0, ate(D, p.dia)), f = e?.F, v = p.velho, nomes = [], poeNome = (F, t, c) => { const m = meio(F, g); if (m) nomes.push([t, ...m, c]) };
       if (!e) poeNome(junta(eE), "Área embargada", "embargo"); else if (v) { if (p.saiu >= v.a * .04) poeNome(tira(v.F, f), "Saiu do cadastro", "saiu"); poeNome(f, e.hoje ? "Cadastro de hoje" : "Novo contorno", "") } else if (p.tipo === "primeiro") poeNome(f, "Contorno declarado", ""); else if (p.tipo === "derrubada") poeNome(cruza(f, junta(dD)), "Derrubada", "derrubada"); else if (p.tipo === "embargo") poeNome(cruza(f, junta(eE)), "Área embargada", "embargo");
-      const ano = p.dia ? +p.dia.slice(0, 4) : +hoje.slice(0, 4); return { dia: p.dia, rotulo: p.rotulo, curto: String(ano), tipo: p.tipo, titulo: p.titulo, texto: p.texto, alerta: !!p.alerta, fora: p.fora || null, numeros: [e ? e.m2 : null, dentro(f || p0.F, eE), dentro(f || p0.F, dD)], contorno: e ? e.pols : null, velho: v ? v.pols : null, embargos: eE.flatMap(x => x.pols), desmate: dD.flatMap(x => x.pols), foto: foto(ano), nomes };
+      const ano = p.dia ? +p.dia.slice(0, 4) : +hoje.slice(0, 4); return { dia: p.dia, rotulo: p.rotulo, curto: String(ano), vezes: p.vezes || 1, tipo: p.tipo, titulo: p.titulo, texto: p.texto, alerta: !!p.alerta, fora: p.fora || null, numeros: [e ? e.m2 : null, dentro(f || p0.F, eE), dentro(f || p0.F, dD)], contorno: e ? e.pols : null, velho: v ? v.pols : null, embargos: eE.flatMap(x => x.pols), desmate: dD.flatMap(x => x.pols), foto: foto(ano), nomes };
     }) };
   }
   return { montar, foto, FOTOS, area: (pols, g = grade(caixa(pols))) => area(faixas(pols, g), g), longa };

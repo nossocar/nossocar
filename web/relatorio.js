@@ -123,6 +123,7 @@ const Relatorio = (() => {
     });
     if (d.pontos.length) { D.titulo("Detalhes do que pede atenção"); for (const [a, b] of d.pontos) { D.cabe(48); D.y = D.texto(a, { f: "N", s: S + .3 }); D.y = D.texto(b, { s: S }) + 6 * ar } }
     if (d.historia.length) { D.titulo("O que mudou neste cadastro"); for (const [a, b] of d.historia) { D.cabe(40); D.y = D.texto(a, { f: "N", s: S + .3 }); D.y = D.texto(b, { s: S }) + 6 * ar } }
+    if (d.tempo) { D.titulo("A história desta terra", { com: 60 }); for (const [a, b, t] of d.tempo.datas) { D.cabe(38); D.y = D.misto(`${a}.`, b, { s: S + .3 }); D.y = D.texto(t, { s: S }) + 5 * ar } D.cabe(40); D.y = D.texto(d.tempo.nota, { s: 9, cor: G }) + 4 * ar }
     D.titulo("O que este relatório não confere", { com: 80 }); D.grupo("L", () => { for (const [a, b] of d.fora) { D.cabe(D.misto(a, b, { w: UTIL - 12, em: null })); const y0 = D.y; D.enfeite(() => D.op(`${rgb(COR.tinta)} rg ${n2(M + 1)} ${n2(ALT - y0 - 8.4)} 3 3 re f`)); D.y = D.misto(a, b, { x: M + 12, w: UTIL - 12, s: S, tag: "LI" }) + 3 * ar } });
 
     if (!cedo) { D.y += 22 * ar; D.cabe(mede); provar() }
