@@ -368,6 +368,20 @@ test("história: cada envio, embargo e derrubada na sua data, com frases pelas m
   const so = H.montar({ versoes: [], atual: { criado: "2019-02-01", atualizado: null, m2: m, pols: antes }, hoje }, hec).passos; assert.equal(so.length, 1); assert.equal(so[0].rotulo, "1º de fevereiro de 2019"); assert.equal(so[0].titulo, "Chega o cadastro");
   /* embargo depois do cadastro, dois termos perto um do outro contam juntos; muitos envios iguais viram um passo */
   const t = H.montar({ versoes: Array.from({ length: 9 }, (_, i) => [`201${i}-05-05`.replace("2010", "2010"), m, antes]), atual: { criado: "2020-01-01", atualizado: null, m2: m, pols: antes }, embargos: [["A", topo, "2020-03-01"], ["B", topo, "2020-04-01"]], desmate: [], hoje }, hec).passos;
-  assert.deepEqual(t.map(x => x.tipo), ["primeiro", "igual", "embargo"]); assert.match(t[1].titulo, /9 vezes, igual/); assert.match(t[2].texto, /cobre 246 ha, 50% do cadastro/);
+  assert.deepEqual(t.map(x => x.tipo), ["primeiro", "igual", "embargo"]); assert.match(t[1].titulo, /9 vezes, igual/); assert.match(t[2].texto, /^Os 2 embargos cobrem 246 ha, 50% do cadastro/); assert.equal(t[2].rotulo, "De março a abril de 2020");
   assert.equal(H.montar({ versoes: [["2018-01-01", m, q(-40, -3, .02)]], ...base, embargos: [], desmate: [] }, hec).passos.at(-1).titulo, "O desenho muda de lugar");
+});
+
+test("história: a data é a do embargo que pega o imóvel, o ano de 2019 não se contradiz e o vizinho não entra na conta de um imóvel grande", () => {
+  const H = require("../web/historia.js"), q = (x, y, l, a = l) => [[[[x, y], [x + l, y], [x + l, y + a], [x, y + a], [x, y]]]], hec = m => `${(m / 1e4).toFixed(1)} ha`, hoje = "2026-12-29";
+  /* o imóvel encolheu em 2023: o embargo de dezembro de 2026 só pega a terra que já tinha saído */
+  const antes = q(-50, -3, .02), agora = q(-50, -3, .02, .01), base = { versoes: [["2018-09-27", H.area(antes), antes]], atual: { criado: "2023-05-01", atualizado: null, m2: H.area(agora), pols: agora }, hoje };
+  const e = H.montar({ ...base, embargos: [["DENTRO", q(-50, -3, .002), "2026-07-14"], ["FORA", q(-50, -2.985, .002), "2026-09-29"], ["FORA2", q(-50, -2.984, .002), "2026-12-04"]], desmate: [] }, hec).passos.filter(x => x.tipo === "embargo");
+  assert.deepEqual(e.map(x => [x.dia, x.rotulo]), [["2026-07-14", "14 de julho de 2026"]]); assert.match(e[0].texto, /^O embargo cobre 4\.9 ha/);
+  /* a derrubada do ano de 2019 que está na lista é de agosto em diante */
+  const d = H.montar({ ...base, embargos: [], desmate: [[2019, q(-50, -3, .002)], [2022, q(-50, -2.997, .002)]] }, hec).passos.filter(x => x.tipo === "derrubada");
+  assert.deepEqual(d.map(x => [x.dia, x.rotulo]), [["2019-08-01", "Ano de 2019"], ["2022-07-31", "Ano de 2022"]]); for (const x of d) assert.doesNotMatch(x.texto, /até julho/); assert.match(d[0].texto, /no levantamento de 2019/);
+  /* 22 km de altura: uma mancha de 40 m encostada por fora não vira derrubada, e a de dentro sai com a área certa */
+  const g = q(-68, -9.8, .2), m = H.montar({ versoes: [], atual: { criado: "2018-01-01", atualizado: null, m2: H.area(g), pols: g }, embargos: [], desmate: [[2026, q(-67.99, -9.80036, .004, .00036)], [2025, q(-67.9, -9.7, .003)]], hoje }, hec).passos;
+  assert.deepEqual(m.map(x => x.curto), ["2018", "2025"]); assert.ok(Math.abs(m[1].numeros[2] / H.area(q(-67.9, -9.7, .003)) - 1) < .03);
 });
