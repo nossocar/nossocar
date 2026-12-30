@@ -269,7 +269,7 @@ test("o que mudou num cadastro: junta o dia, diz a derrubada na terra que saiu e
   assert.deepEqual(R.historia(c, [], [[1, "x", 1, 1, 1]], [], dias), [], "sem dia conhecido, não aparece");
 });
 test("diário: soma os estados, põe o embargo na frente e desenha os dois contornos", () => {
-  const D = require("../web/diario.js"), e = (uf, fora, mais) => ({ uf, data: "2026-12-23", de: "2026-12-22", novo: [2, 3e4], saiu: [0, 0], cancelado: [0, 0], situacao: { "PE>AT": 3 }, analisados: 1, sem_pendencia: 0, voltaram: 2, novos: { conferir: 1, documento: 0, lista: [] }, redesenho: [1, 5, 6], embargo: [0, 0], derrubada: [0, 0], fora_n: fora.length, fora, municipios: [["X", "1", 4]], ...mais });
+  const D = require("../web/diario.js"), e = (uf, fora, mais) => ({ uf, data: "2027-01-05", de: "2026-12-22", novo: [2, 3e4], saiu: [0, 0], cancelado: [0, 0], situacao: { "PE>AT": 3 }, analisados: 1, sem_pendencia: 0, voltaram: 2, novos: { conferir: 1, documento: 0, lista: [] }, redesenho: [1, 5, 6], embargo: [0, 0], derrubada: [0, 0], fora_n: fora.length, fora, municipios: [["X", "1", 4]], ...mais });
   const q = "_seK_seK_seK?_seK_seK~reQ~reQ", t = D.somar([e("PA", [["PA-1", "Portel", 0, 0, 9e5, [2010], 2e6, 1e6, 1e6]]), e("MT", [["MT-1", "Juína", 6e4, 0, 0, [], 3e6, 1e6, 2e6, [q, q]]], { de: "2026-12-20" }), e("PA", [])]);
   assert.deepEqual([t.ufs.size, t.novo[0], t.mudaram, t.fora_n, t.de, t.fora[0].cod], [2, 6, 9, 2, "2026-12-20", "MT-1"]); assert.match(D.frase(t), /^6 cadastros novos, 3 contornos refeitos, 9 mudanças de situação e 3 cadastros analisados\.$/);
   assert.equal(D.historia(t.fora[0]), "O imóvel passou de 300 hectares para 100 hectares. Na terra que saiu há 6 hectares com embargo do Ibama."); assert.match(D.selo(t.fora[0]), /class="emb"[^>]+M/); assert.equal(D.selo(t.fora[1]), "");
@@ -436,4 +436,18 @@ test("reserva, APP e beira de rio de antes da mudança do contorno são ditas co
   const arq = { k: 2, cod: "AABB", sit: "00", porte: "00", ibama: "2026-12-30", medido: true, app: true, novos: ["BB"], x: { AA: [0, 0, 0, 0, 0, 0, 44400], BB: [0, 0, 0, 0, 0, 0, 44400] } }, r = k => C.achar(arq, "SC-4200000-" + k + "0".repeat(30));
   const linha = x => C.conferidos(x).find(l => /Beira de rio/.test(l[0]))[1]; assert.doesNotMatch(linha(r("AA")), /antes/); assert.match(linha(r("BB")), /4,44 ha, antes da última mudança/);
   for (const f of ["entrada.js", "app.js"]) assert.match(fs.readFileSync(path.join(__dirname, "../web/" + f), "utf8"), /Verde\.doAnterior\(/, f);
+});
+test("a terra que saiu é dita na mesma medida no diário, na ficha e na linha do tempo, sem mexer no arquivo do dia", () => {
+  const R = require("../web/resposta.js"), H = require("../web/historia.js"), D = require("../web/diario.js"), q = (x, y, l) => [[[[x, y], [x + l, y], [x + l, y + l], [x, y + l], [x, y]]]];
+  /* o que a conta antiga dava, na esfera, contra a da linha do tempo, no elipsoide */
+  for (const [uf, lat] of [["PA", -2], ["MT", -13], ["RS", -30]]) { const p = q(-52, lat, .02), esfera = .0004 * (Math.PI / 180) ** 2 * 6371008.8 ** 2 * Math.cos((lat + .01) * Math.PI / 180), certo = H.area(p); assert.ok(Math.abs(R.noElipsoide(esfera, uf, "2026-12-23") / certo - 1) < 4e-4, uf) }
+  assert.equal(R.noElipsoide(1e6, "PA", "2026-12-31"), 1e6, "depois do conserto, nada muda"); assert.equal(R.noElipsoide(0, "PA", "2026-12-23"), 0);
+  const dia = data => D.somar([{ uf: "PA", data, de: "2026-12-22", novo: [0, 0], saiu: [0, 0], cancelado: [0, 0], situacao: {}, analisados: 0, sem_pendencia: 0, voltaram: 0, novos: { conferir: 0, documento: 0, lista: [] }, redesenho: [1, 3e6, 0], embargo: [1, 2241000], derrubada: [0, 0], fora_n: 1, fora: [["PA-1", "Portel", 2241000, 0, 0, [], 5470000, 2290000, 3180000]], municipios: [] }]);
+  assert.match(D.historia(dia("2026-12-23").fora[0]), /^O imóvel passou de 547 hectares para 229 hectares\. Na terra que saiu há 223 hectares/); assert.equal(R.hec(dia("2026-12-23").embargo[1]), "223 hectares"); assert.equal(dia("2026-12-23").embargo[0], 1);
+  assert.match(D.historia(dia("2026-12-31").fora[0]), /há 224 hectares/);
+});
+test("terra da União maior que o imóvel é dita como número do Sicar, não como fato", () => {
+  const R = require("../web/resposta.js"), reg = a => ["SC-4209102-A", "AT", "IRU", "Aguardando análise", "2015-01-01", null, a, 1, null], r = { sit: "AT", porte: 0, temas: [0, 0, 0, 0, 103000], prodes: [], oficial: 0, acima: false, embargo: null, floresta: 0, beira: [0, 0], pontos: [], areas: [], recompor: 0, ibama: "2026-12-30", alem: 0 };
+  const t = a => R.montar(reg(a), r).achados.find(x => x[1] === "Terra da União")[2]; assert.equal(t(500), "O Sicar anota 10,3 hectares, mais do que a área do imóvel, e não explica a diferença. Vale confirmar no órgão ambiental. Sozinho, isso não impede o crédito.");
+  assert.equal(t(2e6), "10,3 hectares, segundo o cadastro do CAR. Sozinho, isso não impede o crédito.");
 });

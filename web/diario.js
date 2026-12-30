@@ -8,9 +8,10 @@ const Diario = (() => {
   function somar(entradas) {
     const t = { ufs: new Set(), novo: [0, 0], saiu: [0, 0], cancelado: [0, 0], situacao: {}, mudaram: 0, analisados: 0, sem_pendencia: 0, voltaram: 0, conferir: 0, documento: 0, redesenho: [0, 0, 0], embargo: [0, 0], derrubada: [0, 0], fora_n: 0, fora: [], municipios: [], de: null };
     for (const e of entradas) {
-      t.ufs.add(e.uf); for (const k of ["novo", "saiu", "cancelado", "redesenho", "embargo", "derrubada"]) (e[k] || []).forEach((v, i) => t[k][i] += v); for (const k of ["analisados", "sem_pendencia", "voltaram", "fora_n"]) t[k] += e[k];
+      const m = v => R.noElipsoide(v, e.uf, e.data);      // só o que foi medido na terra que saiu; as áreas dos imóveis sempre foram no elipsoide
+      t.ufs.add(e.uf); for (const k of ["novo", "saiu", "cancelado", "redesenho", "embargo", "derrubada"]) (e[k] || []).forEach((v, i) => t[k][i] += i && (k === "embargo" || k === "derrubada") ? m(v) : v); for (const k of ["analisados", "sem_pendencia", "voltaram", "fora_n"]) t[k] += e[k];
       for (const [k, n] of Object.entries(e.situacao)) { t.situacao[k] = (t.situacao[k] || 0) + n; t.mudaram += n } t.conferir += e.novos.conferir; t.documento += e.novos.documento; t.de = !t.de || e.de < t.de ? e.de : t.de;
-      t.fora.push(...e.fora.map(f => ({ uf: e.uf, cod: f[0], nome: f[1], embargo: f[2], ficou: f[3], derrubada: f[4], anos: f[5], antes: f[6], depois: f[7], saiu: f[8], desenho: f[9] }))); t.municipios.push(...e.municipios.map(([nome, ibge, n]) => ({ uf: e.uf, nome, ibge, n })));
+      t.fora.push(...e.fora.map(f => ({ uf: e.uf, cod: f[0], nome: f[1], embargo: m(f[2]), ficou: m(f[3]), derrubada: m(f[4]), anos: f[5], antes: f[6], depois: f[7], saiu: f[8], desenho: f[9] }))); t.municipios.push(...e.municipios.map(([nome, ibge, n]) => ({ uf: e.uf, nome, ibge, n })));
     }
     t.fora.sort((a, b) => b.embargo - a.embargo || b.derrubada - a.derrubada || (a.cod < b.cod ? -1 : 1)); t.municipios.sort((a, b) => b.n - a.n || (a.ibge < b.ibge ? -1 : 1)); return t;
   }

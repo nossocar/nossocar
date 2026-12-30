@@ -63,7 +63,7 @@ const Resposta = (() => {
     }
     if (doc) casos.push({ depois: true, titulo: "Atenção:\nderrubada recente", resumo: `O satélite viu ${d.m2 >= area * .95 ? "a propriedade inteira perder" : `${dos(d.m2, area)} perderem`} a vegetação nativa${d.texto ? ` ${d.texto}` : " depois de julho de 2019"}. Pode ter sido autorizado: a foto não mostra a licença.`, muda: `A partir de ${longa(doc.quando)}, o banco vai pedir a autorização da derrubada antes de liberar crédito rural.`, quem: "O dono: separar a autorização do órgão ambiental." });
     if (d.m2) achados.push(["sol", "Vegetação derrubada", `${hec(d.m2)}${d.texto ? `, ${d.texto}` : ""}.${doc ? "" : " Fica abaixo do limite que faz o banco pedir documento."}`]);
-    if (r?.temas[4] > 0) achados.push(["ponto", "Terra da União", `${hec(r.temas[4])}, segundo o cadastro do CAR. Sozinho, isso não impede o crédito.`]);
+    if (r?.temas[4] > 0) achados.push(["ponto", "Terra da União", `${r.temas[4] > area * 1.01 ? `O Sicar anota ${hec(r.temas[4])}, mais do que a área do imóvel, e não explica a diferença. Vale confirmar no órgão ambiental.` : `${hec(r.temas[4])}, segundo o cadastro do CAR.`} Sozinho, isso não impede o crédito.`]);
     if (r?.recompor > 0 && r.recompor < 100) achados.push(["ponto", "Beira de rio ou nascente para recuperar", "Menos de 0,01 hectare, segundo o cadastro do CAR. É tão pouco que pode ser só arredondamento do desenho."]);
     else if (r?.recompor) achados.push(["mata", "Beira de rio ou nascente para recuperar", `${hec(r.recompor)}, segundo o cadastro do CAR. O dono precisa deixar a mata voltar ali. Sozinho, isso não impede o crédito.${r.mudou ? " Medido pelo Sicar antes da última mudança deste cadastro." : ""}`]);
     if (r?.beira?.[0] || r?.beira?.[1]) achados.push(["ponto", r.beira[0] ? "Um embargo encosta na divisa" : "Uma floresta pública encosta na divisa", "É uma faixa estreita, que pode ser só diferença entre dois mapas."]);
@@ -109,6 +109,10 @@ const Resposta = (() => {
     }
     return [...dias.values()].sort((a, b) => b.publicacao - a.publicacao);
   }
+  /* Até 30/12/2026 a terra que saiu era medida numa esfera, que dá até 0,5% a mais perto do Equador. O dia publicado fica como está no arquivo; a página
+     mostra na medida do elipsoide, a mesma da linha do tempo e de nossocar/cruzamento.py. Dentro de um estado o fator quase não muda: basta a latitude do meio. */
+  const ESFERA_ATE = "2026-12-30", MEIO = { AC: 9.3, AL: 9.6, AM: 4.2, AP: 1.4, BA: 12.5, CE: 5.2, DF: 15.8, ES: 19.6, GO: 16, MA: 5.1, MG: 18.5, MS: 20.3, MT: 13, PA: 4, PB: 7.1, PE: 8.3, PI: 7.4, PR: 24.6, RJ: 22.2, RN: 5.8, RO: 10.9, RR: 2.1, RS: 29.7, SC: 27.2, SE: 10.6, SP: 22.2, TO: 10.2 };
+  const noElipsoide = (m2, uf, data) => { if (!m2 || !(data <= ESFERA_ATE) || !(uf in MEIO)) return m2; const w = 1 - .0066943800229 * Math.sin(MEIO[uf] * Math.PI / 180) ** 2; return Math.round(m2 * (6378137 / 6371008.8) ** 2 * (1 - .0066943800229) / w ** 2) };
   /* Quem o órgão ambiental analisou nestas publicações (ver Nucleo.recentes): esperava e passou a ter um resultado. */
   const analisados = (hist, pubs) => new Set((hist || []).filter(e => pubs.has(e[0]) && e[2] === "condicao" && etapa(e[3]) === 0 && [1, 2].includes(etapa(e[4]))).map(e => e[1]));
 
@@ -124,6 +128,6 @@ const Resposta = (() => {
       embargo_ibama_ha: r ? h(r.embargo?.m2 || 0) : null, embargo_termos: r?.embargo ? r.embargo.termos.map(x => x.termo).join(", ") : null, derrubada_apos_2019_ha: d ? h(d.m2) : null, derrubada_anos: d?.anos.join(", ") || null, terra_indigena_ha: !r || falta && !t[0] ? null : h(t[0]), unidade_conservacao_ha: !r || falta && !t[1] ? null : h(t[1]), quilombo_ha: !r || falta && !t[2] ? null : h(t[2]),
       area_protegida: r ? [0, 1, 2].map(i => C.nomes(r, i)).filter(Boolean).join("; ") || null : null, floresta_publica_ha: r ? h(r.floresta) : null, terra_da_uniao_ha: r ? h(t[4]) : null, app_a_recompor_ha: !r || r.semApp && !r.recompor ? null : h(r.recompor || 0), analisado_no_mes: onde.analisado ? "sim" : null, publicado_em: onde.dia };
   }
-  return { historia, montar, ESTRANHO, estranhos, curta, etapa, derrubada, analisados, CAMPOS, linha, hec, mes, longa };
+  return { historia, noElipsoide, montar, ESTRANHO, estranhos, curta, etapa, derrubada, analisados, CAMPOS, linha, hec, mes, longa };
 })();
 if (typeof module !== "undefined") module.exports = Resposta; else if (typeof Deno !== "undefined") globalThis.Resposta = Resposta;
