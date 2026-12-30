@@ -5,7 +5,7 @@ Consulta aberta, automática e verificável dos dados públicos do Cadastro Ambi
 > **O país inteiro está no ar: [nossocar.github.io/nossocar](https://nossocar.github.io/nossocar/).** 8,6 milhões de imóveis dos 26 estados e do Distrito Federal,
 > em 5.564 municípios, conferidos, carimbados e publicados.
 > **Atualiza sozinho, todo dia.** Uma função pequena em São Paulo pergunta ao Sicar só o que mudou; o GitHub confere, compara e publica. Nenhum computador fica ligado.
-> Na primeira rodada, em 23/12/2026, os 27 estados foram lidos em menos de 5 minutos: 28.205 imóveis e 19 MB, no lugar de 8,6 milhões e 2,5 GB.
+> Na primeira rodada, em 23/12/2026, os 27 estados foram lidos em menos de 5 minutos: cerca de 28 mil imóveis e 10 MB, no lugar de 8,6 milhões e 2,5 GB, os dois compactados.
 > Santa Catarina tem quatro datas (02/08, 17/12, 22/12 e 23/12/2026). Os outros estados começam a película em 22/12/2026.
 > `python -m simulador.demo` gera uma demonstração separada, com imóveis inventados.
 
@@ -38,7 +38,8 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
    lista para imóveis acima de 15 módulos fiscais. Aqui a mesma conta é feita para todos os tamanhos, porque os médios entram em julho de 2027
    e os pequenos em janeiro de 2028. No país, 398.109 imóveis passam do limite: 33.221 acima de 15 módulos,
    61.499 de 4 a 15, 294.308 até 4 e 9.081 em assentamentos e comunidades. A lista oficial serve de prova: nos imóveis acima de 15 módulos,
-   97,6% dos resultados coincidem (32.427 iguais, 196 só no INPE, 594 só aqui). As divergências estão em `credito.json`, em cada estado.
+   97,6% dos resultados coincidem com a lista de 21/12/2026 (32.381 iguais, 193 só no INPE, 612 só aqui). O INPE trocou a lista
+   em 25/12, com 1.512 imóveis a menos, e a coincidência com ela é de 95,5%. As divergências estão em `credito.json`, em cada estado.
    **Vai além do Sicar.** Mede também a lista de embargos do Ibama (52 mil termos vigentes com desenho, lida toda semana sem nenhum nome ou CPF)
    e as florestas públicas sem destinação, do Serviço Florestal. Com isso cobre sete dos oito impedimentos da regra; o oitavo, a lista de
    trabalho escravo, é por pessoa.

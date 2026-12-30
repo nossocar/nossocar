@@ -1120,6 +1120,32 @@ def test_area_protegida_medida_aqui_vale_para_quem_mudou_depois_da_recarga(tmp_p
     assert c["prova_areas"]["uc"]["iguais"] + c["prova_areas"]["uc"]["so_nossocar"] >= 1
 
 
+def test_terra_em_duas_areas_protegidas_conta_uma_vez(tmp_path):
+    """Caso real de 30/12/2026, no Distrito Federal: 46,7 ha dentro de um parque e de uma APA apareciam como 96 ha de unidade de conservação."""
+    from nossocar import consulta, credito, geo
+    from nossocar.modelo import AREA, GEOM, SIT, sha
+    from nossocar.publicar import ler_particoes
+    shutil.copytree("publico/v1", tmp_path / "v1")
+    a, b, d = [r for r in ler_particoes(f"publico/v1/imoveis/{MUNICIPIOS[0][0]}").values() if r[SIT] != "CA" and (r[AREA] or 0) > 5e4 and r[GEOM] and geo.valido(geo.decodificar(r[GEOM]))][:3]
+    m2 = lambda r: round(geo.area(geo.decodificar(r[GEOM])))
+
+    def quadro(r, folga):
+        x0, y0, x1, y1 = geo.limites(geo.decodificar(r[GEOM]))
+        return json.dumps([folga, geo.codificar([[[[x0 - folga * .001, y0], [x1, y0], [x1, y1 + folga * .001], [x0 - folga * .001, y1 + folga * .001], [x0 - folga * .001, y0]]]], 5)]) + "\n"
+    with gzip.open(tmp_path / "prot.gz", "wt") as f:
+        f.write(json.dumps({"areas": [["uc", "Parque B", "Parque", "SC", 1e9], ["uc", "APA C", "Área de Proteção Ambiental", "SC", 1e9]]}) + "\n" + quadro(a, 0) + quadro(a, 1))
+    itens = [f"{a[0]};0;{2 * m2(a)};0;0;0", f"{b[0]};0;{50 * m2(b)};0;0;0", f"{d[0]};0;{m2(d) // 2};0;0;0"]
+    l = consulta._linha(itens)
+    consulta._grava(str(tmp_path / "cruzados.gz"), [consulta._linha({"formato": "nossocar/temas/2", "carga": "2099-01-01 01:00:00", "data": "2099-01-01", "lotes": [["iru", len(itens), "x", sha(l)]]}), l])
+    fontes = _fontes_credito(tmp_path, "SC", a[0])
+    credito.cruzar(str(tmp_path), fontes[0], str(tmp_path / "cruzados.gz"), fontes[2], processos=1, protegidas=str(tmp_path / "prot.gz"))
+    c = json.loads((tmp_path / f"v1/credito/{MUNICIPIOS[0][0]}.json").read_text())
+    uc = lambda r: ((c["x"].get(r[0][11:11 + c["k"]]) or [0])[0] or [0, 0])[1]
+    assert uc(a) == pytest.approx(m2(a), rel=.01)               # duas áreas na mesma terra: conta uma
+    assert uc(b) <= m2(b) * 1.01                                # cinquenta vezes o imóvel: o Sicar mediu outro contorno
+    assert uc(d) == m2(d) // 2                                  # uma medida possível fica como o Sicar deu
+
+
 def test_funcionamento_nao_esconde_dia_que_falhou():
     from nossocar.funcionamento import UFS, montar
     le = lambda dia, ufs, tipo="dia": [{"uf": u, "tipo": tipo, "ate": f"{dia}T09:05:00Z", "dia": dia, "lidos": 10, "total": 1000} for u in ufs]

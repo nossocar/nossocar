@@ -24,7 +24,7 @@ from concurrent.futures import ProcessPoolExecutor
 from . import geo, novidades
 from .geo import linhas
 from .consulta import tabela
-from .modelo import AREA, ATU, COD, CRI, GEOM, MOD, SIT, TIPO, sha
+from .modelo import AREA, ATU, COD, CRI, DESENHO, GEOM, MOD, SIT, TIPO, sha
 from .prodes import ORDEM
 from .restricoes import fatiar
 from .publicar import LISTA_SIT, gravar, ler_particoes
@@ -154,7 +154,8 @@ def ler_recompor(caminho, uf):
 
 def protege(r):
     """Áreas protegidas dentro do imóvel, medidas aqui: m² de cada tema, [[área, m²], ...] com a maior primeiro, e os temas em que alguma área
-    entra de verdade, sem contar o que só encosta na divisa. None se não há desenho para medir."""
+    entra de verdade, sem contar o que só encosta na divisa. Por último, a terra coberta por tema, contada uma vez só: fica None onde há no
+    máximo uma área do tema, porque aí a soma já é essa. None se não há desenho para medir."""
     p = desenho_de(r)
     if not p:
         return None
@@ -164,7 +165,7 @@ def protege(r):
     aneis = [a for q in p for a in q]
     por, _ = coberto(aneis, cx, _prot)
     if not por:
-        return [0, 0, 0], [], set()
+        return [0, 0, 0], [], set(), [None] * 3
     # Duas áreas do mesmo tipo podem se sobrepor: a soma nunca passa do tamanho do imóvel.
     m, teto, cy, dentro = [0.0, 0.0, 0.0], geo.area(p), (cx[1] + cx[3]) / 2, set()
     for k, (v, largos) in por.items():
@@ -172,7 +173,11 @@ def protege(r):
         m[i] += v
         if i not in dentro and entra(aneis, v, teto, _area[k][4], largos, cy):
             dentro.add(i)
-    return [round(min(v, teto)) for v in m], sorted(([k, round(v)] for k, (v, _) in por.items() if v >= 1), key=lambda t: (-t[1], t[0]))[:6], dentro
+    uma = [None] * 3        # uma área de proteção ambiental e um parque podem cobrir a mesma terra
+    for i, s in enumerate(SIGLAS):
+        if sum(_area[k][0] == s for k in por) > 1:
+            uma[i] = round(min(coberto(aneis, cx, _prot, lambda k: _area[k][0] == s)[1], teto))
+    return [round(min(v, teto)) for v in m], sorted(([k, round(v)] for k, (v, _) in por.items() if v >= 1), key=lambda t: (-t[1], t[0]))[:6], dentro, uma
 
 
 def abrir(prodes, extra, uf, temas, lista, restricoes=None, caixa=None, depois=frozenset(), protegidas=None, carga="", recompor=None):
@@ -232,14 +237,15 @@ def abrir_restricoes(pasta, caixa=None):
                 _guarda(_flo, k, p)
 
 
-def coberto(aneis, cx, ind):
-    """Quanto do imóvel cai nas peças do índice: {chave: [m², trechos mais largos]} e o m² sem contar duas vezes o que se repete."""
+def coberto(aneis, cx, ind, serve=None):
+    """Quanto do imóvel cai nas peças do índice: {chave: [m², trechos mais largos]} e o m² sem contar duas vezes o que se repete.
+    serve: só as peças com estas chaves."""
     pecas = {}
     for i in range(math.floor(cx[0] / LADO), math.floor(cx[2] / LADO) + 1):
         for j in range(math.floor(cx[1] / LADO), math.floor(cx[3] / LADO) + 1):
             for p in ind.get((i, j), ()):
                 c = p[1]
-                if c[0] < cx[2] and c[2] > cx[0] and c[1] < cx[3] and c[3] > cx[1]:
+                if c[0] < cx[2] and c[2] > cx[0] and c[1] < cx[3] and c[3] > cx[1] and (serve is None or serve(p[0])):
                     pecas[id(p)] = p
     if not pecas or cx[3] <= cx[1]:
         return {}, 0
@@ -482,6 +488,10 @@ def municipio(tarefa):
                     tema[i] = medida[0][i]
                     alem |= 1 << i
                     t["alem"][i] += 1
+        # O Sicar soma as áreas do mesmo tema: a terra que está num parque e numa área de proteção ao mesmo tempo entra duas vezes. Aqui ela conta uma.
+        # E nenhum tema cobre mais terra do que o imóvel tem: quando o número é maior, o Sicar mediu outro contorno, e vale a nossa conta.
+        if medida and tema:
+            tema = [*(u if u is not None and v > u + MINIMO else m if v > max(r[AREA], r[DESENHO] or 0) + MINIMO else v for v, m, u in zip(tema, medida[0], medida[3])), *tema[3:]]
         if medida and medida[1]:
             for k, v in medida[1]:
                 if tema and tema[SIGLAS.index(_area[k][0])] > 0:

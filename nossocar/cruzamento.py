@@ -100,7 +100,8 @@ def medir(antes, depois, perto, linhas=400):
             continue
         ta, td = _une(_trechos(a, y)), _une(_trechos(d, y))
         saiu, entrou = _tira(ta, td), _tira(td, ta)
-        k = passo * math.radians(1) ** 2 * 6371008.8 ** 2 * math.cos(math.radians(y))
+        w = 1 - geo._E2 * math.sin(math.radians(y)) ** 2         # no elipsoide, como em geo.py: a esfera dava 0,4% a mais perto do Equador
+        k = passo * math.radians(1) ** 2 * geo._A ** 2 * (1 - geo._E2) / w ** 2 * math.cos(math.radians(y))
         junto = _une([t for _, v in s for t in v])
         fora += k * _comum(saiu, junto)
         dentro += k * _comum(entrou, junto)
