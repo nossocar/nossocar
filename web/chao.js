@@ -16,7 +16,7 @@ const Chao = (() => {
   }
 
   function montar(telas, aoChegar) {
-    const fotos = new Map(), g = Object.fromEntries(Object.entries(telas).map(([a, c]) => [a, c.getContext("2d")])); let w = 1, h = 1, dpr = 1, erros = 0, certas = 0;
+    const fotos = new Map(), g = Object.fromEntries(Object.entries(telas).map(([a, c]) => [a, c.getContext("2d")])); let w = 1, h = 1, dpr = 1, erros = 0, certas = 0, andando = false;
     const pede = (ano, z, x, y) => { const k = `${ano}/${z}/${x}/${y}`; let f = fotos.get(k); if (f) return f; const i = new Image(); f = { i, z, x, y, ano, ok: false }; i.decoding = "async"; i.onload = () => { f.ok = true; f.t = performance.now(); certas++; aoChegar() }; i.onerror = () => { erros++; f.falhou = true; if (!certas) setTimeout(() => fotos.delete(k), 4000) }; i.src = Satelite.ladrilho(ano, z, x, y); fotos.set(k, f); return f };
     return {
       medir(a, b, d) { w = a; h = b; dpr = d; for (const c of Object.values(telas)) { c.width = Math.round(w * d); c.height = Math.round(h * d) } },
@@ -27,9 +27,11 @@ const Chao = (() => {
       /* Em viagem não pede nada: mostra as fotos que preparar() já pediu. Com todas as fotos certas na tela, as mais largas não são pintadas por baixo.
          tela: em qual tela pintar. antes: o ano que estava à vista, que fica por baixo enquanto o novo clareia (k vai de 0 a 1).
          Devolve true se algum ladrilho ainda está clareando. */
+      /* andando: a tela está em movimento, e a foto pode ser reduzida do jeito rápido. Parada, é pintada de novo com capricho. */
+      andar(sim) { andando = sim },
       pintar(ano, v, viagem, ate = h, tela = ano, antes = null, k = 1) {
         const q = g[tela], agora = performance.now(); const z = nivel(v.mpp, dpr), alto = Math.min(h, ate); let vivo = false;
-        q.setTransform(dpr, 0, 0, dpr, 0, 0); q.fillStyle = "#0a1a16"; q.fillRect(0, 0, w, h); q.imageSmoothingQuality = "high";
+        q.setTransform(dpr, 0, 0, dpr, 0, 0); q.fillStyle = "#0a1a16"; q.fillRect(0, 0, w, h); q.imageSmoothingQuality = andando ? "low" : "high";
         /* na viagem, a foto mais próxima entra clareando conforme a altura cai, em vez de surgir como um remendo no meio da tela */
         const zc = Math.log2(MUNDO / 256 / v.mpp) + Math.log2(dpr) * .5, firme = fz => viagem ? Math.max(0, Math.min(1, (zc - fz + 1.1) / .6)) : 1;
         for (const [de, forca] of antes != null && antes !== ano && (k < 1 || !cobertura(v, w, alto, z).every(l => fotos.get([ano, ...l].join("/"))?.ok)) ? [[antes, 1], [ano, k]] : [[ano, 1]]) {

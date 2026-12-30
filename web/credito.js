@@ -12,7 +12,7 @@ const Credito = (() => {
     ["Área embargada", 10, "A regra veda o crédito quando o embargo é por desmatamento ilegal e está na lista do Ibama. Há exceções, como o dinheiro para recuperar a área."],
     ["Terras da União", 14, "Sozinha, não impede o crédito. A regra só veda quando é floresta pública ainda sem destinação, e há exceções, como o imóvel com título de propriedade."]];
   const MOTIVO = { d: "por desmatamento", o: "por outro motivo", "": "sem motivo informado" };
-  const dia = d => d.split("-").reverse().join("/"), ha = m2 => { if (m2 > 0 && m2 < 50) return "menos de 0,01 ha"; const h = m2 / 1e4; return h.toLocaleString("pt-BR", { maximumFractionDigits: h < 10 ? 2 : h < 100 ? 1 : 0 }) + " ha" };
+  const dia = d => d.split("-").reverse().join("/"), CASAS = [0, 1, 2].map(n => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: n })), ha = m2 => { if (m2 > 0 && m2 < 50) return "menos de 0,01 ha"; const h = m2 / 1e4; return CASAS[h < 10 ? 2 : h < 100 ? 1 : 0].format(h) + " ha" };      // o formato é montado uma vez só: num município são milhares de contas
 
   /* O Sicar refaz os cruzamentos de tempos em tempos. Quem entrou ou mudou depois disso é medido aqui, no contorno de hoje e com os mesmos mapas
      (medimos); sem os mapas, fica dito que falta conferir (semTemas). */

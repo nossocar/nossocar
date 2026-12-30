@@ -416,3 +416,13 @@ test("no celular, cada página do painel tem a volta à vista, e a aba diz onde 
   assert.match(p, /<a id="topo" href="\.\/" hidden>/); assert.match(p, /Voltar ao NossoCAR<\/a>/); assert.match(a, /\$\("topo"\)\.hidden = aba === "mapa"/);
   assert.match(a, /document\.title = /); for (const f of ["diario", "dados", "funcionamento", "o-que-faz"]) assert.match(fs.readFileSync(path.join(__dirname, `../web/${f}.html`), "utf8"), /<title>[^<|]+ \| NossoCAR<\/title>/, f);
 });
+
+test("o mapa leve desenha o mesmo: triângulos certos, desenho cruzado não trava, e de longe só somem vértices que a tela não mostra", () => {
+  const m = fs.readFileSync(path.join(__dirname, "../web/mapa3d.js"), "utf8"), e = fs.readFileSync(path.join(__dirname, "../web/entrada.js"), "utf8");
+  const tri = new Function(m.match(/function triangular\(p\) \{[\s\S]*?\n  \}\n/)[0] + "return triangular")(), area = (p, r) => { let s = 0; for (let i = 0; i < r.length; i += 3) { const [a, b, c] = [p[r[i]], p[r[i + 1]], p[r[i + 2]]]; s += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2 } return s };
+  assert.equal(area([[0, 0], [4, 0], [4, 4], [0, 4]], tri([[0, 0], [4, 0], [4, 4], [0, 4]])), 16); const L = [[0, 0], [4, 0], [4, 1], [1, 1], [1, 4], [0, 4]]; assert.equal(tri(L).length, 12); assert.equal(area(L, tri(L)), 7);
+  const no = Array.from({ length: 600 }, (_, i) => [Math.sin(i * 2.4) * (1 + i % 7), Math.cos(i * 1.7) * (1 + i % 5)]), t0 = performance.now(); tri(no); assert.ok(performance.now() - t0 < 1500, "um desenho que cruza a si mesmo não pode prender a tela");
+  const leve = new Function(e.match(/const viaLeve = [\s\S]*?\n\};\n/)[0] + "return viaLeve")(), p = () => { const l = []; return { l, moveTo: (x, y) => l.push([x, y]), lineTo: (x, y) => l.push([x, y]), closePath: () => l.push("z") } };
+  const roda = Array.from({ length: 361 }, (_, i) => [1000 * Math.cos(i * Math.PI / 180), 1000 * Math.sin(i * Math.PI / 180)]), a = p(); leve(a, [[roda]], 100); assert.ok(a.l.length < 70 && a.l.length > 40); assert.equal(a.l.at(-1), "z");
+  const caixa = [[0, 0], [9, 0], [9, 9], [0, 9], [0, 0]], b = p(); leve(b, [[caixa]], 100); assert.equal(b.l.length, 6, "quem tem poucos vértices fica inteiro"); const mini = p(); leve(mini, [[roda.map(([x, y]) => [x / 1e3, y / 1e3])]], 100); assert.ok(mini.l.length >= 3, "o muito pequeno não some");
+});

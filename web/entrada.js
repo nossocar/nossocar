@@ -64,18 +64,18 @@ function enquadra([a, b, c, d], folga = .86, minimo = 0) { const [x0, y0, x1, y]
 const visao = () => ({ x: Chao.X(v.lo), y: Chao.Y(v.la), mpp: v.mpp, cx: W / 2 + v.ox, cy: H / 2 + v.oy });
 
 function medir() {
-  W = innerWidth; H = innerHeight; largo = W >= 860; dpr = Math.min(devicePixelRatio || 1, largo ? 2 : 1.75); globo?.medir(W, H, largo ? dpr : Math.min(dpr, 1.5)); chao.medir(W, H, dpr); traco.width = Math.round(W * dpr); traco.height = Math.round(H * dpr); sujo = true;
+  W = innerWidth; H = innerHeight; largo = W >= 860; dpr = Math.min(devicePixelRatio || 1, largo ? 2 : 1.75); globo?.medir(W, H, largo ? dpr : Math.min(dpr, 1.5)); chao.medir(W, H, dpr); traco.width = Math.round(W * dpr); traco.height = Math.round(H * dpr); posto = null; sujo = true;
   if (!anima && modo !== "abrindo") Object.assign(v, alvoAtual()); guia();
 }
 const alvoAtual = () => modo === "casa" ? casa() : cena?.alvo ? cena.alvo() : ultimoAlvo?.() || casa(); let ultimoAlvo = null;
 function desenhar() {
   let vivo = false; if (op < 1 && globo) { const a = { ...v, lo: v.lo + arr.lo, la: v.la + arr.la }; globo.u.noite.value = noite(); globo.u.torre.value = v.torre * suave(900, desceDe ? Math.min(2600, desceDe) : 1500, v.mpp); globo.u.esc.value = lim(v.mpp / casa().mpp, .3, 1); globo.desenhar(a) }
-  chaoEl.style.opacity = op; corpo.classList.toggle("no-chao", op > .5); if (op > 0) { const a = visao(); const y = aVista(); const p = !anima && cena?.passo; vivo = p ? chao.pintar(p.foto, a, false, y, 2025, cena.fotoAntes, vaivem(virada)) : chao.pintar(2025, a, !!anima, y); if (corte > 0) vivo = chao.pintar(2018, a, false, y) || vivo; riscar() } return vivo;
+  chaoEl.style.opacity = op; corpo.classList.toggle("no-chao", op > .5); if (op > 0) { const a = visao(); const y = aVista(); chao.andar(!!anima || !!mexendo); const p = !anima && cena?.passo; vivo = p ? chao.pintar(p.foto, a, false, y, 2025, cena.fotoAntes, vaivem(virada)) : chao.pintar(2025, a, !!anima, y); if (corte > 0) vivo = chao.pintar(2018, a, false, y) || vivo; riscar() } return vivo;
 }
 let amanhece = 1, desceDe = 0; const noite = () => modo === "abrindo" ? amanhece : desceDe ? suave(Math.log(650), Math.log(desceDe), Math.log(v.mpp)) : suave(1050, 1400, v.mpp);      // na descida o dia nasce aos poucos, não de uma vez
 function laco(t) {
   if (!rodando) return; const dt = Math.min(60, t - ultimo); ultimo = t; let vivo = false;
-  if (anima) { vivo = true; const a = anima; a.t = Math.min(a.teto?.() ?? 1, a.t + dt / a.ms); a.passo(a.t); if (a.t >= 1 && anima === a) { anima = null; a.fim?.() } }
+  if (anima) { vivo = true; const a = anima; a.t = Math.min(a.teto?.() ?? 1, a.t + dt / a.ms); a.passo(a.t); if (a.t >= 1 && anima === a) { anima = null; sujo = true; a.fim?.() } }
   /* o globo volta ao lugar e descansa: no computador balança uma vez, no celular fica parado */
   if (modo === "casa" && !calmo && !anima) {
     if (!puxa && (arr.lo || arr.la)) { vivo = true; arr.lo *= .96; arr.la *= .96; if (Math.abs(arr.lo) + Math.abs(arr.la) < .02) arr = { lo: 0, la: 0 } }
@@ -114,23 +114,47 @@ function voar(para, { ms, noChao = false, pronto, fim } = {}) {
 let voos = 0, falado = 0; function falar(t, fica) { const l = $("#lugar"); if (l.textContent === t && !fica) return; l.classList.remove("vem", "fica"); void l.offsetWidth; l.textContent = t; falado = performance.now(); if (t) l.classList.add(fica ? "fica" : "vem") }
 
 /* ---------- o que se risca por cima da foto ---------- */
-const verdes = Verde.mosaico(() => sujo = true);
+const verdes = Verde.mosaico(() => sujo = true); let refeitas = 0;
 const COR = { brasa: "232,84,52", sol: "244,184,72", ok: "116,214,160", claro: "255,241,204" };       // claro: quem ficou depois de um filtro
 /* anéis em metros, a partir do centro: as contas ficam pequenas e o desenho não treme */
 const relativo = (pols, x0, y0) => pols.map(p => p.map(a => a.map(([x, y]) => [Chao.X(x) - x0, Chao.Y(y) - y0])));
 const via = (p, pols) => { for (const pol of pols) for (const a of pol) { a.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath() } return p };
+/* O mesmo desenho sem os vértices que a tela não mostra: folga é a distância, em metros, que cabe em menos de um ponto. */
+const viaLeve = (p, pols, folga) => {
+  const f2 = folga * folga; for (const pol of pols) for (const a of pol) {
+    const n = a.length; let [x, y] = a[0]; p.moveTo(x, y); if (n < 6) for (let i = 1; i < n; i++) p.lineTo(a[i][0], a[i][1]);
+    else { const meio = n >> 1; for (let i = 1; i < n - 1; i++) { const [u, w] = a[i], dx = u - x, dy = w - y; if (dx * dx + dy * dy < f2 && i !== meio) continue; p.lineTo(u, w); x = u; y = w } } p.closePath();
+  } return p;
+};
+/* De longe, o município inteiro já montado. De perto, só quem está na tela, com o detalhe que ela mostra. */
+function vistos(a) {
+  if (a.mpp > cena.alvo().mpp * .6) return cena.vias; const x0 = a.x - a.cx * a.mpp - cena.x0, x1 = x0 + W * a.mpp, y1 = a.y + a.cy * a.mpp - cena.y0, y0 = y1 - H * a.mpp, r = { brasa: new Path2D(), sol: new Path2D(), ok: new Path2D() };
+  for (const t of cena.itens) { const c = t.cx; if (c && !t.fora && cena.ligados[t.g] && c[0] < x1 && c[2] > x0 && c[1] < y1 && c[3] > y0) viaLeve(r[t.g], t.pols, a.mpp * .5) } return r;
+}
+/* Os traços já pintados ficam guardados como uma folha só. Enquanto o dedo anda, ela desliza; quando ele para, tudo é refeito no lugar novo.
+   Escolher um imóvel também não refaz os outros: a folha volta e só ele ganha o contorno. */
+let folhaMun = null, posto = null; const plano = a => t2.setTransform(dpr / a.mpp, 0, 0, -dpr / a.mpp, (a.cx + (cena.x0 - a.x) / a.mpp) * dpr, (a.cy - (cena.y0 - a.y) / a.mpp) * dpr);
+const limpa = () => { t2.setTransform(1, 0, 0, 1, 0, 0); t2.clearRect(0, 0, traco.width, traco.height) };
+function guarda() { if (posto.folha) return; const f = folhaMun ??= document.createElement("canvas"); f.width = traco.width; f.height = traco.height; f.getContext("2d").drawImage(traco, 0, 0); posto.folha = true }
+function escolhido(a) { posto.sel = cena.sel; if (cena.sel == null) return; guarda(); plano(a); const p = via(new Path2D(), cena.itens[cena.sel].pols); t2.lineWidth = 5.5 * a.mpp; t2.strokeStyle = "rgba(5,18,23,.7)"; t2.stroke(p); t2.lineWidth = 2.6 * a.mpp; t2.strokeStyle = "#fff"; t2.stroke(p) }
+function desliza(a) {
+  guarda(); const b = posto.vista, k = b.mpp / a.mpp; limpa(); t2.setTransform(k, 0, 0, k, (a.cx + (b.x - a.x) / a.mpp - k * b.cx) * dpr, (a.cy - (b.y - a.y) / a.mpp - k * b.cy) * dpr); t2.drawImage(folhaMun, 0, 0); posto.chave = "-"; escolhido(a);
+}
 /* Derrubada e embargo: só a linha da borda, para a foto continuar à vista por dentro. A mesma linha aparece nas duas fotos, a de antes e a de hoje. */
 function marcado(linha, m) { if (!cena.ver?.marcas) return; for (const [tipo, cor] of [["desmate", "rgba(255,200,74,"], ["embargo", "rgba(255,92,56,"]]) { const p = cena.camadas[tipo]; if (!p) continue; linha(4.6); t2.strokeStyle = `rgba(5,18,23,${.5 * m})`; t2.stroke(p); linha(2.4); t2.strokeStyle = `${cor}${m})`; t2.stroke(p) } }
 function botaoMarcas() { const b = $("#marcas"), v = cena?.ver?.marcas; b.hidden = !(cena?.camadas?.desmate || cena?.camadas?.embargo); b.setAttribute("aria-pressed", !!v); b.textContent = v ? "Esconder marcas" : "Mostrar marcas" }
 $("#marcas").addEventListener("click", () => { if (!cena?.ver) return; cena.ver.marcas = !cena.ver.marcas; botaoMarcas(); sujo = true });
 function riscar() {
-  t2.setTransform(1, 0, 0, 1, 0, 0); t2.clearRect(0, 0, traco.width, traco.height); if (!cena || anima || !tracado) return;
-  const a = visao(), k = dpr / a.mpp, s = suave(0, .5, tracado), m = suave(.35, 1, tracado), base = () => t2.setTransform(k, 0, 0, -k, (a.cx + (cena.x0 - a.x) / a.mpp) * dpr, (a.cy - (cena.y0 - a.y) / a.mpp) * dpr), linha = w => t2.lineWidth = w * a.mpp; t2.lineJoin = "round";
+  const a = visao(), mun = cena?.tipo === "municipio" ? cena : null; traco.style.opacity = mun && tracado < 1 ? suave(0, .5, tracado) : ""; if (mun && mexendo && posto?.cena === mun) return desliza(a);
+  /* a foto pode ainda estar clareando por baixo: sem nada novo para riscar, os traços ficam como estão */
+  const chave = mun && !anima && !mun.verdes ? [a.x, a.y, a.mpp, a.cx, a.cy, traco.width, traco.height, mun.realce, mun.feita, ...Object.values(mun.ligados)].join() : "";
+  if (chave && tracado && posto?.cena === mun && posto.chave === chave) { if (posto.sel !== mun.sel) { if (posto.folha) { limpa(); t2.drawImage(folhaMun, 0, 0) } escolhido(a) } return }
+  posto = null; limpa(); if (!cena || anima || !tracado) return;
+  const k = dpr / a.mpp, s = mun ? 1 : suave(0, .5, tracado), m = suave(.35, 1, tracado), base = () => plano(a), linha = w => t2.lineWidth = w * a.mpp; t2.lineJoin = "round";
   if (cena.tipo === "municipio") {
     if (cena.verdes) { t2.setTransform(dpr, 0, 0, dpr, 0, 0); const l = livre(); cena.diz?.(...verdes.pintar(t2, a, l[2], largo ? H : l[3])) }
-    base(); for (const g of ["ok", "sol", "brasa"]) { if (!cena.ligados[g]) continue; const p = cena.vias[g], claro = g === "ok" && cena.realce, cor = claro ? COR.claro : COR[g], fraco = g === "ok" && !claro; t2.fillStyle = `rgba(${cor},${cena.verdes ? 0 : (fraco ? .13 : .3) * s})`; if (!cena.verdes) t2.fill(p); if (!mexendo || cena.n < 3000) { linha(fraco ? .7 : 1.1); t2.strokeStyle = `rgba(${cor},${(fraco ? .6 : .95) * s})`; t2.stroke(p) } }
-    if (cena.sel != null) { const p = via(new Path2D(), cena.itens[cena.sel].pols); linha(5.5); t2.strokeStyle = "rgba(5,18,23,.7)"; t2.stroke(p); linha(2.6); t2.strokeStyle = "#fff"; t2.stroke(p) }
-    return;
+    base(); const vias = vistos(a); for (const g of ["ok", "sol", "brasa"]) { if (!cena.ligados[g]) continue; const p = vias[g], claro = g === "ok" && cena.realce, cor = claro ? COR.claro : COR[g], fraco = g === "ok" && !claro; t2.fillStyle = `rgba(${cor},${cena.verdes ? 0 : (fraco ? .13 : .3) * s})`; if (!cena.verdes) t2.fill(p); linha(fraco ? .7 : 1.1); t2.strokeStyle = `rgba(${cor},${(fraco ? .6 : .95) * s})`; t2.stroke(p) }
+    posto = { cena, vista: a, chave, folha: false, sel: null }; return escolhido(a);
   }
   if (cena.passo) return riscarPasso(a, base, linha);
   const xc = corte * livre()[2];
@@ -488,11 +512,11 @@ async function irMunicipio({ uf, ibge }, eu) {
   const X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, vias = { brasa: new Path2D(), sol: new Path2D(), ok: new Path2D() }, n = { brasa: 0, sol: 0, ok: 0 };
   const itens = r.cod.map((k, i) => { const cod = N.codigo(ibge, k), x = c && C.achar(c, cod), g = GRUPO[C.grupo(x)] === "nao" ? "ok" : GRUPO[C.grupo(x)]; n[g]++; return { cod, codigo: cod, r: x, g, pols: [], cx: null, m2: r.area_m2[i] } });
   /* os desenhos vêm depois da resposta: em município grande são milhares, e a pessoa já está lendo */
-  const desenha = async () => { for (let i = 0; i < itens.length; i++) { if (i % 2000 === 1999) { await espera(0); if (eu()) return } if (!mapas[i]) continue; const t = itens[i], b = [Infinity, Infinity, -Infinity, -Infinity]; t.pols = relativo(N.decodificar(mapas[i], 5), X0, Y0); for (const p of t.pols) for (const [a, e] of p[0]) { if (a < b[0]) b[0] = a; if (e < b[1]) b[1] = e; if (a > b[2]) b[2] = a; if (e > b[3]) b[3] = e } if (r.sit[i] !== 3) t.cx = b } filtra() };
+  const desenha = async () => { const novas = { brasa: new Path2D(), sol: new Path2D(), ok: new Path2D() }; let t0 = performance.now(); for (let i = 0; i < itens.length; i++) { if (i % 50 === 49 && performance.now() - t0 > 40) { await espera(0); if (eu()) return; t0 = performance.now() } if (!mapas[i]) continue; const t = itens[i], b = [Infinity, Infinity, -Infinity, -Infinity]; t.pols = relativo(N.decodificar(mapas[i], 5), X0, Y0); for (const p of t.pols) for (const [a, e] of p[0]) { if (a < b[0]) b[0] = a; if (e < b[1]) b[1] = e; if (a > b[2]) b[2] = a; if (e > b[3]) b[3] = e } if (r.sit[i] !== 3) { t.cx = b; viaLeve(novas[t.g], t.pols, folga) } } if (so.recompor || so.ana || so.estranho) return filtra(); Object.assign(vias, novas); cena.feita = ++refeitas; sujo = true };
   const { pubs, desde } = N.recentes(M.E.diario, M.E.man.data), ana = R.analisados(d[`historico/${ibge}.json`], pubs), so = { recompor: false, ana: false, estranho: false }, conta = { recompor: 0, ana: 0, estranho: 0 }; itens.forEach((t, i) => { t.i = i; t.al = R.estranhos(doMapa(r, i, m.mf_ha)); if (t.al.length && r.sit[i] !== 3) conta.estranho++; else t.al = []; t.ana = ana.has(t.cod); t.fora = false; if (t.r?.recompor) conta.recompor++; if (t.ana) conta.ana++ });
   /* os dois filtros que mais pedem a quem trabalha com o CAR: refaz os desenhos só com quem fica */
-  const filtra = () => { if (cena) cena.realce = so.recompor || so.ana || so.estranho; for (const g in vias) vias[g] = new Path2D(); for (const t of itens) { t.fora = so.recompor && !t.r?.recompor || so.ana && !t.ana || so.estranho && !t.al.length; if (!t.fora && t.cx) via(vias[t.g], t.pols) } marca(null); sujo = true };
-  const longe = () => enquadra(cx, .92, 6); cena = { tipo: "municipio", x0: X0, y0: Y0, vias, itens, n: itens.length, ligados: { brasa: true, sol: true, ok: true }, sel: null, alvo: longe }; corte = 0; guia(); tracado = 0; poeModo("viajando");
+  const filtra = () => { if (cena) cena.realce = so.recompor || so.ana || so.estranho; for (const g in vias) vias[g] = new Path2D(); for (const t of itens) { t.fora = so.recompor && !t.r?.recompor || so.ana && !t.ana || so.estranho && !t.al.length; if (!t.fora && t.cx) viaLeve(vias[t.g], t.pols, folga) } if (cena) cena.feita = ++refeitas; marca(null); sujo = true };
+  const longe = () => enquadra(cx, .92, 6), folga = longe().mpp * .5; cena = { tipo: "municipio", x0: X0, y0: Y0, vias, itens, n: itens.length, ligados: { brasa: true, sol: true, ok: true }, sel: null, alvo: longe }; corte = 0; guia(); tracado = 0; poeModo("viajando");
   const responde = () => {
     const ordem = { brasa: 0, sol: 1, ok: 2 }, peso = t => (t.r?.embargo?.m2 || 0) * 3 + (t.r?.floresta || 0) + (t.r ? R.derrubada(t.r).m2 : 0), lista = itens.map(t => ({ ...t, p: peso(t) })).sort((a, b) => ordem[a.g] - ordem[b.g] || b.p - a.p || b.m2 - a.m2);
     const rolou = cedo ? $("#folha").scrollTop : 0; abrirFolha("neutro", `${resumo(m.nome, itens.length, n, c)}

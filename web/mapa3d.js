@@ -26,14 +26,19 @@ float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,
   const rx = rotulos.getContext("2d"), parado = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let nv = 0, nl = 0, dV, dL, donos, faixas = [], faixasL = [], buf = {}, imoveis = [], grade = null;
 
+  /* Corta o polígono em triângulos, uma orelha por vez. Se o desenho cruza a si mesmo e não sobra orelha, para: repetir a volta não acharia outra. */
   function triangular(p) {
-    const n = p.length, v = [...Array(n).keys()], r = [], cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); let g = n * n;
-    while (v.length > 3 && g--) for (let i = 0; i < v.length; i++) {
-      const a = v[(i + v.length - 1) % v.length], b = v[i], c = v[(i + 1) % v.length]; if (cr(p[a], p[b], p[c]) <= 0) continue;
-      if (v.some(k => k !== a && k !== b && k !== c && cr(p[a], p[b], p[k]) >= 0 && cr(p[b], p[c], p[k]) >= 0 && cr(p[c], p[a], p[k]) >= 0)) continue;
-      r.push(a, b, c); v.splice(i, 1); break;
+    const v = Array.from({ length: p.length }, (_, i) => i), r = [];
+    corta: while (v.length > 3) {
+      const m = v.length;
+      volta: for (let i = 0; i < m; i++) {
+        const a = v[i ? i - 1 : m - 1], b = v[i], c = v[i + 1 < m ? i + 1 : 0], [ax, ay] = p[a], [bx, by] = p[b], [cx, cy] = p[c]; if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax) <= 0) continue;
+        for (let j = 0; j < m; j++) { const k = v[j]; if (k === a || k === b || k === c) continue; const x = p[k][0], y = p[k][1]; if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0 && (cx - bx) * (y - by) - (cy - by) * (x - bx) >= 0 && (ax - cx) * (y - cy) - (ay - cy) * (x - cx) >= 0) continue volta }
+        r.push(a, b, c); v.splice(i, 1); continue corta;
+      }
+      break;
     }
-    if (v.length === 3) r.push(...v); return r;
+    if (v.length === 3) r.push(v[0], v[1], v[2]); return r;
   }
   const areaDe = a => { let s = 0; for (let i = 0, j = a.length - 1; i < a.length; j = i++) s += a[j][0] * a[i][1] - a[i][0] * a[j][1]; return Math.abs(s) };
   const contorno = (t, casas) => { if (typeof t !== "string") return t; const p = Nucleo.decodificar(t, casas).map(x => x[0]); return p.length > 1 ? p.reduce((m, x) => areaDe(x) > areaDe(m) ? x : m) : p[0] };
@@ -47,21 +52,23 @@ float neblina=clamp((distance(olho,q)/foco-1.35)*.55,0.,.72);c=vec4(mix(b,terra,
     est.muns = ms.map(m => { const it = pan[m.ibge].map(([t, s, e, mk, i, casas]) => ({ a: contorno(t, casas || 4).slice(0, -1).map(([x, y]) => [(x - m.x) * kx, (y - m.y) * ky]), s, e, mk, i })); const ds = it.map(o => Math.hypot(...o.a[0])).sort((a, b) => a - b); return { ibge: m.ibge, nome: m.nome, n: m.n, x: (m.x - lon0) * kx, y: (m.y - lat0) * ky, r: Math.min(ds[Math.floor(ds.length * .97)], 3 * ds[ds.length >> 1]) || 1, it } });
     /* Com a base completa os municípios se tocam e F = 1. Com poucos, ampliamos cada conjunto para ser legível. */
     if (!detalhe) { let F = 3; for (const a of est.muns) for (const b of est.muns) if (a !== b) F = Math.min(F, Math.hypot(a.x - b.x, a.y - b.y) / (a.r + b.r)); est.F = Math.max(1, F * .97) }
-    const P = [], Nn = [], H = [], I = [], LP = [], LH = [], LI = [], LN = []; imoveis = []; faixas = []; faixasL = []; const dono = [], donoL = [];
+    imoveis = []; faixas = []; faixasL = []; nv = nl = 0;
+    /* as listas já nascem do tamanho certo: n - 2 triângulos no teto, 2 por parede e uma linha por lado */
+    const lados = gl ? est.muns.reduce((s, m) => m.it.reduce((q, o) => q + o.a.length, s), 0) : 0, MV = lados * 9, ML = lados * 2, P = new Float32Array(MV * 3), Nn = new Float32Array(MV * 3), H = new Float32Array(MV * 2), I = new Uint8Array(MV * 4), dono = new Uint32Array(MV), LP = new Float32Array(ML * 3), LN = new Float32Array(ML * 3), LH = new Float32Array(ML * 2), LI = new Uint8Array(ML * 4), donoL = new Uint32Array(ML);
     for (const m of est.muns) {
-      const i0 = P.length / 3, l0 = LP.length / 3;
+      const i0 = nv, l0 = nl;
       for (const o of m.it) {
         let a = o.a.map(([x, y]) => [m.x + x * est.F, m.y + y * est.F]); let ar = 0; for (let i = 0, j = a.length - 1; i < a.length; j = i++) ar += a[j][0] * a[i][1] - a[i][0] * a[j][1]; if (ar < 0) a.reverse();
-        if (a.length < 3) continue; const id = imoveis.length, h = o.e < 0 ? 0 : o.e / 10, cid = [id + 1 & 255, id + 1 >> 8 & 255, id + 1 >> 16 & 255, 255]; imoveis.push({ m, i: o.i, s: o.s & 3, porte: o.s >> 2, mk: o.mk, e: o.e, sel: 1 }); if (!gl) { Object.assign(imoveis[id], { a, x0: Math.min(...a.map(p => p[0])), y0: Math.min(...a.map(p => p[1])), x1: Math.max(...a.map(p => p[0])), y1: Math.max(...a.map(p => p[1])) }); continue }
-        const pv = (x, y, z, nx, ny, nz) => { P.push(x, y, z); Nn.push(nx, ny, nz); H.push(h, 0); I.push(...cid); dono.push(id) };
+        if (a.length < 3) continue; const id = imoveis.length, h = o.e < 0 ? 0 : o.e / 10, c0 = id + 1 & 255, c1 = id + 1 >> 8 & 255, c2 = id + 1 >> 16 & 255; imoveis.push({ m, i: o.i, s: o.s & 3, porte: o.s >> 2, mk: o.mk, e: o.e, sel: 1 }); if (!gl) { Object.assign(imoveis[id], { a, x0: Math.min(...a.map(p => p[0])), y0: Math.min(...a.map(p => p[1])), x1: Math.max(...a.map(p => p[0])), y1: Math.max(...a.map(p => p[1])) }); continue }
+        const pv = (x, y, z, nx, ny, nz) => { const j = nv * 3, q = nv * 4; P[j] = x; P[j + 1] = y; P[j + 2] = z; Nn[j] = nx; Nn[j + 1] = ny; Nn[j + 2] = nz; H[nv * 2] = h; I[q] = c0; I[q + 1] = c1; I[q + 2] = c2; I[q + 3] = 255; dono[nv++] = id };
         for (const k of triangular(a)) pv(a[k][0], a[k][1], 1, 0, 0, 1);
-        for (let i = 0; i < a.length; i++) { const u = a[i], v = a[(i + 1) % a.length], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = (v[1] - u[1]) / l, ny = (u[0] - v[0]) / l; for (const [q, z] of [[u, 0], [v, 0], [v, 1], [u, 0], [v, 1], [u, 1]]) pv(q[0], q[1], z, nx, ny, 0); for (const q of [u, v]) { LP.push(q[0], q[1], 1); LN.push(0, 0, 1); LH.push(h, 0); LI.push(...cid); donoL.push(id) } }
+        for (let i = 0; i < a.length; i++) { const u = a[i], v = a[(i + 1) % a.length], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, nx = (v[1] - u[1]) / l, ny = (u[0] - v[0]) / l; pv(u[0], u[1], 0, nx, ny, 0); pv(v[0], v[1], 0, nx, ny, 0); pv(v[0], v[1], 1, nx, ny, 0); pv(u[0], u[1], 0, nx, ny, 0); pv(v[0], v[1], 1, nx, ny, 0); pv(u[0], u[1], 1, nx, ny, 0); for (let e = 0; e < 2; e++) { const q = e ? v : u, j = nl * 3, w = nl * 4; LP[j] = q[0]; LP[j + 1] = q[1]; LP[j + 2] = LN[j + 2] = 1; LH[nl * 2] = h; LI[w] = c0; LI[w + 1] = c1; LI[w + 2] = c2; LI[w + 3] = 255; donoL[nl++] = id } }
       }
-      faixas.push([i0, P.length / 3 - i0]); faixasL.push([l0, LP.length / 3 - l0]);
+      faixas.push([i0, nv - i0]); faixasL.push([l0, nl - l0]);
     }
-    nv = P.length / 3; nl = LP.length / 3; donos = [dono, donoL]; dV = new Uint8Array(nv * 4); dL = new Uint8Array(nl * 4);
+    donos = [dono.subarray(0, nv), donoL.subarray(0, nl)]; dV = new Uint8Array(nv * 4); dL = new Uint8Array(nl * 4);
     const B = (k, arr, uso) => { if (!gl) return; uso ??= gl.STATIC_DRAW; gl.bindBuffer(gl.ARRAY_BUFFER, buf[k] ??= gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, arr, uso) };
-    B("p", new Float32Array(P)); B("n", new Float32Array(Nn)); B("h", new Float32Array(H)); B("id", new Uint8Array(I)); B("lp", new Float32Array(LP)); B("ln", new Float32Array(LN)); B("lh", new Float32Array(LH)); B("lid", new Uint8Array(LI));
+    B("p", P.subarray(0, nv * 3)); B("n", Nn.subarray(0, nv * 3)); B("h", H.subarray(0, nv * 2)); B("id", I.subarray(0, nv * 4)); B("lp", LP.subarray(0, nl * 3)); B("ln", LN.subarray(0, nl * 3)); B("lh", LH.subarray(0, nl * 2)); B("lid", LI.subarray(0, nl * 4));
     if (!detalhe) { const xs = est.muns.flatMap(m => [m.x - m.r * est.F, m.x + m.r * est.F]), ys = est.muns.flatMap(m => [m.y - m.r * est.F, m.y + m.r * est.F]); est.base = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
     const G = [], q = [.5, 1, 2, 2.5, 5].find(v => v * ky > 40) || 5; est.passo = q < 1 ? 1 : q; for (let i = Math.ceil((lon0 - 620 / kx) / q); (i * q - lon0) * kx <= 620; i++) { const x = (i * q - lon0) * kx; G.push(x, -560, 0, x, 560, 0) } for (let i = Math.ceil((lat0 - 560 / ky) / q); (i * q - lat0) * ky <= 560; i++) { const y = (i * q - lat0) * ky; G.push(-620, y, 0, 620, y, 0) }
     grade = G.length / 3; est.grade = G; B("g", new Float32Array(G)); B("gz", new Float32Array(grade * 3)); B("gd", new Uint8Array(grade * 4));
