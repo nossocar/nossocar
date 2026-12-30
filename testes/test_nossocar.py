@@ -1542,3 +1542,16 @@ def test_rotinas_do_github():
         assert r["jobs"], f
         for uso in re.findall(r"uses: (\S+)", f.read_text()):
             assert uso.startswith("./") or re.search(r"@[0-9a-f]{40}$", uso), f"{f.name}: {uso}"
+
+
+def test_a_pagina_so_abre_aos_buscadores_quando_a_configuracao_manda(tmp_path):
+    from nossocar.empacotar import portal
+    for abre, sobra in ((False, True), (True, False)):
+        d = tmp_path / str(abre)
+        portal("web", str(d), buscadores=abre)
+        paginas = [f for f in os.listdir(d) if f.endswith(".html")]
+        assert len(paginas) >= 6
+        for f in paginas:
+            t = (d / f).read_text(encoding="utf-8")
+            assert ("noindex" in t) is sobra, f
+            assert "<title>" in t

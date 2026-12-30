@@ -1,6 +1,10 @@
 # Tudo o que muda entre ambientes fica aqui. Nenhum valor é digitado à mão durante a execução.
 uf = "SC"
 
+# A página no Google e nos outros buscadores: true aparece, false não. Vale alguns minutos depois de gravar.
+[pagina]
+buscadores = false
+
 [fonte]
 url = "https://geoserver.car.gov.br/geoserver/sicar/ows"
 camada = "sicar:sicar_imoveis_{uf}"

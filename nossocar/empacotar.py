@@ -326,11 +326,25 @@ def _pede(url, vezes=3, espera=5):
             time.sleep(espera * (i + 1))
 
 
-def portal(web, destino, dados=None):
-    """O site principal: as mesmas páginas, avisadas de que os dados estão nos sites das regiões.
+FECHADA = '<meta name="robots" content="noindex, nofollow, noarchive">\n'       # a página pede para ficar fora dos buscadores
+
+
+def abrir(destino):
+    """Tira das páginas o pedido para ficar fora do Google e dos outros buscadores."""
+    for n in sorted(os.listdir(destino)):
+        if n.endswith(".html"):
+            p = os.path.join(destino, n)
+            s = open(p, encoding="utf-8").read()
+            open(p, "w", encoding="utf-8").write(s.replace(FECHADA, ""))
+
+
+def portal(web, destino, dados=None, buscadores=False):
+    """O site principal: as mesmas páginas, avisadas de que os dados estão nos sites das regiões. Só abre aos buscadores quando a configuração manda.
     `dados` é o endereço das regiões, para acender o mapa com os números de hoje. Se alguma não responder, valem os que vieram com o código."""
     shutil.rmtree(destino, ignore_errors=True)
     shutil.copytree(web, destino)
+    if buscadores:
+        abrir(destino)
     if dados:
         try:
             ufs = [e["uf"] for r in REGIOES for e in json.loads(_pede(f"{dados}/dados-{r}/indice.json"))]

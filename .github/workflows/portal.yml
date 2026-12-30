@@ -3,7 +3,7 @@ name: Portal
 on:
   push:
     branches: [main]
-    paths: [web/**, nossocar/empacotar.py, nossocar/funcionamento.py, nossocar/credito.py, .github/workflows/portal.yml]
+    paths: [web/**, config/nossocar.toml, nossocar/empacotar.py, nossocar/funcionamento.py, nossocar/credito.py, .github/workflows/portal.yml]
   workflow_run:                   # o INPE atualizou: as manchas precisam acompanhar
     workflows: [PRODES, Embargos e florestas]
     types: [completed]
