@@ -4,7 +4,7 @@
 const Credito = (() => {
   const LIMITE = { amazonia: 62500, caatinga: 20000, cerrado: 50000, "mata-atlantica": 20000, pampa: 20000, pantanal: 50000 };
   const BIOMAS = ["amazonia", "caatinga", "cerrado", "mata-atlantica", "pampa", "pantanal"], NOME = ["Amazônia", "Caatinga", "Cerrado", "Mata Atlântica", "Pampa", "Pantanal"];
-  const PRAZOS = [["Acima de 15 módulos fiscais", "2027-01-04"], ["De 4 a 15 módulos", "2027-07-01"], ["Até 4 módulos", "2028-01-03"], ["Assentamentos e comunidades", "2028-01-03"]];
+  const PRAZOS = [["Acima de 15 módulos fiscais", "2027-04-06"], ["De 4 a 15 módulos", "2027-07-01"], ["Até 4 módulos", "2028-01-03"], ["Assentamentos e comunidades", "2028-01-03"]];
   const TEMAS = [
     ["Terra indígena", 7, "A regra veda o crédito em terra homologada, regularizada ou reserva, salvo para quem é da comunidade."],
     ["Unidade de conservação", 5, "A regra veda o crédito, salvo se a atividade respeita o plano de manejo da unidade."],

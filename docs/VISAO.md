@@ -34,7 +34,7 @@ Os endereços antigos e os comprovantes com QR já impressos continuam abrindo. 
    registrado depois de julho de 2008. É uma ordem para conferir, não uma acusação: na soma do estado, a proporção (2,5% da terra que
    saiu) é parecida com a do território em geral, então os números não mostram intenção.
 2. **Crédito rural.** Diz o que o banco vai olhar em cada imóvel, item por item do Manual de Crédito Rural (MCR 2-9): cadastro suspenso, terra
-   indígena, unidade de conservação, quilombo, embargo e, a partir de 04/01/2027, desmatamento depois de julho de 2019. O INPE publica essa última
+   indígena, unidade de conservação, quilombo, embargo e, a partir de 06/04/2027, desmatamento depois de julho de 2019. O INPE publica essa última
    lista para imóveis acima de 15 módulos fiscais. Aqui a mesma conta é feita para todos os tamanhos, porque os médios entram em julho de 2027
    e os pequenos em janeiro de 2028. No país, 398.109 imóveis passam do limite: 33.221 acima de 15 módulos,
    61.499 de 4 a 15, 294.308 até 4 e 9.081 em assentamentos e comunidades. A lista oficial serve de prova: nos imóveis acima de 15 módulos,

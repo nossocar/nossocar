@@ -121,12 +121,12 @@ test("crédito rural: acha o imóvel, explica cada ponto e diz a partir de quand
   const C = require("../web/credito.js"), cod = i => `PA-1505064-${i}${"0".repeat(32 - i.length)}`;
   const a = { k: 10, cod: "AAAAAAAAAA" + "BBBBBBBBBB" + "CCCCCCCCCC", sit: "030", porte: "021", x: { AAAAAAAAAA: [[125000, 0, 0, 0, 0], [[0, [2020, 40000], [2021, 30000]]], 1, 0], CCCCCCCCCC: [0, [[2, [2022, 30000]]], 0, 0] } };
   const x = C.achar(a, cod("AAAAAAAAAA")), p = C.pontos(x);
-  assert.deepEqual(p.map(y => [y.item, y.quando]), [[7, "agora"], [17, "2027-01-04"]]); assert.match(p[1].titulo, /7 ha/); assert.match(p[1].texto, /6,25 ha \(Amazônia\)/);
+  assert.deepEqual(p.map(y => [y.item, y.quando]), [[7, "agora"], [17, "2027-04-06"]]); assert.match(p[1].titulo, /7 ha/); assert.match(p[1].texto, /6,25 ha \(Amazônia\)/);
   assert.deepEqual(C.pontos(C.achar(a, cod("BBBBBBBBBB"))).map(y => y.item), [3]);
   assert.equal(C.grupo(C.achar(a, cod("CCCCCCCCCC"))), "nada"); assert.equal(C.pontos(C.achar(a, cod("CCCCCCCCCC")))[0].quando, null);
   const u = { ...x, temas: [0, 0, 0, 0, 90000], prodes: [], acima: false }; assert.equal(C.grupo(u), "saber"); assert.equal(C.csv([{ codigo: u.codigo, r: u }]).split("\r\n")[1].split(";")[1], "bom saber");
   assert.equal(C.achar(a, cod("DDDDDDDDDD")), null); assert.equal(C.grupo(null), "fora");
-  assert.equal(C.csv([{ codigo: cod("AAAAAAAAAA"), r: x }]).split("\r\n")[1].split(";")[4], "04/01/2027");
+  assert.equal(C.csv([{ codigo: cod("AAAAAAAAAA"), r: x }]).split("\r\n")[1].split(";")[4], "06/04/2027");
 });
 
 test("crédito rural: a lista do que foi conferido mostra também o que deu não, e o assentamento tem o motivo certo", () => {
@@ -177,7 +177,7 @@ test("a resposta de um imóvel diz uma coisa de cada vez, sem acusar", () => {
   let r = R.montar(reg(), dado([0, [[0, [2021, 4e5], [2022, 5e5]]], 1, 0, [980000, [["ABC123", "2023-09-06", "d", 980000]], 0, 1]]));
   assert.equal(r.titulo, "Atenção:\ntem embargo"); assert.match(r.resumo, /a propriedade inteira em setembro de 2023.*Há mais um ponto/); assert.match(r.quem, /ABC123/); assert.match(r.achados[0][2], /^98 dos 100 hectares\. Ainda não aparece/);
   r = R.montar(reg(), dado([[0, 0, 0, 9e5, 0], 0, 0, 0, [9e5, [["A", "2005-02-01", "d", 5e5], ["B", "2019-05-01", "", 4e5]], 0, 2]])); assert.match(r.resumo, /mais da metade da propriedade, com 2 embargos desde fevereiro de 2005/); assert.match(r.achados[0][2], /também mostra/);
-  r = R.montar(reg(), dado([0, [[2, [2022, 503177], [2023, 158396]]], 1, 0])); assert.equal(r.titulo, "Atenção:\nderrubada recente"); assert.match(r.resumo, /66,2 dos 100 hectares perderem.*em 2022 e 2023.*Pode ter sido autorizado/); assert.match(r.muda, /4 de janeiro de 2027/);
+  r = R.montar(reg(), dado([0, [[2, [2022, 503177], [2023, 158396]]], 1, 0])); assert.equal(r.titulo, "Atenção:\nderrubada recente"); assert.match(r.resumo, /66,2 dos 100 hectares perderem.*em 2022 e 2023.*Pode ter sido autorizado/); assert.match(r.muda, /6 de abril de 2027/);
   assert.match(R.montar(reg(), dado([0, [[2, [2022, 503177]]], 1, 0], "0", "1")).muda, /1º de julho de 2027/);
   r = R.montar(reg(), dado()); assert.deepEqual([r.tom, r.titulo], ["certo", "Nenhum problema\nencontrado"]); assert.match(r.quem, /órgão ambiental/); assert.match(R.montar(reg("AT", "Analisado, em conformidade com a Lei nº 12.651/2012"), dado()).quem, /^Ninguém/);
   r = R.montar(reg("SU", "Analisado, aguardando atendimento a notificação"), dado(null, "2")); assert.match(r.titulo, /suspenso/); r = R.montar(reg("CA", "Cancelado por decisão administrativa"), dado(null, "3")); assert.match(r.titulo, /cancelado/); assert.ok(!r.achados.some(a => /Sem embargo/.test(a[1])));      // cancelado não é medido

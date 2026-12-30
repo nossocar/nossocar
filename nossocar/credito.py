@@ -33,7 +33,7 @@ DEPOIS = "2019-07-31"
 LIMITE = {"amazonia": 62500, "cerrado": 50000, "pantanal": 50000, "mata-atlantica": 20000, "pampa": 20000, "caatinga": 20000}      # m²
 FAIXA = 60.0            # m: desmatamento que só encosta na borda, por dentro, não conta (nota técnica do INPE)
 TEMAS = ["area_indigena", "unidade_conservacao", "quilombo", "area_embargada", "terras_da_uniao"]
-PRAZOS = [["acima de 15 módulos", "2027-01-04"], ["de 4 a 15 módulos", "2027-07-01"], ["até 4 módulos", "2028-01-03"],
+PRAZOS = [["acima de 15 módulos", "2027-04-06"], ["de 4 a 15 módulos", "2027-07-01"], ["até 4 módulos", "2028-01-03"],
           ["assentamento ou comunidade", "2028-01-03"]]
 CELULA = 0.02
 csv.field_size_limit(10 ** 8)     # a lista traz os códigos de todos os polígonos numa coluna só
