@@ -13,7 +13,6 @@ const Credito = (() => {
     ["Terras da União", 14, "Sozinha, não impede o crédito. A regra só veda quando é floresta pública ainda sem destinação, e há exceções, como o imóvel com título de propriedade."]];
   const MOTIVO = { d: "por desmatamento", o: "por outro motivo", "": "sem motivo informado" };
   const dia = d => d.split("-").reverse().join("/"), ha = m2 => { if (m2 > 0 && m2 < 50) return "menos de 0,01 ha"; const h = m2 / 1e4; return h.toLocaleString("pt-BR", { maximumFractionDigits: h < 10 ? 2 : h < 100 ? 1 : 0 }) + " ha" };
-  const lerLista = t => [...new Set(t.toUpperCase().replace(/([0-9A-F])\.(?=[0-9A-F])/g, "$1").match(/[A-Z]{2}-\d{7}-[0-9A-F]{32}/g) || [])];
 
   /* O Sicar refaz os cruzamentos de tempos em tempos. Quem entrou ou mudou depois disso é medido aqui, no contorno de hoje e com os mesmos mapas
      (medimos); sem os mapas, fica dito que falta conferir (semTemas). */
@@ -87,6 +86,6 @@ const Credito = (() => {
     return F.lido ? d("Sicar", F.lido, "lido em") : d("Sicar, base", F.base).replace("base, de", "base de");
   }
   const datas = (cred, atual, man) => ({ lido: atual?.lido ? new Date(Date.parse(atual.lido) - 108e5).toISOString().slice(0, 10) : null, base: man?.data ?? null, ibama: cred?.total?.ibama_em ?? null, sicar: cred?.total?.carga ?? cred?.fontes?.sicar?.[0] ?? null, florestas: cred?.fontes?.florestas?.[0] ?? null, inpe: cred?.fontes?.lista_inpe?.[0] ?? null });
-  return { origem, datas, LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, lerLista, achar, pontos, conferidos, grupo, nomes, csv, ha, dia };
+  return { origem, datas, LIMITE, BIOMAS, NOME, PRAZOS, TEMAS, achar, pontos, conferidos, grupo, nomes, csv, ha, dia };
 })();
 if (typeof module !== "undefined") module.exports = Credito; else if (typeof Deno !== "undefined") globalThis.Credito = Credito;

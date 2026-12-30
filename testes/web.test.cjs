@@ -126,7 +126,6 @@ test("crédito rural: acha o imóvel, explica cada ponto e diz a partir de quand
   assert.equal(C.grupo(C.achar(a, cod("CCCCCCCCCC"))), "nada"); assert.equal(C.pontos(C.achar(a, cod("CCCCCCCCCC")))[0].quando, null);
   const u = { ...x, temas: [0, 0, 0, 0, 90000], prodes: [], acima: false }; assert.equal(C.grupo(u), "saber"); assert.equal(C.csv([{ codigo: u.codigo, r: u }]).split("\r\n")[1].split(";")[1], "bom saber");
   assert.equal(C.achar(a, cod("DDDDDDDDDD")), null); assert.equal(C.grupo(null), "fora");
-  assert.equal(C.lerLista("pa-1505064-" + "a".repeat(32) + "; lixo").length, 1);
   assert.equal(C.csv([{ codigo: cod("AAAAAAAAAA"), r: x }]).split("\r\n")[1].split(";")[4], "04/01/2027");
 });
 
@@ -388,4 +387,27 @@ test("história: a data é a do embargo que pega o imóvel, o ano de 2019 não s
 
 test("o cartão do mapa cabe na tela do telefone, com o Abrir à vista", () => {
   const h = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8"), r = h.match(/#dica\{position[^}]*\}/)[0]; assert.match(r, /max-width:min\(\d+px,calc\(100vw - 24px\)\)/); assert.doesNotMatch(r, /nowrap/);
+});
+
+test("a lista de códigos aceita o código sem hífens, com espaços ou com os pontos do recibo", () => {
+  const h = "CC1D6B6ECF574001A0DC3230821ECCFC", certo = `PA-1505809-${h}`, ponto = h.match(/.{4}/g).join(".");
+  for (const t of [certo, certo.toLowerCase(), `PA1505809${h}`, `pa1505809${h.toLowerCase()}`, `PA 1505809 ${h}`, `PA - 1505809 - ${h}`, `PA–1505809–${h}`, `PA-1505809-${ponto}`, `PA.1505809.${ponto}`, `PA\t1505809\t${h}`, `Recibo: PA1505809${h}.`]) assert.deepEqual(N.lerLista(t), [certo], t);
+  const outro = `SC-4209102-${"0A".repeat(16)}`; assert.deepEqual(N.lerLista(`PA1505809${h}\n${outro}\r\n${certo};lixo`), [certo, outro]);
+  assert.deepEqual(N.lerLista(`SC1505809${h}`), [], "a sigla não é a do número"); assert.deepEqual(N.lerLista(`PA1505809${h}00AA`), [], "comprido demais"); assert.deepEqual(N.lerLista(`PA1505809${h.slice(1)}`), [], "falta uma letra"); assert.deepEqual(N.lerLista("ab".repeat(64)), []);
+});
+
+test("a busca explica o que fazer com CPF, CNPJ, outro número e nome de propriedade, sem confundir com coordenada", () => {
+  const L = require("../web/lugar.js");
+  for (const t of ["123.456.789-00", "12345678900", "CPF 123.456.789-00", "123 456 789 00", "CPF: 12345678900"]) { assert.match(L.numero(t), /um CPF/, t); assert.equal(L.entender(t), null, t) }
+  for (const t of ["12.345.678/0001-90", "12345678000190"]) { assert.match(L.numero(t), /um CNPJ/, t); assert.equal(L.entender(t), null, t) }
+  assert.match(L.numero("950.123.456.789-0"), /não é o código/); assert.match(L.numero("1505809"), /não é o código/);
+  for (const t of ["", "Santarém PA", "Sorriso", "-26.3045, -48.8487", "26°18'16\"S 48°50'55\"W", "1000", "acima de 1000 ha em Sorriso", "PA-1505809-CC1D6B6E", "PA1505809CC1D6B6ECF574001A0DC"]) assert.equal(L.numero(t), "", t);
+  for (const t of ["fazenda santa maria", "faz. boa vista", "sitio sao jose", "a fazenda do lago"]) assert.ok(L.fazenda(t), t);
+  for (const t of ["fazendas em sorriso", "fazenda em sorriso", "fazenda acima de 500 ha em sorriso", "santa maria", "sorriso"]) assert.ok(!L.fazenda(t), t);
+});
+
+test("no celular, cada página do painel tem a volta à vista, e a aba diz onde a pessoa está", () => {
+  const p = fs.readFileSync(path.join(__dirname, "../web/painel.html"), "utf8"), a = fs.readFileSync(path.join(__dirname, "../web/app.js"), "utf8");
+  assert.match(p, /<a id="topo" href="\.\/" hidden>/); assert.match(p, /Voltar ao NossoCAR<\/a>/); assert.match(a, /\$\("topo"\)\.hidden = aba === "mapa"/);
+  assert.match(a, /document\.title = /); for (const f of ["diario", "dados", "funcionamento", "o-que-faz"]) assert.match(fs.readFileSync(path.join(__dirname, `../web/${f}.html`), "utf8"), /<title>[^<|]+ \| NossoCAR<\/title>/, f);
 });

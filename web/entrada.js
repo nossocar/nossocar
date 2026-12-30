@@ -232,10 +232,12 @@ addEventListener("pointermove", e => corpo.classList.toggle("cursor-fino", e.poi
 let pilha = [], vez = 0, listaAtual = null, listaNoPonto = false, pontosLista = [];
 const endereco = d => !d || d.tipo === "casa" ? "" : d.tipo === "imovel" ? d.cod : d.tipo === "municipio" ? `${d.uf}-${d.ibge}` : d.tipo === "estado" ? d.uf : "lista";
 const ler = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)) } catch { /* endereço cortado no meio: abre a entrada */ } const c = N.lerLista(h)[0], m = /^([a-z]{2})(?:-(\d{7}))?$/i.exec(h), uf = m?.[1].toLowerCase(); return c ? { tipo: "imovel", cod: c } : m && NOME_UF[uf] ? m[2] ? { tipo: "municipio", uf, ibge: m[2] } : { tipo: "estado", uf } : h === "lista" && listaAtual ? { tipo: "lista", cods: listaAtual } : { tipo: "casa" } };
+/* O nome da aba do navegador: quem abre vários imóveis sabe qual é qual. */
+const chamar = t => document.title = t ? `${t} | NossoCAR` : "NossoCAR";
 /* O endereço muda junto: dá para voltar com o botão do navegador e mandar o link. Uma lista nunca vai para o endereço. */
 function ir(d, anda = true) {
   fechaConto(); pula(); const eu = ++vez, de = pilha.at(-1); if (anda) { if (endereco(de) !== endereco(d) || d.tipo === "lista") { pilha.push(d); history.pushState({ n: pilha.length }, "", location.pathname + location.search + (endereco(d) ? "#" + endereco(d) : "")) } } else { const i = pilha.findLastIndex(x => endereco(x) === endereco(d)); pilha = i >= 0 ? pilha.slice(0, i + 1) : [d] }
-  dica.hidden = true; varre = null; $("#recado").textContent = ""; fecharOpcoes(); document.activeElement?.blur?.(); if (globo) { globo.u.sel.value = -1; globo.u.uf.value = d.tipo === "estado" ? Object.keys(NOME_UF).indexOf(d.uf) : -1 } if (d.tipo !== "lista" && d.tipo !== "casa") globo?.marcar(null);
+  chamar(d.tipo === "estado" ? NOME_UF[d.uf] : d.tipo === "lista" ? "Sua lista" : d.tipo === "comprovante" ? "Comprovante" : ""); dica.hidden = true; varre = null; $("#recado").textContent = ""; fecharOpcoes(); document.activeElement?.blur?.(); if (globo) { globo.u.sel.value = -1; globo.u.uf.value = d.tipo === "estado" ? Object.keys(NOME_UF).indexOf(d.uf) : -1 } if (d.tipo !== "lista" && d.tipo !== "casa") globo?.marcar(null);
   corpo.classList.remove("folha-aberta"); return ({ casa: irCasa, imovel: irImovel, municipio: irMunicipio, estado: irEstado, lista: irLista, comprovante: irComprovante })[d.tipo](d, () => eu !== vez).catch(e => { if (eu !== vez) return; console.error(e); falhar(navigator.onLine === false ? "Você está sem internet, e este lugar ainda não foi visto neste aparelho." : "Não deu para abrir agora. Confira a internet e tente de novo.") });
 }
 addEventListener("popstate", () => { if (conto) { fechaConto(true); return } if (/^#(c=|(mapa|credito|carteira|amostra|mudancas|auditoria|guia)$)/.test(location.hash)) location.replace("painel.html" + location.hash); else ir(ler(), false) });
@@ -261,7 +263,7 @@ const alertasDe = (M, reg) => (reg[10] || "").split(" ").filter(a => a && !(a ==
 const doMapa = (r, i, mf) => REGRAS.filter((a, b) => r.alertas[i] >> b & 1 && !(a === "R6" && N.porFamilia(r.tipos[r.tipo[i]], r.area_m2[i], r.mod_e4[i], mf)));
 async function irImovel({ cod }, eu) {
   const D = await buscando(imovel(cod), cod.slice(0, 2).toLowerCase(), eu, "Procurando…"); if (eu()) return;
-  if (!D) { falhar("Este código não está na base publicada. Confira se ele está completo."); return } const { M, reg, x, pols, uf } = D, s = R.montar(reg, x, alertasDe(M, reg)); if (!pols) { cena = null; respondeImovel(D, s, eu); poeModo("estado", "folha-aberta"); sujo = true; return }
+  if (!D) { falhar("Este código não está na base publicada. Confira se ele está completo."); return } const { M, reg, x, pols, uf } = D, s = R.montar(reg, x, alertasDe(M, reg)); chamar(`${M.m.nome}, final ${cod.slice(-6)}`); if (!pols) { cena = null; respondeImovel(D, s, eu); poeModo("estado", "folha-aberta"); sujo = true; return }
   /* Se o contorno já mudou, o de antes entra tracejado e a vista abre para caber os dois. */
   const antes = M.d[`contornos/${M.m.ibge}.json`]?.[cod]?.at(-1), velho = antes && N.decodificar(antes[1]), todos = velho ? [...pols, ...velho] : pols;
   const cx = Satelite.limites(todos), X0 = Chao.X((cx[0] + cx[2]) / 2), Y0 = (Chao.Y(cx[1]) + Chao.Y(cx[3])) / 2, contorno = relativo(pols, X0, Y0), perto = () => enquadra(cx, .66, 1.1);
@@ -474,7 +476,7 @@ function listar(el, itens, linha, clique) { let n = 12; const pinta = () => { el
 
 /* ---------- um município: todos os imóveis, cada um na cor do que foi achado ---------- */
 async function irMunicipio({ uf, ibge }, eu) {
-  const E = await buscando(estado(uf), uf, eu, "Procurando…"); if (eu()) return; const k = E.man.municipios.findIndex(x => x.ibge === ibge); if (k < 0) { falhar("Este município não está na base publicada."); return }
+  const E = await buscando(estado(uf), uf, eu, "Procurando…"); if (eu()) return; const k = E.man.municipios.findIndex(x => x.ibge === ibge); if (k < 0) { falhar("Este município não está na base publicada."); return } chamar(`${E.man.municipios[k].nome} ${uf.toUpperCase()}`);
   const resumo = (nome, total, n, c) => `<p id="onde">${NOME_UF[uf]}</p><h2 id="veredito" tabindex="-1">${esc(nome)}</h2><p id="resumo">${plural(total, "imóvel rural", "imóveis rurais")}. ${c ? "No mapa, cada um aparece na cor do que achamos nas listas públicas." : "Os cruzamentos deste estado ainda não estão prontos."}</p>${c ? faixa(n, `${n.brasa} para conferir, ${n.sol} com documento a apresentar, ${n.ok} sem impedimento`) : ""}`;
   /* Os números do município já vieram com o estado: aparecem na hora, enquanto os imóveis dele são baixados. */
   const p = E.prob?.municipios[k], cedo = p && !feitos.has("m" + uf + ibge); if (cedo) {
@@ -593,11 +595,12 @@ cod.addEventListener("keydown", e => { if (opcoes.hidden) return; const d = { Ar
 $("#busca").addEventListener("submit", e => { e.preventDefault(); if (escolha >= 0) { irLugar(postas[escolha]); return } procurar(cod.value) });
 async function procurar(t) {
   const diz = x => $("#recado").textContent = x, l = N.lerLista(t); if (l.length) return ir(l.length > 1 ? { tipo: "lista", cods: l } : { tipo: "imovel", cod: l[0] });
-  const ponto = Lugar.entender(t); if (ponto) return irPonto(ponto);
+  const ponto = Lugar.entender(t); if (ponto) return irPonto(ponto); const numero = Lugar.numero(t); if (numero) return diz(numero);
   if (!t.trim()) return diz("Cole o código do CAR, escreva um município ou uma coordenada."); if (/^\s*[a-z]{2}-?\d{4,}/i.test(t) || /[0-9a-f]{12}/i.test(t.replace(/[.\s-]/g, ""))) return diz("Este código parece incompleto. Ele tem 2 letras, 7 números e mais 32 letras e números, e está no recibo do CAR.");
   diz("Procurando…"); let L; try { L = await todos() } catch { return diz("Os lugares não carregaram. Confira a internet e tente de novo.") }
   /* um lugar escrito sozinho; depois uma frase com lugar e filtro, que o painel sabe responder; por fim, um nome com erro de digitação */
   const a = achar(L, t), certos = a.filter(x => x.nota >= 4), ms = certos.filter(x => x.tipo === "municipio"); if (certos.length === 1 || certos[0]?.nota >= 4.5 && ms.length === 0) return irLugar(certos[0]); if (certos.length > 1) { mostrarOpcoes(certos); return diz(`Há ${certos.length} lugares com esse nome. Escolha um.`) }
+  if (!a.length && Lugar.fazenda(Pergunta.limpa(t))) return diz("Não dá para procurar pelo nome da propriedade: o CAR público não mostra. Use o código que está no recibo do CAR, ou escreva só o município e toque no imóvel no mapa.");
   const f = " " + Pergunta.limpa(t).replace(/[.,]+(?=\s|$)/g, " ").replace(/\s+/g, " ") + " ", dentro = L.filter(x => f.includes(` ${x.q} `) && !(x.uf === "pa" && x.tipo === "estado" && !/\b(em|no|do) para\b/.test(f))), maior = Math.max(0, ...dentro.map(x => x.q.length)), uf = Object.keys(NOME_UF).find(u => new RegExp(`[\\s(]${u}[)\\s]*$`).test(f) && !["se", "to"].includes(u)); let b = dentro.filter(x => x.q.length === maior); if (uf && b.some(x => x.uf === uf)) b = b.filter(x => x.uf === uf);
   if (b.length) {
     const est = dentro.filter(x => x.tipo === "estado"); if (b.length > 1 && est.length) b = b.filter(x => est.some(y => y.uf === x.uf)) .concat(b.filter(x => x.tipo === "estado")).filter((x, i, z) => z.indexOf(x) === i); if (b.length > 1 && b.some(x => x.tipo === "estado") && !/munic/.test(f)) b = b.filter(x => x.tipo === "estado");
@@ -605,7 +608,7 @@ async function procurar(t) {
   }
   if (a.length) { if (a.length === 1) return irLugar(a[0]); mostrarOpcoes(a); return diz("Escolha o lugar.") }
   const q = Pergunta.limpa(t), quase = L.map(x => [distancia(q, x.q), x]).filter(x => x[0] <= 2).sort((x, y) => x[0] - y[0]); if (quase.length) { mostrarOpcoes(quase.map(x => x[1])); return diz("Você quis dizer:") }
-  diz("Não achei esse lugar. Escreva o nome do município e a sigla do estado, como Santarém PA.");
+  diz("Não achei um lugar com esse nome. Escreva o município e a sigla do estado, como Santarém PA. Pelo nome do dono ou da fazenda não dá para procurar: o CAR público não mostra.");
 }
 
 /* ---------- exemplos, ferramentas e planilha ---------- */

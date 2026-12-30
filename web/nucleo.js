@@ -149,7 +149,8 @@ const Nucleo = (() => {
     return `${d === dia(agora) ? "hoje" : d === dia(agora - 864e5) ? "ontem" : `em ${d.split("-").reverse().join("/")}`}, às ${h.replace(":", "h")}`;
   };
   /* Carteira: ver nossocar/carteira.py. Só pede blocos inteiros; os códigos não saem do aparelho. */
-  const lerLista = t => [...new Set(t.replace(/([0-9A-Fa-f])\.(?=[0-9A-Fa-f])/g, "$1").toUpperCase().match(/[A-Z]{2}-\d{7}-[0-9A-F]{32}/g) || [])];
+  /* O recibo traz pontos, e quem copia às vezes perde os hífens ou ganha espaços. Sem os hífens, a sigla tem que ser a do estado do número: um texto qualquer não vira código. */
+  const lerLista = t => [...new Set(t.replace(/([0-9A-Fa-f])\.(?=[0-9A-Fa-f])/g, "$1").toUpperCase().replace(/([A-Z]{2})[\s\-\u2010-\u2014]{0,3}(\d{7})[\s\-\u2010-\u2014]{0,3}([0-9A-F]{32})(?![0-9A-F])/g, (tudo, uf, ibge, resto) => SIGLA[ibge.slice(0, 2)] === uf ? codigo(ibge, resto) : tudo).match(/[A-Z]{2}-\d{7}-[0-9A-F]{32}/g) || [])];
   async function acompanhar(cods, pega, man, atual, desde = 0, avisa) {
     const topo = await Promise.all(man.municipios.map(m => folhaMunicipio(m.ibge, m.raiz))), itens = [], blocos = [], pedidos = [], grupos = {};
     for (const c of cods) (grupos[c.slice(3, 10)] ??= []).push(c);

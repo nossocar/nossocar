@@ -245,7 +245,7 @@ def _marcar(destino, marca):
         p = os.path.join(destino, n)
         if os.path.exists(p):
             s = open(p, encoding="utf-8").read()
-            open(p, "w", encoding="utf-8").write(s.replace("<title>NossoCAR</title>", "<title>NossoCAR</title>\n" + marca, 1))
+            open(p, "w", encoding="utf-8").write(s.replace("</title>", "</title>\n" + marca, 1))
 
 
 # A página só roda os programas dela, só fala com o nosso serviço de consulta e só mostra imagens daqui, do satélite e do Sicar.
