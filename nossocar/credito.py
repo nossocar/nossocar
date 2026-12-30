@@ -88,7 +88,7 @@ def ler_temas(caminho, uf):
 
 
 def ler_lista(caminho, uf):
-    """Lista oficial do INPE para imóveis acima de 15 módulos: {código: {bioma: {ano: m²}}}."""
+    """Lista oficial do INPE para imóveis acima de 15 módulos: {código: {bioma: {ano: m²}}}. Guarda também a área que o INPE mediu."""
     r, quando = {}, ""
     with gzip.open(caminho, "rt", encoding="utf-8-sig", newline="") as f:
         for x in csv.DictReader(f, delimiter=";"):
@@ -98,7 +98,17 @@ def ler_lista(caminho, uf):
                 b = x["bioma"].lower().replace("ô", "o").replace("â", "a").replace(" ", "-")
                 r.setdefault(x["cod_imovel"], {})[b] = {int(k[7:11]): round(float(v.replace(",", ".")) * 1e4)
                                                        for k, v in x.items() if k.startswith("prodes_") and v and float(v.replace(",", "."))}
+                r[x["cod_imovel"]].setdefault("area", round(float((x.get("area_imovel_ha") or "0").replace(",", ".")) * 1e4))
     return r, quando
+
+
+def da_lista(c, area):
+    """O que a lista do INPE diz deste imóvel. Se o contorno mudou depois dela, o número é de outra terra: não vale para a de hoje."""
+    x = _lista.get(c)
+    if not x:
+        return {}
+    antes = x.get("area") or 0
+    return {} if antes and abs((area or 0) - antes) > max(1e4, .005 * antes) else {b: a for b, a in x.items() if b != "area"}
 
 
 def _linhas_do_prodes(prodes, extra, uf):
@@ -492,7 +502,7 @@ def municipio(tarefa):
             novo = ib and all((x[1] or "")[:4] >= "2017" for x in rest[1])
             for i, v in enumerate((ib, ib and any(x[2] == "d" for x in rest[1]), bool(rest and rest[2]), toca and sic, ib and not sic, sic and not toca, novo, novo and sic)):
                 t["restricoes"][i] += v
-        lim, lista = acima(s), _lista.get(c, {})
+        lim, lista = acima(s), da_lista(c, r[AREA])
         nosso, oficial = sum(sum(a.values()) for a in s.values()), sum(sum(a.values()) for a in lista.values())
         sit.append(str(LISTA_SIT.index(r[SIT])))
         cls.append(str(q))

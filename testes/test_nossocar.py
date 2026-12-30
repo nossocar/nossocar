@@ -765,7 +765,7 @@ def test_desenho_longe_do_municipio_ganha_alerta():
     assert _longe({k: pols[k] for k in ("i0", "i1", "mar")}) == []        # com poucos imóveis não há como dizer
 
 
-def _fontes_credito(d, uf, cod, temas=0.0, lista_ha=0.0, polis=()):
+def _fontes_credito(d, uf, cod, temas=0.0, lista_ha=0.0, polis=(), area_ha=""):
     """Arquivos pequenos no formato das três fontes do crédito rural."""
     import hashlib
     from nossocar import geo
@@ -776,8 +776,8 @@ def _fontes_credito(d, uf, cod, temas=0.0, lista_ha=0.0, polis=()):
     with gzip.open(d / "temas.gz", "wb") as f:
         f.write(json.dumps({"data": "2026-12-22", "lotes": [["iru:area_indigena", 1, hashlib.sha256(linha).hexdigest()]]}).encode() + b"\n" + linha)
     with gzip.open(d / "lista.gz", "wt", encoding="utf-8-sig") as f:
-        f.write("cod_imovel;bioma;prodes_2019_ha;prodes_2021_ha;prodes_2026_ha;total_prodes_2019_2026;data_processamento\n")
-        f.write(f"{cod};Mata Atlântica;0.00;{lista_ha};1.00;{lista_ha + 1};2026-12-21 03:00:00\n")
+        f.write("cod_imovel;area_imovel_ha;bioma;prodes_2019_ha;prodes_2021_ha;prodes_2026_ha;total_prodes_2019_2026;data_processamento\n")
+        f.write(f"{cod};{area_ha};Mata Atlântica;0.00;{lista_ha};1.00;{lista_ha + 1};2026-12-21 03:00:00\n")
     return [str(d / x) for x in ("prodes.gz", "temas.gz", "lista.gz")]
 
 
@@ -793,6 +793,22 @@ def test_credito_rural_mede_o_desmatamento_dentro_do_imovel():
     assert mede(ret(-50.01, -26.995, -50.001, -26.99)) == 0                    # ao lado
     assert mede(ret(-50.01, -26.995, -49.9996, -26.99)) == 0                   # entra só 40 m: fica na faixa de tolerância
     assert mede(ret(-50.01, -26.995, -49.9985, -26.99)) > 0                    # entra 150 m: conta
+
+
+def test_lista_do_inpe_medida_no_contorno_antigo_nao_vale(tmp_path, monkeypatch):
+    """Caso real de 30/12/2026: o imóvel foi de 11.250 para 1.032 ha, e a lista ainda trazia 4.523 ha de derrubada, mais do que a terra inteira."""
+    from nossocar import credito
+    cod = "MA-2103000-" + "A" * 32
+    fontes = _fontes_credito(tmp_path, "MA", cod, lista_ha=4522.79, area_ha=11249.6663)
+    lista, dia = credito.ler_lista(fontes[2], "MA")
+    monkeypatch.setattr(credito, "_lista", lista)
+    assert dia == "2026-12-21"
+    assert credito.da_lista(cod, 1032.0362e4) == {}                                                     # outra terra: a conta é a nossa
+    assert credito.da_lista(cod, 11249.67e4) == {"mata-atlantica": {2021: 45227900, 2026: 10000}}       # a mesma: a lista vale
+    assert credito.da_lista("MA-2103000-" + "B" * 32, 1e4) == {}
+    assert credito.ler_lista(_fontes_credito(tmp_path, "MA", cod, lista_ha=5.0)[2], "MA")[0][cod]["area"] == 0      # sem a área na lista, ela vale como antes
+    monkeypatch.setattr(credito, "_lista", {cod: {"mata-atlantica": {2021: 50000}, "area": 0}})
+    assert credito.da_lista(cod, 1e4) == {"mata-atlantica": {2021: 50000}}
 
 
 def test_credito_rural_do_calculo_ao_site(tmp_path):
