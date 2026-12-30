@@ -1,25 +1,25 @@
 {
  "embargos": {
-  "termos": 117728,
-  "cancelados": 6433,
-  "desembargados": 18939,
-  "sem_desenho": 40250,
+  "termos": 117738,
+  "cancelados": 6436,
+  "desembargados": 18963,
+  "sem_desenho": 40234,
   "desenho_ruim": 0,
-  "vigentes_com_desenho": 52106,
-  "pontos": 25064,
+  "vigentes_com_desenho": 52105,
+  "pontos": 25048,
   "pontos_descartados": 1253,
   "cego": 16,
   "prova_do_ponto": {
-   "com_desenho_e_ponto": 49791,
-   "a_menos_de_5_km": 47705
+   "com_desenho_e_ponto": 49795,
+   "a_menos_de_5_km": 47709
   },
   "por_tipo": {
-   "desmatamento": 29738,
-   "outro": 1302,
-   "nao_informado": 21066
+   "desmatamento": 29751,
+   "outro": 1301,
+   "nao_informado": 21053
   },
-  "data": "2026-12-25",
-  "sha256": "7967464a430a7d3773f9975d4a056238281735b3d8dee77e0af81d2b7a978993"
+  "data": "2026-12-30",
+  "sha256": "dfb06bdefafcdf9715eef29b052e9b6fd7d3b61778f4aad8ce00d03ee8e53706"
  },
  "florestas": {
   "glebas": 1730,
