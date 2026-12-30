@@ -406,6 +406,11 @@ test("a busca explica o que fazer com CPF, CNPJ, outro número e nome de proprie
   for (const t of ["fazendas em sorriso", "fazenda em sorriso", "fazenda acima de 500 ha em sorriso", "santa maria", "sorriso"]) assert.ok(!L.fazenda(t), t);
 });
 
+test("a floresta pública que impede o crédito não aparece em verde", () => {
+  const R = require("../web/resposta.js"), h = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8"), e = fs.readFileSync(path.join(__dirname, "../web/entrada.js"), "utf8");
+  assert.match(h, /i\.floresta\{[^}]*#c01f3c/); assert.match(e, /\["floresta", "rgba\(206,32,64,"/); assert.match(fs.readFileSync(path.join(__dirname, "../web/resposta.js"), "utf8"), /\["floresta", "Floresta pública sem destinação"/); assert.ok(R);
+});
+
 test("no celular, cada página do painel tem a volta à vista, e a aba diz onde a pessoa está", () => {
   const p = fs.readFileSync(path.join(__dirname, "../web/painel.html"), "utf8"), a = fs.readFileSync(path.join(__dirname, "../web/app.js"), "utf8");
   assert.match(p, /<a id="topo" href="\.\/" hidden>/); assert.match(p, /Voltar ao NossoCAR<\/a>/); assert.match(a, /\$\("topo"\)\.hidden = aba === "mapa"/);

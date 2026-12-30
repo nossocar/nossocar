@@ -59,7 +59,7 @@ const Resposta = (() => {
     }
     if (r?.floresta) {
       casos.push({ titulo: "Atenção:\nfloresta pública", resumo: `${parte(r.floresta, area).replace(/^./, c => c.toUpperCase())} ${r.floresta < area * .5 ? "ficam" : "fica"} em floresta pública que o governo ainda não destinou.`, muda: `O banco não pode dar crédito rural nesta área. ${r.porte ? "Há exceção para quem tem título de propriedade e para imóvel de até 15 módulos, se o dinheiro for para fora da floresta." : "Há exceção para quem tem título de propriedade."}`, quem: "O dono: ter em mãos o título da propriedade, se houver." });
-      achados.push(["mata", "Floresta pública sem destinação", hec(r.floresta)]);
+      achados.push(["floresta", "Floresta pública sem destinação", hec(r.floresta)]);
     }
     if (doc) casos.push({ depois: true, titulo: "Atenção:\nderrubada recente", resumo: `O satélite viu ${d.m2 >= area * .95 ? "a propriedade inteira perder" : `${dos(d.m2, area)} perderem`} a vegetação nativa${d.texto ? ` ${d.texto}` : " depois de julho de 2019"}. Pode ter sido autorizado: a foto não mostra a licença.`, muda: `A partir de ${longa(doc.quando)}, o banco vai pedir a autorização da derrubada antes de liberar crédito rural.`, quem: "O dono: separar a autorização do órgão ambiental." });
     if (d.m2) achados.push(["sol", "Vegetação derrubada", `${hec(d.m2)}${d.texto ? `, ${d.texto}` : ""}.${doc ? "" : " Fica abaixo do limite que faz o banco pedir documento."}`]);

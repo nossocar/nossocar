@@ -145,7 +145,7 @@ function riscar() {
     const f = cena.figura; if (f) { t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.globalAlpha = .5 * m; for (const g of ["reserva", "app"]) if (cena.ver[g]) t2.drawImage(f.t[g], a.cx + (cena.x0 + f.x - a.x) / a.mpp, a.cy - (cena.y0 + f.y - a.y) / a.mpp, f.l / a.mpp, f.h / a.mpp); t2.globalAlpha = 1; base() }
     const pinta = tipos => { for (const [tipo, cheio, borda] of tipos) {
       const p = cena.camadas[tipo]; if (!p || cena.ver?.[tipo] === false) continue; t2.fillStyle = `${cheio}${(tipo === "app" ? .34 : tipo === "reserva" ? .24 : so ? .26 : .12) * m})`; t2.fill(p, "nonzero"); linha(1.2); t2.strokeStyle = `${borda}${.9 * m})`; t2.stroke(p);
-    } }, TINTAS = [["reserva", "rgba(166,240,74,", "rgba(196,255,120,"], ["app", "rgba(56,189,248,", "rgba(140,220,255,"], ["floresta", "rgba(110,214,178,", "rgba(150,236,204,"]];
+    } }, TINTAS = [["reserva", "rgba(166,240,74,", "rgba(196,255,120,"], ["app", "rgba(56,189,248,", "rgba(140,220,255,"], ["floresta", "rgba(206,32,64,", "rgba(255,132,152,"]];
     pinta(TINTAS); marcado(linha, m);
     if (cena.velho) {            // a terra que ficou de fora: o que havia nela continua à vista
       t2.restore(); t2.save(); t2.setTransform(dpr, 0, 0, dpr, 0, 0); t2.beginPath(); t2.rect(xc, 0, W, H); t2.clip(); base(); t2.beginPath(); via(t2, cena.velho); t2.clip("evenodd"); t2.beginPath(); t2.rect(-F, -F, 2 * F, 2 * F); via(t2, cena.contorno); t2.clip("evenodd"); marcado(linha, m);
