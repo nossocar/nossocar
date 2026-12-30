@@ -426,3 +426,14 @@ test("o mapa leve desenha o mesmo: triângulos certos, desenho cruzado não trav
   const roda = Array.from({ length: 361 }, (_, i) => [1000 * Math.cos(i * Math.PI / 180), 1000 * Math.sin(i * Math.PI / 180)]), a = p(); leve(a, [[roda]], 100); assert.ok(a.l.length < 70 && a.l.length > 40); assert.equal(a.l.at(-1), "z");
   const caixa = [[0, 0], [9, 0], [9, 9], [0, 9], [0, 0]], b = p(); leve(b, [[caixa]], 100); assert.equal(b.l.length, 6, "quem tem poucos vértices fica inteiro"); const mini = p(); leve(mini, [[roda.map(([x, y]) => [x / 1e3, y / 1e3])]], 100); assert.ok(mini.l.length >= 3, "o muito pequeno não some");
 });
+
+test("reserva, APP e beira de rio de antes da mudança do contorno são ditas como de antes", () => {
+  const V = require("../web/verde.js"), C = require("../web/credito.js"); global.Credito = C; const R = require("../web/resposta.js");
+  /* Caso real de 30/12/2026: 2.250 ha de reserva, da versão de 17/12, num imóvel que passou de 11.250 para 1.032 ha. A página dizia 218% do imóvel. */
+  const h = R.historia("X", [], [[8, "", 0, 102180000, 28200]], [], new Map([[8, "2026-12-30"]])); assert.equal(h[0].contorno, 102180000);
+  assert.equal(V.doAnterior(h, "2026-12-17"), true); assert.equal(V.doAnterior(h, "2027-01-10"), false, "quando o Sicar recalcular, volta a porcentagem"); assert.equal(V.doAnterior([], "2026-12-17"), false); assert.equal(V.doAnterior(h, null), false);
+  assert.equal(V.doAnterior([{ dia: "2026-12-30", textos: ["A situação passou"] }], "2026-12-17"), false, "só a situação mudou");
+  const arq = { k: 2, cod: "AABB", sit: "00", porte: "00", ibama: "2026-12-30", medido: true, app: true, novos: ["BB"], x: { AA: [0, 0, 0, 0, 0, 0, 44400], BB: [0, 0, 0, 0, 0, 0, 44400] } }, r = k => C.achar(arq, "SC-4200000-" + k + "0".repeat(30));
+  const linha = x => C.conferidos(x).find(l => /Beira de rio/.test(l[0]))[1]; assert.doesNotMatch(linha(r("AA")), /antes/); assert.match(linha(r("BB")), /4,44 ha, antes da última mudança/);
+  for (const f of ["entrada.js", "app.js"]) assert.match(fs.readFileSync(path.join(__dirname, "../web/" + f), "utf8"), /Verde\.doAnterior\(/, f);
+});

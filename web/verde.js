@@ -41,6 +41,8 @@ const Verde = (() => {
   /* Para baixar: um desenho por camada, com a área que o Sicar informa. */
   const CAMPOS = [["codigo", "texto"], ["tema", "texto"], ["camada", "texto"], ["area_ha", "numero"], ["sicar_de", "texto"]];
   const itens = (cod, v, decodificar) => v.camadas.map(([k, m2, t]) => ({ pols: decodificar(t, 5), p: { codigo: cod, tema: RESERVA[k] ? "Reserva legal" : "APP", camada: RESERVA[k] || APP[k], area_ha: m2 / 1e4, sicar_de: v.carga } }));
+  /* A versão do Sicar é anterior à última mudança do contorno? Então a reserva e a APP são do desenho velho, e a conta sobre a área de hoje não vale. mudancas: [{dia, contorno}], ver Resposta.historia. */
+  const doAnterior = (mudancas, carga) => !!carga && (mudancas || []).some(m => m.contorno != null && m.dia > carga);
   const lista = l => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " e " + l.at(-1);
 
   /* A imagem pronta do Sicar para uma caixa em metros, da reserva ou da APP. Com código, só o que é daquele imóvel. */
@@ -70,6 +72,6 @@ const Verde = (() => {
       },
     };
   }
-  return { RESERVA, APP, CAMADAS, PERTO, CAMPOS, itens, buscar, historia, aviso, situacao, uniao, grupos, lista, COR, figura, pintadas, pedacos, mosaico };
+  return { RESERVA, APP, CAMADAS, PERTO, CAMPOS, itens, buscar, historia, aviso, situacao, uniao, grupos, doAnterior, lista, COR, figura, pintadas, pedacos, mosaico };
 })();
 if (typeof module !== "undefined") module.exports = Verde;

@@ -65,7 +65,7 @@ const Resposta = (() => {
     if (d.m2) achados.push(["sol", "Vegetação derrubada", `${hec(d.m2)}${d.texto ? `, ${d.texto}` : ""}.${doc ? "" : " Fica abaixo do limite que faz o banco pedir documento."}`]);
     if (r?.temas[4] > 0) achados.push(["ponto", "Terra da União", `${hec(r.temas[4])}, segundo o cadastro do CAR. Sozinho, isso não impede o crédito.`]);
     if (r?.recompor > 0 && r.recompor < 100) achados.push(["ponto", "Beira de rio ou nascente para recuperar", "Menos de 0,01 hectare, segundo o cadastro do CAR. É tão pouco que pode ser só arredondamento do desenho."]);
-    else if (r?.recompor) achados.push(["mata", "Beira de rio ou nascente para recuperar", `${hec(r.recompor)}, segundo o cadastro do CAR. O dono precisa deixar a mata voltar ali. Sozinho, isso não impede o crédito.`]);
+    else if (r?.recompor) achados.push(["mata", "Beira de rio ou nascente para recuperar", `${hec(r.recompor)}, segundo o cadastro do CAR. O dono precisa deixar a mata voltar ali. Sozinho, isso não impede o crédito.${r.mudou ? " Medido pelo Sicar antes da última mudança deste cadastro." : ""}`]);
     if (r?.beira?.[0] || r?.beira?.[1]) achados.push(["ponto", r.beira[0] ? "Um embargo encosta na divisa" : "Uma floresta pública encosta na divisa", "É uma faixa estreita, que pode ser só diferença entre dois mapas."]);
 
     const dono = [["O órgão ambiental do estado, que ainda vai analisar o cadastro.", "O dono: responder ao que o órgão ambiental pediu.", "Ninguém, por enquanto.", "Ninguém, por enquanto.", "Ninguém, por enquanto."][passo]][0], casoForte = casos.find(c => !c.fraco) || casos[0]; let s;
