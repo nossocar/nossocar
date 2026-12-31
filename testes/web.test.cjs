@@ -122,7 +122,7 @@ test("crédito rural: acha o imóvel, explica cada ponto e diz a partir de quand
   const a = { k: 10, cod: "AAAAAAAAAA" + "BBBBBBBBBB" + "CCCCCCCCCC", sit: "030", porte: "021", x: { AAAAAAAAAA: [[125000, 0, 0, 0, 0], [[0, [2020, 40000], [2021, 30000]]], 1, 0], CCCCCCCCCC: [0, [[2, [2022, 30000]]], 0, 0] } };
   const x = C.achar(a, cod("AAAAAAAAAA")), p = C.pontos(x);
   assert.deepEqual(p.map(y => [y.item, y.quando]), [[7, "agora"], [17, "2027-04-06"]]); assert.match(p[1].titulo, /7 ha/); assert.match(p[1].texto, /6,25 ha \(Amazônia\)/);
-  assert.deepEqual(C.pontos(C.achar(a, cod("BBBBBBBBBB"))).map(y => y.item), [3]);
+  assert.deepEqual(C.pontos(C.achar(a, cod("BBBBBBBBBB"))).map(y => y.item), [3, 10]);          // cancelado num arquivo que ainda não o media: diz que não mediu
   assert.equal(C.grupo(C.achar(a, cod("CCCCCCCCCC"))), "nada"); assert.equal(C.pontos(C.achar(a, cod("CCCCCCCCCC")))[0].quando, null);
   const u = { ...x, temas: [0, 0, 0, 0, 90000], prodes: [], acima: false }; assert.equal(C.grupo(u), "saber"); assert.equal(C.csv([{ codigo: u.codigo, r: u }]).split("\r\n")[1].split(";")[1], "bom saber");
   assert.equal(C.achar(a, cod("DDDDDDDDDD")), null); assert.equal(C.grupo(null), "fora");
@@ -133,7 +133,7 @@ test("crédito rural: a lista do que foi conferido mostra também o que deu não
   const C = require("../web/credito.js"), r = { codigo: "RR", sit: "AT", porte: 3, temas: [0, 0, 0, 39600, 800], prodes: [[0, [2020, 90000]]], acima: true, oficial: 0 }, l = C.conferidos(r);
   assert.deepEqual(l.map(x => x[2]), [true, true, true, true, false, null, false]); assert.equal(l[1][1], "Não"); assert.equal(l[4][1], "3,96 ha");
   assert.match(C.pontos(r).at(-1).texto, /03\/01\/2028, por ser assentamento ou comunidade/); assert.match(C.pontos({ ...r, porte: 2 }).at(-1).texto, /para este tamanho de imóvel/);
-  assert.deepEqual(C.conferidos({ ...r, sit: "CA" }).at(-1).slice(1), ["Não medimos", null]);
+  assert.deepEqual(C.conferidos({ ...r, prodes: [], acima: false, naoMedimos: true }).at(-1).slice(1), ["Não medimos", null]);
   assert.match(C.conferidos({ ...r, acima: false, prodes: [[0, [2020, 9000]]] }).at(-1)[1], /abaixo do limite/);
 });
 
@@ -180,7 +180,7 @@ test("a resposta de um imóvel diz uma coisa de cada vez, sem acusar", () => {
   r = R.montar(reg(), dado([0, [[2, [2022, 503177], [2023, 158396]]], 1, 0])); assert.equal(r.titulo, "Atenção:\nderrubada recente"); assert.match(r.resumo, /66,2 dos 100 hectares perderem.*em 2022 e 2023.*Pode ter sido autorizado/); assert.match(r.muda, /6 de abril de 2027/);
   assert.match(R.montar(reg(), dado([0, [[2, [2022, 503177]]], 1, 0], "0", "1")).muda, /1º de julho de 2027/);
   r = R.montar(reg(), dado()); assert.deepEqual([r.tom, r.titulo], ["certo", "Nenhum problema\nencontrado"]); assert.match(r.quem, /órgão ambiental/); assert.match(R.montar(reg("AT", "Analisado, em conformidade com a Lei nº 12.651/2012"), dado()).quem, /^Ninguém/);
-  r = R.montar(reg("SU", "Analisado, aguardando atendimento a notificação"), dado(null, "2")); assert.match(r.titulo, /suspenso/); r = R.montar(reg("CA", "Cancelado por decisão administrativa"), dado(null, "3")); assert.match(r.titulo, /cancelado/); assert.ok(!r.achados.some(a => /Sem embargo/.test(a[1])));      // cancelado não é medido
+  r = R.montar(reg("SU", "Analisado, aguardando atendimento a notificação"), dado(null, "2")); assert.match(r.titulo, /suspenso/); r = R.montar(reg("CA", "Cancelado por decisão administrativa"), dado(null, "3")); assert.match(r.titulo, /cancelado/); assert.ok(!r.achados.some(a => /Sem embargo/.test(a[1])));      // arquivo antigo, sem a medida do cancelado: nada de "sem embargo"
   r = R.montar(reg(), dado([[300, 0, 0, 0, 0], 0, 0, 0])); assert.equal(r.titulo, "Confira a divisa"); assert.match(r.resumo, /0,03 hectare,.*dois mapas/); r = R.montar(reg(), dado([[0, 0, 0, 0, 5e5], 0, 0, 0])); assert.equal(r.tom, "certo"); assert.ok(r.achados.some(a => a[1] === "Terra da União"));
   assert.equal(R.montar(reg(), null).tom, "neutro"); assert.deepEqual(R.curta(null), ["nao", "Não está na base publicada"]); assert.deepEqual(R.curta(dado()), ["ok", "Nada encontrado"]); assert.equal(R.curta(dado([0, 0, 0, 0, [9e5, [["A", "2020-01-01", "d", 9e5]], 5e5, 1]]))[1], "Embargo do Ibama, Floresta pública");
   /* embargo por outro motivo não trava o crédito, mas ninguém pode ler "nenhum problema" com terra embargada; vale também para cadastro novo */
@@ -245,6 +245,28 @@ test("quem mudou depois da carga do Sicar é medido por nós, com o nome da áre
   arq.x.AA[7] = 2; const v = C.achar(arq, cod("AA")); assert.match(C.pontos(v).find(p => p.item === 5).texto, /o Sicar ainda mostra zero/); assert.match(C.conferidos(v).find(l => l[0] === "Unidade de conservação")[1], /Sicar ainda não mostra/); assert.equal(C.grupo(v), "agora");
   const reg = [cod("AA"), "AT", "IRU", "Aguardando análise", "2020-01-01", null, 1e6, 1e5, null, null, "", null], l = R.linha(reg, a, { municipio: "Águas Mornas", uf: "sc", dia: "2026-12-23", analisado: true });
   assert.deepEqual([l.unidade_conservacao_ha, l.area_protegida, l.app_a_recompor_ha, l.analisado_no_mes, l.uf], [2.5, "Parque Estadual da Serra", 1.2, "sim", "SC"]); assert.ok(R.CAMPOS.every(([c]) => c in l)); assert.equal(R.linha(reg, b, { municipio: "x", uf: "sc" }).app_a_recompor_ha, null); assert.equal(new Set(R.CAMPOS.map(([c, , curto]) => curto || c.slice(0, 10))).size, R.CAMPOS.length);
+});
+
+/* Caso real de 31/12/2026, em Brasília: um cadastro cancelado com 9,2 ha embargados respondia "Não" em tudo. O embargo é da terra, não do papel. */
+test("cadastro cancelado mostra o embargo da terra, e o que não foi medido nunca vira não", () => {
+  const C = require("../web/credito.js"), R = require("../web/resposta.js"), cod = "DF-5300108-" + "A".repeat(32), base = { ibge: "5300108", k: 4, cod: "AAAA", sit: "3", porte: "3", x: {}, ibama: "2026-12-31", medido: true, app: true, cego: 16, areas: [["uc", "Parque Nacional de Brasília", "Parque"]] };
+  const le = (ca, mais) => C.achar({ ...base, ca, ...mais }, cod), reg = [cod, "CA", "IRU", "Cancelado por decisão administrativa", "2020-01-01", null, 1e9, 1e6, null, 1e9, ""], linhas = r => Object.fromEntries(C.conferidos(r).map(([a, b, ok]) => [a, [b, ok]])), termos = [["707859-E", "2017-02-22", "", 39984], ["463314-C", "2009-04-02", "", 31092]];
+  let r = le({ AAAA: [[0, 4e8, 0], [[2, [2021, 582478]]], 1, 0, [91983, termos, 0, 2], [[0, 4e8]]] }), s = R.montar(reg, r), l = linhas(r);
+  assert.equal(s.titulo, "Cadastro cancelado,\nterra embargada"); assert.equal(s.tom, "atencao"); assert.match(s.resumo, /o embargo é da terra e continua\. O Ibama embargou 9,2 hectares da propriedade, com 2 embargos desde abril de 2009/); assert.match(s.muda, /fazer outro cadastro não tira o embargo/); assert.match(s.quem, /707859-E e 463314-C.*órgão ambiental do estado/);
+  assert.deepEqual(s.achados[0], ["brasa", "2 embargos do Ibama", "9,2 dos 100.000 hectares. Continua valendo, mesmo com o cadastro cancelado."]); assert.ok(s.achados.some(a => a[1] === "Cadastro cancelado")); assert.deepEqual(R.curta(r), ["brasa", "Cadastro cancelado, Embargo do Ibama, Unidade de conservação, Derrubada depois de 2019"]);
+  assert.deepEqual(l["Embargo na lista do Ibama"], ["2 termos, 9,2 ha", false]); assert.deepEqual(l["Área embargada, no Sicar"], ["O Sicar não informa", null]); assert.deepEqual(l["Terras da União"], ["O Sicar não informa", null]); assert.deepEqual(l["Terra indígena"], ["Não", true]); assert.deepEqual(l["Unidade de conservação"], ["40.000 ha, Parque Nacional de Brasília", false]); assert.match(l["Derrubada depois de julho de 2019"][0], /58,2 ha/);
+  assert.equal(C.origem("Terra indígena", {}, r), "NossoCAR, com o mapa oficial"); assert.doesNotMatch(C.pontos(r).find(p => p.item === 5).texto, /ainda não recalculou/); const d = R.linha(reg, r, { municipio: "Brasília", uf: "df" }); assert.deepEqual([d.embargo_ibama_ha, d.terra_indigena_ha, d.terra_da_uniao_ha], [9.1983, 0, null]);
+  /* embargo por outro motivo também é da terra */
+  r = le({ AAAA: [0, 0, 0, 0, [325000, [["XYZ9", "2021-03-02", "o", 325000]], 0, 1]] }); s = R.montar(reg, r); assert.equal(s.titulo, "Cadastro cancelado,\nterra embargada"); assert.match(s.resumo, /por um motivo que não é desmatamento em março de 2021/); assert.equal(R.curta(r)[1], "Cadastro cancelado, Embargo do Ibama");
+  /* só um ponto */
+  r = le({ AAAA: [0, 0, 0, 0, [0, [], 0, 0, 0, 0, [["P1", "2020-01-02", "d"]]]] }); s = R.montar(reg, r); assert.equal(s.titulo, "Cadastro cancelado,\npode ter embargo"); assert.match(s.quem, /termo P1/);
+  /* medido e sem nada */
+  r = le({}); s = R.montar(reg, r); assert.equal(s.titulo, "Atenção:\ncadastro cancelado"); assert.match(s.resumo, /Medimos a terra mesmo assim: não há embargo do Ibama desenhado nela.*cerca de 16 em cada 100/); assert.deepEqual(s.achados.filter(a => a[0] === "ok").map(a => a[1]), ["Sem embargo do Ibama", "Sem derrubada depois de julho de 2019", "Fora de terra indígena, quilombo e área de proteção"]); assert.deepEqual(linhas(r)["Embargo na lista do Ibama"], ["Não", true]);
+  /* não medido: por falta de desenho, ou porque o arquivo é de antes desta regra */
+  for (const q of [le({}, { sem: ["AAAA"] }), le(undefined)]) { s = R.montar(reg, q); assert.match(s.resumo, /Não deu para medir.*Se houver embargo nesta terra, ele continua valendo/); assert.ok(!s.achados.some(a => a[0] === "ok")); assert.deepEqual(C.conferidos(q).filter(x => x[1] === "Não"), []); assert.deepEqual(C.conferidos(q).filter(x => x[2] === true), []); const v = R.linha(reg, q, { municipio: "x", uf: "df" }); assert.ok(["embargo_ibama_ha", "derrubada_apos_2019_ha", "terra_indigena_ha", "unidade_conservacao_ha", "quilombo_ha", "floresta_publica_ha", "terra_da_uniao_ha"].every(k => v[k] === null)) }
+  assert.match(R.montar(reg, null).resumo, /Se houver embargo nesta terra, ele continua valendo/);
+  /* o cadastro que vale, mas sem desenho que sirva, também não ganha "nenhum problema" */
+  const ativo = ["AT", "Aguardando análise"], vivo = C.achar({ ...base, sit: "0", ca: {}, sem: ["AAAA"] }, cod); s = R.montar([cod, ativo[0], "IRU", ativo[1], "2020-01-01", null, 1e6, 1e5, null, null, ""], vivo); assert.deepEqual([s.tom, s.titulo], ["aviso", "Não deu\npara medir"]); assert.ok(!s.achados.some(a => /Sem embargo|Sem derrubada/.test(a[1]))); assert.equal(C.grupo(vivo), "saber"); assert.equal(R.curta(vivo)[1], "Embargo não medido"); assert.deepEqual(linhas(vivo)["Embargo na lista do Ibama"], ["Não medimos", null]);
 });
 
 test("analisados: só conta a mudança publicada dentro da janela", () => {

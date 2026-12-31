@@ -86,19 +86,19 @@ def pontos_internos(pols, n=5):
             for x, y in [(x0 + (x1 - x0) * (i + .5) / n, y0 + (y1 - y0) * (j + .5) / n)] if contem(pols, x, y)]
 
 
-def linhas(aneis, y0, passo, n):
-    """Onde cada linha horizontal cruza os contornos, já em pares de entrada e saída."""
-    r = [[] for _ in range(n)]
+def linhas(aneis, y0, passo, n, de=0):
+    """Onde cada linha horizontal cruza os contornos, já em pares de entrada e saída. Só as linhas de `de` a `n`."""
+    r = [[] for _ in range(n - de)]
     for anel in aneis:
         xa, ya = anel[0]
         for xb, yb in anel[1:]:
             if ya != yb:
                 (x1, y1, x2, y2) = (xa, ya, xb, yb) if ya < yb else (xb, yb, xa, ya)
-                a, b = max(0, math.ceil((y1 - y0) / passo - .5)), min(n, math.ceil((y2 - y0) / passo - .5))
+                a, b = max(de, math.ceil((y1 - y0) / passo - .5)), min(n, math.ceil((y2 - y0) / passo - .5))
                 if a < b:
                     m = (x2 - x1) / (y2 - y1)
                     x = x1 + (y0 + (a + .5) * passo - y1) * m
-                    for k in range(a, b):
+                    for k in range(a - de, b - de):
                         r[k].append(x)
                         x += m * passo
             xa, ya = xb, yb

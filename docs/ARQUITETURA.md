@@ -141,6 +141,22 @@ Dois mapas feitos por órgãos diferentes não coincidem na linha da divisa. Uma
 0,1 ha nem mais de 1 ha) e entrar mais de 60 m, a mesma faixa da nota técnica do INPE. Conta sempre se metade do embargo, ou metade do imóvel,
 estiver na sobreposição. O que passa de 0,1 ha e só encosta fica registrado à parte e aparece como aviso. Quando dois termos cobrem o mesmo lugar, a área é somada uma vez só.
 
+A medida é feita em faixas de uns 12 m, também no imóvel de 50 km de altura. Até 31/12/2026 havia um teto de 240 faixas por imóvel, e um embargo
+pequeno podia passar entre duas delas: em Mato Grosso, 13 imóveis em 207 mil mudaram de resposta com a correção.
+
+### Cadastro cancelado
+
+O embargo é da terra, não do cadastro: ele continua valendo quando o cadastro é cancelado, e outro cadastro no mesmo lugar não o tira. Por isso a terra do
+cadastro cancelado é medida como a dos outros (embargo, floresta pública, áreas protegidas e derrubada), e a ficha diz as duas coisas no título.
+
+- O resultado fica em `ca`, no arquivo do município, separado de `x`. Os totais do estado continuam contando só quem vale; os cancelados têm a conta
+  deles em `total.cancelados`: todos, os que deu para medir, com embargo, só com um ponto, com derrubada acima do limite e em área protegida.
+- O Sicar não publica os cruzamentos de quase nenhum cancelado. As áreas protegidas saem da nossa medida, com os mapas oficiais; em terras da União e no embargo
+  marcado pelo Sicar, a ficha diz que o Sicar não informa.
+- `sem` lista os imóveis, em qualquer situação, sem um desenho que sirva para a conta. A ficha diz "Não medimos", e os arquivos vêm com o campo vazio.
+
+**Falta de medida nunca vira "não".** Um "não" só aparece quando alguém mediu e não achou.
+
 ## Módulos fiscais em assentamentos
 
 Em assentamentos, o Sicar costuma informar os módulos do lote médio de uma família, não os da área toda: um de 43.560 ha em Boa Vista (RR) consta

@@ -17,6 +17,12 @@ const Credito = (() => {
   /* O Sicar refaz os cruzamentos de tempos em tempos. Quem entrou ou mudou depois disso é medido aqui, no contorno de hoje e com os mesmos mapas
      (medimos); sem os mapas, fica dito que falta conferir (semTemas). */
   const SIGLAS = ["ti", "uc", "qui"], sicarViu = (arq, alvo) => { const novo = !!arq.novos?.includes(alvo); return { semTemas: novo && !arq.medido, medimos: novo && !!arq.medido, mudou: novo, semApp: novo || !arq.app } };
+  /* Cadastro cancelado: a terra continua lá, com o embargo e a derrubada dela, e é medida aqui como a dos outros (arq.ca). Os cruzamentos do Sicar
+     quase nunca existem para ele (semSicar). Quem não tem desenho que sirva não foi medido por ninguém (naoMedimos). Falta de medida nunca vira "não". */
+  function leitura(arq, alvo, sit) {
+    const ca = sit === "CA", naoMedimos = !!arq.sem?.includes(alvo) || ca && !arq.ca, x = (ca && !naoMedimos ? arq.ca : arq.x)[alvo] || [0, 0, 0, 0], v = sicarViu(arq, alvo);
+    return [x, { ...v, naoMedimos, semSicar: ca && !(x[0]?.length > 3), ...(ca ? { semTemas: !naoMedimos && !arq.medido, medimos: !naoMedimos && !!arq.medido, mudou: false, semApp: true } : naoMedimos ? { semTemas: v.mudou, medimos: false } : {}) }];
+  }
   /* os nomes das áreas de um tema, como "Parque Estadual da Serra do Tabuleiro e mais 1" */
   const nomes = (r, i) => { const l = [...new Set((r.areas || []).filter(a => a.tema === i && a.nome).map(a => a.nome))]; return l.length > 2 ? `${l[0]} e mais ${l.length - 1}` : l.join(" e ") };
 
@@ -25,7 +31,7 @@ const Credito = (() => {
     const alvo = cod.slice(11, 11 + arq.k); let a = 0, b = arq.cod.length / arq.k - 1;
     while (a <= b) {
       const m = a + b >> 1, v = arq.cod.substr(m * arq.k, arq.k);
-      if (v === alvo) { const x = arq.x[alvo] || [0, 0, 0, 0], e = x[4]; return { ibama: arq.ibama || null, ...sicarViu(arq, alvo), areas: (x[5] || []).map(([k, m2]) => ({ tema: SIGLAS.indexOf(arq.areas[k][0]), nome: arq.areas[k][1], tipo: arq.areas[k][2], m2 })), recompor: Math.max(0, x[6] || 0), ...(x[6] < 0 ? { semApp: true } : {}), alem: x[7] || 0, embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], pontos: (e?.[6] || []).map(([termo, dia, tipo]) => ({ termo, dia, tipo })), cego: arq.cego ?? null, codigo: cod, sit: "AT PE SU CA".split(" ")[arq.sit[m]], porte: +arq.porte[m], temas: x[0] || [0, 0, 0, 0, 0], prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
+      if (v === alvo) { const sit = "AT PE SU CA".split(" ")[arq.sit[m]], [x, visto] = leitura(arq, alvo, sit), e = x[4]; return { ibama: arq.ibama || null, ...visto, areas: (x[5] || []).map(([k, m2]) => ({ tema: SIGLAS.indexOf(arq.areas[k][0]), nome: arq.areas[k][1], tipo: arq.areas[k][2], m2 })), recompor: Math.max(0, x[6] || 0), ...(x[6] < 0 ? { semApp: true } : {}), alem: x[7] || 0, embargo: e?.[3] ? { m2: e[0], n: e[3], termos: e[1].map(([termo, dia, tipo, m2]) => ({ termo, dia, tipo, m2 })) } : null, floresta: e?.[2] || 0, beira: [e?.[4] || 0, e?.[5] || 0], pontos: (e?.[6] || []).map(([termo, dia, tipo]) => ({ termo, dia, tipo })), cego: arq.cego ?? null, codigo: cod, sit, porte: +arq.porte[m], temas: [0, 1, 2, 3, 4].map(i => x[0]?.[i] || 0), prodes: x[1] || [], acima: !!x[2], oficial: x[3] } }
       v < alvo ? a = m + 1 : b = m - 1;
     }
     return null;
@@ -34,7 +40,8 @@ const Credito = (() => {
   /* Tudo o que o banco olharia neste imóvel. quando: "agora", a data em que a regra passa a valer, ou "saber": sozinho não impede nada. */
   function pontos(r) {
     const p = [];
-    if (r.sit === "CA" || r.sit === "SU") p.push({ item: 3, quando: "agora", titulo: r.sit === "CA" ? "Cadastro cancelado" : "Cadastro suspenso", texto: "A regra veda o crédito enquanto o cadastro estiver assim." });
+    if (r.sit === "CA" || r.sit === "SU") p.push({ item: 3, quando: "agora", titulo: r.sit === "CA" ? "Cadastro cancelado" : "Cadastro suspenso", texto: "A regra veda o crédito enquanto o cadastro estiver assim." + (r.sit === "CA" && r.embargo ? " O embargo é da terra e continua: não some com o cadastro." : "") });
+    if (r.naoMedimos) p.push({ item: 10, quando: "saber", titulo: "Embargo e derrubada não medidos", texto: "Não deu para fazer esta conta no contorno deste cadastro. Confira no Ibama, pelo CPF ou CNPJ." });
     const pouco = v => v < 1000 ? " Aqui o toque é menor que 0,1 ha e pode ser só encontro de limites." : "";
     if (r.embargo) {
       const { m2, n, termos } = r.embargo, so = termos.every(t => t.tipo === "o");
@@ -46,7 +53,7 @@ const Credito = (() => {
     if (r.beira?.[1]) p.push({ item: 14, quando: "saber", m2: r.beira[1], titulo: `Uma floresta pública encosta na divisa: ${ha(r.beira[1])}`, texto: "É uma faixa estreita ou pequena, que pode ser só diferença entre dois mapas. O banco pode perguntar." });
     if (r.floresta) p.push({ item: 14, quando: "agora", m2: r.floresta, titulo: `Floresta pública sem destinação: ${ha(r.floresta)}`, texto: `A regra veda o crédito. Há exceção para imóvel com título de propriedade${r.porte ? " e para imóvel de até 15 módulos, se a área financiada ficar fora da floresta" : ""}, sempre com a vegetação mantida.` });
     r.temas.forEach((v, i) => { if (!(v > 0) || i !== 3 || !r.ibama) return; if (!r.embargo && !r.beira?.[0]) p.push({ item: 10, quando: "agora", m2: v, titulo: `Área embargada, só no Sicar: ${ha(v)}`, texto: "Não achamos este embargo entre os vigentes com desenho na lista do Ibama. Ele pode ser de outro órgão, já ter caído ou estar lá sem o desenho. Vale confirmar no Ibama." + pouco(v) }) });
-    r.temas.forEach((v, i) => v > 0 && !(i === 3 && r.ibama) && p.push({ item: TEMAS[i][1], quando: i === 4 ? "saber" : "agora", titulo: `${TEMAS[i][0]}: ${ha(v)}`, texto: (i === 4 && r.ibama ? `Sozinha, não impede o crédito. A regra só veda floresta pública sem destinação${r.floresta ? ", que aparece em outro ponto desta lista." : r.beira?.[1] ? ", e a mais próxima só encosta na divisa." : ", e este imóvel não cai em nenhuma."}` : TEMAS[i][2]) + (i < 3 && nomes(r, i) ? ` É ${nomes(r, i)}.` : "") + (i < 3 && r.medimos ? " Medido pelo NossoCAR com o mapa oficial: o Sicar ainda não recalculou este imóvel." : i < 3 && r.alem >> i & 1 ? " Está no mapa oficial, medido pelo NossoCAR, mas o Sicar ainda mostra zero neste cadastro." : "") + pouco(v), m2: v }));
+    r.temas.forEach((v, i) => v > 0 && !(i === 3 && r.ibama) && p.push({ item: TEMAS[i][1], quando: i === 4 ? "saber" : "agora", titulo: `${TEMAS[i][0]}: ${ha(v)}`, texto: (i === 4 && r.ibama ? `Sozinha, não impede o crédito. A regra só veda floresta pública sem destinação${r.floresta ? ", que aparece em outro ponto desta lista." : r.beira?.[1] ? ", e a mais próxima só encosta na divisa." : ", e este imóvel não cai em nenhuma."}` : TEMAS[i][2]) + (i < 3 && nomes(r, i) ? ` É ${nomes(r, i)}.` : "") + (i < 3 && r.medimos ? ` Medido pelo NossoCAR com o mapa oficial: o Sicar ${r.sit === "CA" ? "não informa isso neste cadastro" : "ainda não recalculou este imóvel"}.` : i < 3 && r.alem >> i & 1 ? " Está no mapa oficial, medido pelo NossoCAR, mas o Sicar ainda mostra zero neste cadastro." : "") + pouco(v), m2: v }));
     if (r.acima || r.oficial) {
       const somas = r.prodes.map(([b, ...a]) => [b, a.reduce((s, x) => s + x[1], 0)]).filter(([b, v]) => v > LIMITE[BIOMAS[b]]), v = Math.max(r.oficial, r.prodes.reduce((s, [, ...a]) => s + a.reduce((t, x) => t + x[1], 0), 0)), anos = r.prodes.flatMap(([, ...a]) => a.map(x => x[0]));
       p.push({ item: 17, quando: PRAZOS[r.porte][1], m2: v, titulo: `Vegetação derrubada depois de julho de 2019: ${ha(v)}`,
@@ -61,13 +68,13 @@ const Credito = (() => {
   function conferidos(r) {
     const s = v => v > 0 ? ha(v) : "Não", l = [["Cadastro valendo", r.sit === "CA" ? "Não, cancelado" : r.sit === "SU" ? "Não, suspenso" : "Sim", r.sit !== "CA" && r.sit !== "SU"]];
     TEMAS.forEach(([n], i) => {
-      if (i === 3 && r.ibama) l.push(["Embargo na lista do Ibama", r.embargo ? `${r.embargo.n} ${r.embargo.n > 1 ? "termos" : "termo"}, ${ha(r.embargo.m2)}` : r.sit === "CA" ? "Não medimos" : r.beira?.[0] ? "Só encosta na divisa" : r.pontos?.length ? "Só um ponto, sem a área" : "Não", r.embargo ? false : r.sit === "CA" || r.beira?.[0] || r.pontos?.length ? null : true]);
-      const falta = r.semTemas && !(r.temas[i] > 0);         // entrou ou mudou depois da última leitura destes cruzamentos no Sicar
-      l.push([n + (i === 3 ? ", no Sicar" : ""), falta ? "Ainda não conferido" : s(r.temas[i]) + (r.temas[i] > 0 && i < 3 && nomes(r, i) ? `, ${nomes(r, i)}` : "") + (r.alem >> i & 1 ? " (o Sicar ainda não mostra)" : ""), falta ? null : !(r.temas[i] > 0) || i === 4 && null]);
-      if (i === 3 && r.ibama) l.push(["Floresta pública sem destinação", r.sit === "CA" ? "Não medimos" : r.beira?.[1] ? "Só encosta na divisa" : s(r.floresta), r.sit === "CA" || r.beira?.[1] ? null : !r.floresta]);
+      if (i === 3 && r.ibama) l.push(["Embargo na lista do Ibama", r.embargo ? `${r.embargo.n} ${r.embargo.n > 1 ? "termos" : "termo"}, ${ha(r.embargo.m2)}` : r.naoMedimos ? "Não medimos" : r.beira?.[0] ? "Só encosta na divisa" : r.pontos?.length ? "Só um ponto, sem a área" : "Não", r.embargo ? false : r.naoMedimos || r.beira?.[0] || r.pontos?.length ? null : true]);
+      const sem = r.temas[i] > 0 ? "" : i > 2 && r.semSicar ? "O Sicar não informa" : r.naoMedimos && r.sit === "CA" ? "Não medimos" : r.semTemas ? "Ainda não conferido" : "";         // semTemas: entrou ou mudou depois da última leitura destes cruzamentos no Sicar
+      l.push([n + (i === 3 ? ", no Sicar" : ""), sem || s(r.temas[i]) + (r.temas[i] > 0 && i < 3 && nomes(r, i) ? `, ${nomes(r, i)}` : "") + (r.alem >> i & 1 ? " (o Sicar ainda não mostra)" : ""), sem ? null : !(r.temas[i] > 0) || i === 4 && null]);
+      if (i === 3 && r.ibama) l.push(["Floresta pública sem destinação", r.naoMedimos ? "Não medimos" : r.beira?.[1] ? "Só encosta na divisa" : s(r.floresta), r.naoMedimos || r.beira?.[1] ? null : !r.floresta]);
     });
     const v = Math.max(r.oficial || 0, r.prodes.reduce((t, [, ...a]) => t + a.reduce((u, x) => u + x[1], 0), 0));
-    l.push(["Derrubada depois de julho de 2019", r.sit === "CA" ? "Não medimos" : v ? ha(v) + (r.acima || r.oficial ? "" : ", abaixo do limite") : "Não", r.sit === "CA" ? null : !(r.acima || r.oficial)]);
+    l.push(["Derrubada depois de julho de 2019", v ? ha(v) + (r.acima || r.oficial ? "" : ", abaixo do limite") : r.naoMedimos ? "Não medimos" : "Não", r.naoMedimos && !v ? null : !(r.acima || r.oficial)]);
     if (r.recompor || r.semApp === false && r.sit !== "CA") l.push(["Beira de rio ou nascente a recuperar", r.recompor ? ha(r.recompor) + (r.mudou ? ", antes da última mudança do cadastro" : "") : "Não, no cálculo do Sicar", r.recompor ? null : true]);
     return l;
   }
@@ -76,10 +83,12 @@ const Credito = (() => {
     const p = r ? pontos(r).filter(x => x.quando) : [], d = p.find(x => /^\d/.test(x.quando));
     return [codigo, { fora: "não está na base", agora: "conferir agora", documento: "vai precisar de documento", saber: "bom saber", nada: "nada consta" }[grupo(r)], p.map(x => x.item).join(", "), p.map(x => x.titulo).concat(r?.semTemas ? "Terra indígena, quilombo e unidade de conservação ainda não conferidos" : []).join(" | "), d ? dia(d.quando) : "", r?.recompor ? (r.recompor / 1e4).toFixed(4).replace(".", ",") : ""].join(";");
   })).join("\r\n");
-  /* De onde vem cada fato, com a data daquela fonte. F: { lido, base, ibama, sicar, florestas, inpe }; a data que falta não é inventada. */
-  function origem(t, F) {
+  /* De onde vem cada fato, com a data daquela fonte. F: { lido, base, ibama, sicar, florestas, inpe }; a data que falta não é inventada.
+     r: o imóvel, para dizer quando a medida é nossa e não do Sicar. */
+  function origem(t, F, r) {
     const d = (nome, v, liga = "de") => nome + (v ? /^\d{4}-\d\d-\d\d/.test(v) ? `, ${liga} ${dia(v)}` : `, ${liga} ${v}` : "");
     if (/florestas? públicas?/i.test(t)) return d("Serviço Florestal Brasileiro, cadastro", F.florestas).replace("cadastro, de", "cadastro de");
+    if (r?.medimos && /erra indígena|nidade de conservação|erritório quilombola|quilombo/.test(t)) return "NossoCAR, com o mapa oficial";
     if (/errubada/.test(t)) return d("Inpe, lista", F.inpe).replace("lista, de", "lista de");
     if (/no Sicar|cadastro do CAR|erra indígena|nidade de conservação|erritório quilombola|quilombo|erras? da União|Beira de rio/.test(t)) return d("Sicar, cruzamento", F.sicar).replace("cruzamento, de", "cruzamento de");
     if (/embargo/i.test(t)) return d("Ibama, lista", F.ibama).replace("lista, de", "lista de");

@@ -222,7 +222,8 @@ Preços consultados em 23/12/2026: [R2](https://developers.cloudflare.com/r2/pri
   acervo próprio, para baixar tudo de uma vez, ainda está crescendo. Um cadastro mais novo que a última recarga da Consulta Pública fica sem esses desenhos até a próxima.
   Quando há mais de um tipo de APP, a área total é medida nos pontos da tela, com erro de cerca de 1%, porque o Sicar soma os tipos em separado e eles se cobrem.
 - **Crédito rural mostra fatos, não decide.** Cada item tem exceções. Ficam de fora a lista de trabalho escravo, que é por pessoa, e os
-  embargos que o Ibama registrou sem dizer onde. Quando há só um ponto, sem a área, a ficha avisa e manda conferir. Na Amazônia, 2026 cobre só as áreas prioritárias que o
+  embargos que o Ibama registrou sem dizer onde. Quando há só um ponto, sem a área, a ficha avisa e manda conferir. O embargo aparece também no cadastro cancelado, porque ele é
+  da terra. Na Amazônia, 2026 cobre só as áreas prioritárias que o
   INPE já publicou. Acima de 15 módulos, a lista oficial prevalece.
 - **Tamanho.** O GitHub Pages aceita até 1 GB por site e cerca de 100 GB de tráfego por mês. Por isso o país fica dividido
   em cinco sites de dados. Uso oficial com muito acesso pede armazenamento de objetos com CDN; os arquivos são os mesmos.

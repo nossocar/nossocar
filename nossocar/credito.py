@@ -55,6 +55,15 @@ def desenho_de(r):
     return _ultimo[1]
 
 
+def mede(r):
+    """O desenho serve para a conta? Sem desenho, ou com ele fora do Brasil, ninguém sabe se há embargo ali: a ficha diz que não mediu, nunca "não"."""
+    p = desenho_de(r)
+    if not p:
+        return False
+    a, b, c, d = geo.limites(p)
+    return geo.BRASIL[0] <= a and geo.BRASIL[1] <= b and c <= geo.BRASIL[2] and d <= geo.BRASIL[3]
+
+
 def classe(tipo, mod):
     """Posição em PRAZOS: quando o item 17 passa a valer para este imóvel."""
     return 3 if tipo in ("AST", "PCT") else 0 if (mod or 0) > 150000 else 1 if (mod or 0) > 40000 else 2
@@ -239,6 +248,7 @@ def abrir_restricoes(pasta, caixa=None):
 
 def coberto(aneis, cx, ind, serve=None):
     """Quanto do imóvel cai nas peças do índice: {chave: [m², trechos mais largos]} e o m² sem contar duas vezes o que se repete.
+    Mede em faixas de uns 12 m, também no imóvel de 50 km de altura: com faixas mais largas, um embargo pequeno passa entre duas delas.
     serve: só as peças com estas chaves."""
     pecas = {}
     for i in range(math.floor(cx[0] / LADO), math.floor(cx[2] / LADO) + 1):
@@ -249,14 +259,15 @@ def coberto(aneis, cx, ind, serve=None):
                     pecas[id(p)] = p
     if not pecas or cx[3] <= cx[1]:
         return {}, 0
-    n = max(24, min(240, math.ceil((cx[3] - cx[1]) * 111000 / 12)))
+    n = max(24, math.ceil((cx[3] - cx[1]) * 111000 / 12))
     passo = (cx[3] - cx[1]) / n
     imovel = linhas(aneis, cx[1], passo, n)
     por, total, trechos = {}, 0.0, [[] for _ in range(n)]
     largura = [0.0] * n
-    for chave, _, p in pecas.values():
+    for chave, c, p in pecas.values():
         m, largos = 0.0, []
-        for k, d in enumerate(linhas(p, cx[1], passo, n)):
+        de, ate = max(0, math.floor((c[1] - cx[1]) / passo) - 1), min(n, math.ceil((c[3] - cx[1]) / passo) + 1)
+        for k, d in enumerate(linhas(p, cx[1], passo, ate, de), de):
             u = imovel[k]
             if not d or not u:
                 continue
@@ -278,6 +289,8 @@ def coberto(aneis, cx, ind, serve=None):
             x[0] += m
             x[1] = sorted(x[1] + largos, reverse=True)[:12]
     for k, t in enumerate(trechos):
+        if not t:
+            continue
         t.sort()
         fim = -999.0
         soma = 0.0
@@ -435,9 +448,34 @@ def acima(soma):
     return any(sum(a.values()) > LIMITE[ORDEM[b]] for b, a in soma.items())
 
 
+def uma_vez(tema, medida, area):
+    """O Sicar soma as áreas do mesmo tema: a terra que está num parque e numa área de proteção ao mesmo tempo entra duas vezes. Aqui ela conta uma.
+    E nenhum tema cobre mais terra do que o imóvel tem: quando o número é maior, o Sicar mediu outro contorno, e vale a nossa conta."""
+    return [*(u if u is not None and v > u + MINIMO else m if v > area + MINIMO else v for v, m, u in zip(tema, medida[0], medida[3])), *tema[3:]]
+
+
+def cancelado(r, recompor, t, nome_de):
+    """O cadastro foi cancelado, mas a terra continua lá, com o embargo e a derrubada dela. Mede o mesmo que nos outros e devolve a linha do imóvel,
+    ou None se nada apareceu. As áreas protegidas são sempre as medidas aqui. O Sicar não publica os cruzamentos de quase nenhum cancelado: sem
+    eles, os temas são três, e não cinco, e a ficha diz que o Sicar não informa o resto. As somas ficam em `cancelados`, fora das de quem vale."""
+    c, s = r[COD], imovel(r)
+    tema, medida, (rest, _) = _temas.get(c), protege(r) if _prot else None, restringe(r)
+    if medida:
+        tema = [*uma_vez([v if v >= 100 else 0 for v in medida[0]], medida, max(r[AREA] or 0, r[DESENHO] or 0)), *(tema or ())[3:]]
+    prot = [[nome_de(k), v] for k, v in medida[1] if tema[SIGLAS.index(_area[k][0])] > 0] if medida else []
+    lim, oficial = acima(s), sum(sum(a.values()) for a in da_lista(c, r[AREA]).values())
+    for i, v in enumerate((True, bool(rest and rest[3]), bool(rest and len(rest) > 6 and not rest[3]), bool(lim or oficial), bool(tema and any(tema[:3])))):
+        t["cancelados"][i + 1] += v
+    linha = [tema if tema and any(tema) else 0, [[b, *[[a, v] for a, v in y.items()]] for b, y in s.items()] or 0, int(lim), oficial, rest or 0, prot or 0, recompor]
+    while len(linha) > 4 and not linha[-1]:
+        linha.pop()
+    return linha if any(linha) else None
+
+
 def municipio(tarefa):
     """Um arquivo por município, com todos os imóveis: quem não tem nada também aparece, para a resposta "nada consta" ter prova.
-    Cada código entra só com o começo (`k` letras, o bastante para não se repetir no município): o arquivo fica pequeno."""
+    Cada código entra só com o começo (`k` letras, o bastante para não se repetir no município): o arquivo fica pequeno.
+    `ca` traz o que há nos cadastros cancelados, na mesma forma de `x`; `sem`, quem não tem desenho que sirva, e por isso não foi medido."""
     ibge, v1 = tarefa
     regs = sorted(ler_particoes(os.path.join(v1, "imoveis", ibge)).items())
     n = 10
@@ -450,13 +488,21 @@ def municipio(tarefa):
          "restricoes": [0] * 8,
          # imóveis com um embargo que é só um ponto; e os que não têm nenhum embargo desenhado
          "pontos": [0, 0],
+         # cadastros cancelados; destes, os que deu para medir, com embargo, só com um ponto de embargo, com derrubada acima do limite e em área protegida
+         "cancelados": [0] * 6,
          # nossa medida contra a do Sicar, por tema: os dois acham, só o Sicar, só nós; e quantos valem pela nossa medida
          "prova": [[0] * 3 for _ in SIGLAS], "divergem": [], "nossa": 0, "alem": [0, 0, 0], "recompor": [0, 0], "onde": set()}
     # Quem entrou na base ou mudou de contorno depois da recarga dos cruzamentos do Sicar ainda não foi conferido por ele.
     ph = os.path.join(v1, "historico", ibge + ".json")
     hist = json.load(open(ph, encoding="utf-8")) if _depois and os.path.exists(ph) else []
     mexeu = {e[1] for e in hist if e[0] in _depois and e[2] in ("novo", "area", "desenho")}
-    novos, onde, areas = [], {}, []
+    novos, onde, areas, ca, sem = [], {}, [], {}, []
+
+    def nome_de(k):
+        if k not in onde:
+            onde[k] = len(areas)
+            areas.append(_area[k][:3])
+        return onde[k]
     for c, r in regs:
         q, tema, vale = classe(r[TIPO], r[MOD]), _temas.get(c), r[SIT] != "CA"
         alem, fresco, prot, recompor = 0, c in mexeu or bool(_carga) and max(r[ATU] or "", r[CRI] or "") >= _carga, [], _rec.get(c, 0)
@@ -488,17 +534,16 @@ def municipio(tarefa):
                     tema[i] = medida[0][i]
                     alem |= 1 << i
                     t["alem"][i] += 1
-        # O Sicar soma as áreas do mesmo tema: a terra que está num parque e numa área de proteção ao mesmo tempo entra duas vezes. Aqui ela conta uma.
-        # E nenhum tema cobre mais terra do que o imóvel tem: quando o número é maior, o Sicar mediu outro contorno, e vale a nossa conta.
         if medida and tema:
-            tema = [*(u if u is not None and v > u + MINIMO else m if v > max(r[AREA], r[DESENHO] or 0) + MINIMO else v for v, m, u in zip(tema, medida[0], medida[3])), *tema[3:]]
+            tema = uma_vez(tema, medida, max(r[AREA], r[DESENHO] or 0))
         if medida and medida[1]:
-            for k, v in medida[1]:
-                if tema and tema[SIGLAS.index(_area[k][0])] > 0:
-                    if k not in onde:
-                        onde[k] = len(areas)
-                        areas.append(_area[k][:3])
-                    prot.append([onde[k], v])
+            prot += [[nome_de(k), v] for k, v in medida[1] if tema and tema[SIGLAS.index(_area[k][0])] > 0]
+        if not mede(r):
+            sem.append(c[11:11 + n])
+        if not vale:
+            t["cancelados"][0] += 1
+            if mede(r) and (linha := cancelado(r, recompor, t, nome_de)):
+                ca[c[11:11 + n]] = linha
         if recompor > 0 and vale:
             t["recompor"][0] += 1
             t["recompor"][1] += recompor
@@ -541,7 +586,7 @@ def municipio(tarefa):
             t["acima"][q] += 1
             t["acima_m2"][q] += max(nosso, oficial)
     t["sem_temas"] = len(novos)
-    txt = json.dumps({"ibge": ibge, "k": n, **({"cego": _cego} if _cego is not None else {}), **({"novos": [c[11:11 + n] for c in novos]} if novos else {}), **({"areas": areas} if areas else {}), "cod": "".join(c[11:11 + n] for c, _ in regs), "sit": "".join(sit), "porte": "".join(cls), "x": x},
+    txt = json.dumps({"ibge": ibge, "k": n, **({"cego": _cego} if _cego is not None else {}), **({"novos": [c[11:11 + n] for c in novos]} if novos else {}), **({"areas": areas} if areas else {}), "ca": ca, **({"sem": sem} if sem else {}), "cod": "".join(c[11:11 + n] for c, _ in regs), "sit": "".join(sit), "porte": "".join(cls), "x": x},
                      ensure_ascii=False, separators=(",", ":")) + "\n"
     gravar(os.path.join(v1, "credito", ibge + ".json"), txt)
     return ibge, sha(txt), t
@@ -652,7 +697,7 @@ def cruzar(pasta, prodes, temas, lista, processos=None, extra=None, restricoes=N
          "fontes": {"prodes": digest(prodes), "prodes_amazonia": digest(extra) if extra else None, "sicar": [dia_temas, digest(temas)], "lista_inpe": [dia_lista, digest(lista)],
                     **({"ibama": [fr["embargos"]["data"], fr["embargos"]["sha256"]], "florestas": [fr["florestas"]["versao"], fr["florestas"]["sha256"]]} if fr else {}),
                     **({"protegidas": digest(protegidas)} if protegidas else {}), **({"recompor": digest(recompor)} if recompor else {})},
-         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), "sem_temas": sum(res[i][1]["sem_temas"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}, **({"restricoes": soma("restricoes"), "ibama_em": fr["embargos"]["data"]} if fr else {}), **({"pontos": soma("pontos"), "cego": _cego} if _cego is not None else {}),
+         "total": {"situacao": sum(res[i][1]["situacao"] for i in ordem), "sem_temas": sum(res[i][1]["sem_temas"] for i in ordem), **{k: soma(k) for k in ("temas", "acima", "acima_m2")}, **({"restricoes": soma("restricoes"), "ibama_em": fr["embargos"]["data"]} if fr else {}), **({"pontos": soma("pontos"), "cego": _cego} if _cego is not None else {}), "cancelados": soma("cancelados"),
                    **({"medido": True, "nossa": sum(res[i][1]["nossa"] for i in ordem), "alem": soma("alem")} if protegidas else {}), **({"recompor": soma("recompor")} if recompor else {}), "carga": dia_temas},
          **({"prova_areas": {k: dict(zip(("iguais", "so_sicar", "so_nossocar"), [sum(res[i][1]["prova"][j][n] for i in ordem) for n in range(3)])) for j, k in enumerate(SIGLAS)},
              "divergem_areas": [x for i in ordem for x in res[i][1]["divergem"]][:200]} if protegidas else {}),

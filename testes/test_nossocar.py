@@ -1120,6 +1120,60 @@ def test_area_protegida_medida_aqui_vale_para_quem_mudou_depois_da_recarga(tmp_p
     assert c["prova_areas"]["uc"]["iguais"] + c["prova_areas"]["uc"]["so_nossocar"] >= 1
 
 
+def test_cadastro_cancelado_tem_a_terra_medida(tmp_path):
+    """Caso real de 31/12/2026, em Brasília: o cadastro foi cancelado, o embargo de 9,2 ha continuava na terra e a ficha não dizia. Mede como nos outros, sem mexer nas contas de quem vale."""
+    from nossocar import credito, empacotar, geo
+    from nossocar.modelo import GEOM, SIT
+    from nossocar.publicar import ler_particoes
+    shutil.copytree("publico/v1", tmp_path / "v1")
+    todos = [r for m in MUNICIPIOS for r in ler_particoes(f"publico/v1/imoveis/{m[0]}").values()]
+    ca = max((r for r in todos if r[SIT] == "CA" and r[GEOM] and geo.valido(geo.decodificar(r[GEOM]))), key=lambda r: geo.area(geo.decodificar(r[GEOM])))
+    p = geo.decodificar(ca[GEOM])
+    fontes = _fontes_credito(tmp_path, "SC", "SC-0000000-" + "0" * 32, polis=[(2021, "2021-08-01", p, 3)])
+    pasta = tmp_path / "restricoes"
+    pasta.mkdir()
+    grava = lambda n, ls: (pasta / n).write_bytes(gzip.compress("".join(json.dumps(x) + "\n" for x in ls).encode()))
+    grava("embargos.gz", [])
+    grava("florestas.gz", [])
+    grava("pontos.gz", [])
+    (pasta / "restricoes.json").write_text(json.dumps({"embargos": {"cego": 16, "data": "2026-12-31", "sha256": "0"}, "florestas": {"versao": "2025", "sha256": "0"}}))
+    with gzip.open(tmp_path / "prot.gz", "wt") as f:
+        f.write(json.dumps({"areas": [["uc", "Parque B", "Parque", "SC", 1e9]]}) + "\n")
+    faz = lambda: credito.cruzar(str(tmp_path), *fontes, processos=1, restricoes=str(pasta), protegidas=str(tmp_path / "prot.gz"))
+    antes, le = faz()["total"], lambda: json.loads((tmp_path / f"v1/credito/{ca[0][3:10]}.json").read_text())
+    vazio = le()["ca"].get(ca[0][11:11 + le()["k"]])
+    assert vazio[:2] and not (len(vazio) > 4 and vazio[4])                      # só a derrubada
+    x0, y0, x1, y1 = geo.limites(p)
+    grava("embargos.gz", [["E1", "2017-02-22", "d", None, geo.codificar(p, 5)]])
+    with gzip.open(tmp_path / "prot.gz", "at") as f:
+        f.write(json.dumps([0, geo.codificar([[[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]], 5)]) + "\n")
+    depois, a = faz()["total"], le()
+    m2, linha = geo.area(p), a["ca"][ca[0][11:11 + a["k"]]]
+    assert len(linha[0]) == 3 and linha[0][1] == pytest.approx(m2, rel=.03) and linha[2] == 1             # três temas: o Sicar não informa os outros dois
+    assert linha[4][0] == pytest.approx(m2, rel=.03) and linha[4][1][0][:3] == ["E1", "2017-02-22", "d"] and a["areas"][linha[5][0][0]][1] == "Parque B"
+    assert depois["cancelados"][0] == sum(r[SIT] == "CA" for r in todos) and depois["cancelados"][2] == antes["cancelados"][2] + sum(
+        1 for f in (tmp_path / "v1/credito").glob("*.json") for x in json.loads(f.read_text())["ca"].values() if len(x) > 4 and x[4] and x[4][3])
+    vivos = [r for r in todos if r[SIT] != "CA"]
+    n = [sum(1 for f in (tmp_path / "v1/credito").glob("*.json") for x in json.loads(f.read_text())["x"].values() if len(x) > 4 and x[4] and x[4][3])]
+    assert depois["restricoes"][0] == n[0] <= len(vivos)                        # quem foi cancelado não entra na conta de quem vale
+    b = empacotar.estado(str(tmp_path), str(tmp_path / "site"))
+    assert verificar(b)[0] == []
+
+
+def test_embargo_pequeno_em_imovel_muito_alto_nao_escapa(tmp_path):
+    """Com no máximo 240 faixas, num imóvel de 50 km cada uma tinha mais de 200 m de altura, e um embargo de 1,5 ha passava entre duas delas."""
+    from nossocar import credito, geo
+    q = lambda x, y, l, a: [[(x, y), (x + l, y), (x + l, y + a), (x, y + a), (x, y)]]
+    c = [q(-60.0, -5.0, .1, .5)]
+    pequenos = [[q(-59.95, -4.9 + k * .0317, .0011, .0011)] for k in range(8)]
+    (tmp_path / "embargos.gz").write_bytes(gzip.compress("".join(json.dumps([f"T{k}", "2020-01-01", "d", None, geo.codificar(p, 5)]) + "\n" for k, p in enumerate(pequenos)).encode()))
+    (tmp_path / "florestas.gz").write_bytes(gzip.compress(b""))
+    credito.abrir_restricoes(str(tmp_path))
+    r, _ = credito.restringe(["AM-1300029-" + "A" * 32, "AT", "IRU", None, None, None, geo.area(c), 1, geo.codificar(c), geo.area(c), "", 0])
+    assert r[3] == 8 and all(t[3] == pytest.approx(geo.area([q(-59.95, -4.9, .0011, .0011)]), rel=.15) for t in r[1])
+    credito.abrir_restricoes(None)
+
+
 def test_terra_em_duas_areas_protegidas_conta_uma_vez(tmp_path):
     """Caso real de 30/12/2026, no Distrito Federal: 46,7 ha dentro de um parque e de uma APA apareciam como 96 ha de unidade de conservação."""
     from nossocar import consulta, credito, geo
