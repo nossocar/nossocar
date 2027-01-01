@@ -56,6 +56,9 @@ A cópia de um estado é a última leitura completa com as leituras seguintes po
   Em 23/12/2026, Santa Catarina: 438.620 imóveis conferidos em menos de 5 minutos, 17 MB lidos do Sicar, 3 diferenças que a data não tinha avisado, e o total igual ao anunciado.
 - **Segunda chance.** Cada região tem um dia da semana. O estado que perdeu a vez, porque o Sicar estava em manutenção ou a conta não fechou, entra junto com a região do dia
   assim que a última conferência completa faz nove dias, do mais antigo ao mais novo. Com o Sicar em manutenção, o repasso nem é tentado.
+- **A história, copiada uma vez só.** `historia.yml` copia os envios anteriores de cada cadastro, que o Sicar publica em uma camada por estado, em ordem de código e continuando de onde
+  parou. Depois da cópia, não pergunta mais: cada publicação de um estado guarda em `trocas/` os envios que deixaram de valer naquele dia, e a história cresce deles
+  (`nossocar/historia.py`). O objetivo é que abrir o site não gere nenhum pedido ao Sicar.
 - **A conta tem de fechar.** Se a soma não bater com o que o Sicar mostrou, ou se imóveis demais sumirem de uma vez, o repasso é jogado fora.
 - **Cifra antiga.** O servidor do Sicar só aceita AES256-GCM com troca de chave RSA, que os ambientes novos já não trazem. `leitor/tls.ts` fala essa cifra e confere nome, validade,
   assinatura e autoridade do certificado. Os casos bons e os que têm de falhar estão em `leitor/prova.mjs`.

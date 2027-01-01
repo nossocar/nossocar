@@ -22,6 +22,10 @@ LOTE, POR_PEDACO = 60, 40
 FOLEGO, LENTO = 12, 10  # se a média dos últimos 12 lotes passa de 10 segundos (o normal é 2), para até a noite seguinte
 CHEIO = 900e6           # a hospedagem gratuita aceita 1 GB por site: antes disso, o acervo para de crescer e avisa
 UFS = " ".join(REGIOES.values()).split()
+# As camadas da Consulta Pública, com os mesmos nomes de verde/verde.mjs.
+CAMADAS = ("arl_averbada arl_aprovada_nao_averbada arl_proposta app_rio_ate_10 app_rio_10_a_50 app_rio_50_a_200 app_rio_200_a_600 app_rio_acima_600 app_nascente_olho_dagua "
+           "app_lago_natural app_vereda app_banhado app_manguezal app_restinga app_reservatorio_artificial_decorrente_barramento app_reservatorio_geracao_energia_ate_24_08_2001 "
+           "app_area_topo_morro app_area_declividade_maior_45 app_area_altitude_superior_1800 app_borda_chapada").split()
 
 
 def _baixa(url):

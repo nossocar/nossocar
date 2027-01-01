@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
-from . import coletor, consulta, credito, funcionamento, mudancas, prodes, restricoes, verde
+from . import coletor, consulta, credito, funcionamento, historia, mudancas, prodes, restricoes, verde
 from .carimbo import carimbar
 from .selo import selar
 from .carteira import acompanhar, ler_lista
@@ -71,6 +71,13 @@ def main():
     a.add_argument("ufs", help="lista em JSON")
     a = s.add_parser("vencidos", help="diz quais estados perderam a vez na conferência completa da semana, do mais antigo ao mais novo")
     a.add_argument("indice")
+    a.add_argument("--config", default="config/nossocar.toml")
+    a = s.add_parser("historia", help="os envios anteriores de cada cadastro: conta, copia uma vez só, junta os do dia e monta o site")
+    a.add_argument("passo", choices=["contar", "copiar", "declarado", "crescer", "site"])
+    a.add_argument("pasta")
+    a.add_argument("o_que", nargs="*", help="copiar: um estado. declarado: uma camada. crescer: um estado e a pasta das trocas. site: o destino e os estados")
+    a.add_argument("--minutos", type=float, default=60)
+    a.add_argument("--n", type=int, default=historia.PAGINA)
     a.add_argument("--config", default="config/nossocar.toml")
     a = s.add_parser("prodes", help="baixa o desmatamento medido por satélite (INPE) de um estado")
     a.add_argument("uf")
@@ -176,6 +183,26 @@ def main():
         return 0
     if o.cmd == "vencidos":
         print(*mudancas.vencidos(o.indice, tomllib.load(open(o.config, "rb"))["leitor"]["base"]))
+        return 0
+    if o.cmd == "historia":
+        from .verde import CAMADAS
+        sicar = lambda: mudancas.Leitor(tomllib.load(open(o.config, "rb"))["leitor"]["url"], mudancas.assinatura_do_github())
+        if o.passo == "contar":
+            os.makedirs(o.pasta, exist_ok=True)
+            r = {"em": mudancas.agora(), **historia.contar(sicar(), CAMADAS)}
+            json.dump(r, open(os.path.join(o.pasta, "contagem.json"), "w"), separators=(",", ":"))
+            print(json.dumps(r, indent=1))
+            print("envios:", sum(r["envios"].values()), "declarado:", sum(r["declarado"].values()))
+        elif o.passo in ("copiar", "declarado"):
+            fim, f = (historia.copiar(sicar(), o.pasta, o.o_que[0], o.minutos, o.n) if o.passo == "copiar" else historia.copiar_declarado(sicar(), o.pasta, o.o_que[0], o.minutos))
+            print(o.o_que[0], "pronto" if fim else "o Sicar estava lento" if f.get("lento") else "continua depois", f"{f['linhas']} linhas de {f['anunciado']}, {f['imoveis']} imóveis, {f['bytes'] / 1e6:.1f} MB")
+            return 0 if fim else 5 if f.get("lento") else 4
+        elif o.passo == "crescer":
+            uf, trocas = o.o_que
+            l = {int(x[:6]): os.path.join(trocas, x) for x in os.listdir(trocas)} if os.path.isdir(trocas) else {}
+            print(uf, historia.crescer(o.pasta, uf, l), "imóveis com envio novo")
+        else:
+            print(f"{historia.montar(o.pasta, o.o_que[0], o.o_que[1:] or historia.UFS) / 1e6:.1f} MB")
         return 0
     if o.cmd == "verificar":
         erros, r = verificar(o.origem, o.amostra)

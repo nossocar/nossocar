@@ -924,6 +924,113 @@ def _igual(fonte, s):
     assert sorted((chave(p), g["coordinates"][0][0][0][0]) for p, g in fonte.ler()) == sorted((chave(p), p["v"]) for p in s.itens)
 
 
+class HistoriaDeMentira:
+    """Responde como o leitor: a página cheia deixa o último imóvel, que pode estar cortado, para a próxima."""
+    def __init__(self, linhas):
+        self.linhas, self.pedidos, self.extra = sorted(linhas), [], 0
+
+    def pede(self, **q):
+        self.pedidos.append(q)
+        if q.get("so_total"):
+            return json.dumps({"total": len(self.linhas)}).encode()
+        resto = [x for x in self.linhas if x[0] > q.get("apos", "")]
+        pagina, n = resto[:q.get("n", 9999)], q.get("n", 9999)
+        cheia = len(pagina) == n
+        if cheia:
+            pagina = [x for x in pagina if x[0] != pagina[-1][0]]
+        por = {}
+        for c, *v in pagina:
+            por.setdefault(c, []).append(v)
+        return json.dumps({"total": len(resto) + self.extra, "n": len(pagina), "cheia": cheia, "ultimo": max(por, default=None), "itens": [[c, v] for c, v in por.items()]}).encode()
+
+
+def test_a_copia_da_historia_para_e_continua(tmp_path):
+    from nossocar import historia
+    cod = lambda i: f"SC-4200051-{i:032X}"
+    linhas = [(cod(i), f"20{15 + k}-01-02", 1000 * k, f"d{i}-{k}") for i in range(0, 400, 2) for k in range(1 + i % 3)]
+    s, t, p = HistoriaDeMentira(linhas), [0], str(tmp_path)
+    def relogio():
+        t[0] += 1
+        return t[0]
+    fim, f = historia.copiar(s, p, "SC", minutos=.2, n=50, relogio=relogio)             # o tempo acaba no meio
+    assert not fim and 0 < f["linhas"] < len(linhas)
+    with open(tmp_path / "historia-SC.jsonl.gz", "ab") as a:
+        a.write(b"meia pagina perdida")                                                   # a máquina caiu no meio de uma gravação
+    while not fim:
+        fim, f = historia.copiar(s, p, "SC", minutos=.2, n=50, relogio=relogio)
+    assert f["linhas"] == len(linhas) == f["anunciado"] and f["imoveis"] == 200
+    lidas = [json.loads(x) for x in gzip.open(tmp_path / "historia-SC.jsonl.gz", "rt")]
+    assert [(c, *v) for c, l in lidas for v in l] == s.linhas                            # nada repetido, nada faltando, em ordem
+    n = len(s.pedidos)
+    assert historia.copiar(s, p, "SC")[0] and len(s.pedidos) == n                         # já copiado: nenhum pedido
+    lento = HistoriaDeMentira(linhas)
+    fim, f = historia.copiar(lento, str(tmp_path / "b"), "SC", minutos=99, n=10, relogio=lambda: t.append(t[-1] + 40) or t[-1])
+    assert not fim and f["lento"] and len(lento.pedidos) == historia.FOLEGO               # o Sicar demorou: para
+    falta = HistoriaDeMentira(linhas)
+    falta.extra = 50
+    with pytest.raises(historia.FonteIndisponivel, match="anunciadas"):
+        historia.copiar(falta, str(tmp_path / "c"), "SC")
+    r = historia.contar(s, ["arl_proposta"])
+    assert len(r["envios"]) == 27 and r["declarado"] == {"arl_proposta": len(linhas)}
+
+
+def test_a_historia_cresce_sem_perguntar_ao_sicar(tmp_path):
+    from nossocar import historia
+    cod, p = lambda i: f"SC-4200051-{i:032X}", str(tmp_path)
+    with gzip.open(tmp_path / "historia-SC.jsonl.gz", "wt") as f:
+        f.write("".join(historia._json(x) + "\n" for x in ([cod(2), [["2018-01-01", 50, "A"]]], [cod(4), [["2018-01-01", 50, "A"], ["2021-01-01", 60, "B"]]])))
+    def publica(n, *l):
+        with gzip.open(tmp_path / f"{n}.json.gz", "wt") as f:
+            json.dump(l, f)
+        return {n: str(tmp_path / f"{n}.json.gz")}
+    le = lambda: {c: resto for c, *resto in (json.loads(x) for x in gzip.open(tmp_path / "historia-SC.jsonl.gz", "rt"))}
+    dia1 = publica(7, [cod(1), "2020-05-05", None, 10, "X", "2027-01-05"], [cod(2), "2022-02-02", None, 50, "A", "2027-01-05"], [cod(4), "2021-01-01", "2026-12-30", 60, "B", "2027-01-05"], [cod(9), "2019-09-09", None, 5, "N", "2027-01-05"])
+    assert historia.crescer(p, "SC", dia1) == 0                                           # a cópia ainda não terminou
+    historia._ficha(p, "historia-SC", fim=True, ate="2027-01-03T05:00:00Z")
+    assert historia.crescer(p, "SC", dia1) == 4 and historia.crescer(p, "SC", dia1) == 0  # a mesma publicação não entra duas vezes
+    r = le()
+    assert list(r) == [cod(1), cod(2), cod(4), cod(9)]
+    assert r[cod(1)] == [[["2020-05-05", 10, "X"]], "2027-01-05"]                         # nunca tinha trocado
+    assert r[cod(2)] == [[["2018-01-01", 50, "A"], ["2022-02-02", 50, ""]], "2027-01-05"]  # mesmo desenho: guarda só a data
+    assert r[cod(4)] == [[["2018-01-01", 50, "A"], ["2021-01-01", 60, "B"]], "2027-01-05"]  # a cópia do Sicar já tinha este envio
+    historia.crescer(p, "SC", {**dia1, **publica(8, [cod(1), "2020-05-05", "2027-01-20", 12, "Y", "2027-02-01"])})
+    assert le()[cod(1)] == [[["2020-05-05", 10, "X"], ["2027-01-05", 12, "Y"]], "2027-02-01"]  # a data é a do envio, não a da última atualização
+    total = historia.montar(p, str(tmp_path / "site"), ["SC", "RS"])
+    ind = json.loads((tmp_path / "site/sc/indice.json").read_text())
+    assert ind["imoveis"] == 4 and ind["trocas"] == 8 and ind["nivel"] == {"4200051": 0} and total > 0 and not (tmp_path / "site/rs").exists()
+    assert [x[0] for x in json.loads(gzip.open(tmp_path / "site/sc/4200051-.json.gz").read())] == [cod(1), cod(2), cod(4), cod(9)]
+
+
+def test_o_site_da_historia_vem_em_pedacos(tmp_path):
+    from nossocar import historia
+    cods = sorted(f"SC-4200051-{hashlib.md5(str(i).encode()).hexdigest().upper()}" for i in range(900))
+    with gzip.open(tmp_path / "historia-SC.jsonl.gz", "wt") as f:
+        f.write("".join(historia._json([c, [["2018-01-01", 50, "A"]]]) + "\n" for c in cods))
+    historia._ficha(str(tmp_path), "historia-SC", fim=True, ate="x")
+    historia.montar(str(tmp_path), str(tmp_path / "site"), ["SC"])
+    n = json.loads((tmp_path / "site/sc/indice.json").read_text())["nivel"]["4200051"]
+    assert n == 2
+    for c in cods[::97]:
+        assert c in [x[0] for x in json.loads(gzip.open(tmp_path / f"site/sc/4200051-{c[11:11 + n]}.json.gz").read())]
+
+
+def test_a_publicacao_guarda_os_envios_que_deixaram_de_valer(amb):
+    s, im, g, roda, tmp, cfg = amb
+    from nossocar.modelo import COD, GEOM, AREA
+    from nossocar.publicar import ler_particoes
+    roda("2026-11-02")
+    le = lambda: {r[COD]: r for i in ("4209102", "4205803", "4204202") for r in ler_particoes(str(tmp / "a/v1/imoveis" / i)).values()}
+    antes = le()
+    assert json.loads(gzip.open(tmp / "a/trocas/000001.json.gz").read()) == []
+    a, b, c = [x for x in im if x["cod_imovel"] in antes and antes[x["cod_imovel"]][GEOM]][:3]
+    a["dat_criacao"] = "2026-11-03T12:00:00Z"                                              # enviado de novo, igual
+    b["condicao"] = "Em análise"                                                          # só andou na análise: não é envio novo
+    roda("2026-11-03")
+    l = json.loads(gzip.open(tmp / "a/trocas/000002.json.gz").read())
+    assert [x[0] for x in l] == [a["cod_imovel"]] and l[0][3] == antes[a["cod_imovel"]][AREA] and l[0][5] == "2026-11-03" and l[0][4]
+    assert not any("trocas" in str(f) for f in (tmp / "a/v1").rglob("*"))                 # não vai para o site nem muda o que é assinado
+
+
 def test_reserva_atrasada_nao_empurra_a_leitura_do_dia_seguinte():
     lido, em = "2026-12-28T06:10:25Z", mudancas.em_dia                                                # 3h10 em Brasília
     assert em(lido, 18, "dia", "2026-12-29T01:09:42Z")                                                # 22h09 do mesmo dia: 19 horas depois, e já foi lido hoje

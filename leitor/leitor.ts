@@ -4,16 +4,19 @@
 //   mudancas  os imóveis com data de atualização (ou de criação) a partir de um dia
 //   repasso   a lista sem desenhos, uma página por vez: devolve só o que difere do que o NossoCAR já tem
 //   imoveis   alguns imóveis pelo código, com desenho
+//   versoes   os envios anteriores de um estado, com desenho, uma página por vez: copiados uma vez só, para ninguém mais precisar perguntar
 // Na Consulta Pública do CAR, que o governo recarrega de tempos em tempos:
 //   carga     quando foi a última recarga: sem recarga nova, não há o que ler de novo
 //   cruzados  os imóveis em que o Sicar achou terra indígena, unidade de conservação, quilombo, embargo ou terra da União
 //   recompor  quanta área de preservação permanente cada imóvel tem a recompor
+//   declarado quanta reserva legal e quanta APP cada imóvel declarou, sem desenho, somado por camada
 //   areas     os mapas de referência: terras indígenas e unidades de conservação (e os territórios quilombolas, do IBGE)
 // Quem pode pedir: apenas a rotina do repositório nossocar/nossocar, provada pela assinatura do GitHub. Não há senha guardada.
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { emManutencao } from "./manutencao.mjs";
 import { abrir, fecha, pede, type Canal, type Raizes } from "./tls.ts";
+import { CAMADAS, envios } from "../verde/verde.mjs";
 
 export const HOST = "geoserver.car.gov.br";
 const CAMINHO = "/geoserver/sicar/ows";
@@ -22,6 +25,7 @@ const UFS = new Set("AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN
 const LISTA = "cod_imovel,status_imovel,dat_criacao,area,condicao,uf,municipio,cod_municipio_ibge,m_fiscal,tipo_imovel";
 const CODIGO = /^[A-Z]{2}-\d{7}-[0-9A-F]{32}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
 const TETO_MES = 1_500_000_000;      // bytes entregues por mês
+const TETO_COPIA = 3_500_000_000;    // o mesmo, para as cópias do país inteiro, que são feitas uma vez só
 const PAUSA = 1200;                  // ms entre um pedido e outro ao Sicar
 export const PAGINA = 10000;
 const CONSULTA = "https://consulta.car.gov.br", IBGE = "https://geoservicos.ibge.gov.br/geoserver/ows";
@@ -86,6 +90,10 @@ function monta(q: Record<string, unknown>) {
     typeNames: `sicar:sicar_imoveis_${uf.toLowerCase()}` };
   if (q.pedido === "total") return { ...w, count: "1", propertyName: "cod_imovel" };
   if (q.pedido === "repasso") return { ...w, count: String(PAGINA), propertyName: LISTA, sortBy: "cod_imovel", ...(depois ? { cql_filter: depois } : {}) };
+  if (q.pedido === "versoes") {
+    const n = q.so_total ? 1 : Math.min(Math.max(Number(q.n) || 2000, 100), 5000);
+    return { ...w, typeNames: `sicar:sicar_imoveis_historico_${uf.toLowerCase()}`, count: String(n), ...(q.so_total ? { propertyName: "cod_imovel" } : { sortBy: "cod_imovel" }), ...(depois ? { cql_filter: depois } : {}) };
+  }
   if (q.pedido === "mudancas") {
     if ((q.campo !== "data_atualizacao" && q.campo !== "dat_criacao") || !DIA.test(String(q.desde))) throw new Recusa(400, "período fora do padrão");
     const n = Math.min(Math.max(Number(q.n) || 1000, 1), 2000);
@@ -104,8 +112,8 @@ function montaConsulta(q: Record<string, unknown>): { url: string; resume?: (j: 
   const camada = String(q.camada ?? ""), apos = q.apos ? String(q.apos) : "";
   if (apos && !CODIGO.test(apos)) throw new Recusa(400, "código fora do padrão");
   const wfs = (base: string, p: Record<string, string>) => base + "?" + new URLSearchParams({ service: "WFS", version: "2.0.0", request: "GetFeature", outputFormat: "application/json", ...p });
-  const publica = (tipo: string, campos: string, filtro: string) => wfs(CONSULTA + "/geoserver/consulta_publica/wfs", { typeNames: "consulta_publica:" + tipo, propertyName: campos,
-    count: String(PAGINA), sortBy: "cod_imovel", ...(filtro ? { cql_filter: filtro } : {}) });
+  const publica = (tipo: string, campos: string, filtro: string, n = PAGINA) => wfs(CONSULTA + "/geoserver/consulta_publica/wfs", { typeNames: "consulta_publica:" + tipo, propertyName: campos,
+    count: String(n), sortBy: "cod_imovel", ...(filtro ? { cql_filter: filtro } : {}) });
   const m2 = (v: unknown) => Math.floor((Number(v) || 0) * 10000 + 0.5);
   if (q.pedido === "carga") return { url: CONSULTA + "/api/batchJob/getLastEndTime" };
   if (q.pedido === "cruzados") {
@@ -115,9 +123,11 @@ function montaConsulta(q: Record<string, unknown>): { url: string; resume?: (j: 
       resume: (j) => ({ total: j.numberMatched, n: j.features.length, ultimo: j.features.at(-1)?.properties.cod_imovel ?? null,
         itens: j.features.map((f: any) => [f.properties.cod_imovel, ...CRUZA.map((c) => m2(f.properties[c]))].join(";")) }) };
   }
-  if (q.pedido === "recompor") {
-    if (!RECOMPOR.has(camada)) throw new Recusa(400, "camada desconhecida");
-    return { url: publica("app_escadinha_" + camada, "cod_imovel,nu_area_imovel", apos ? `cod_imovel > '${apos}'` : ""),
+  if (q.pedido === "recompor" || q.pedido === "declarado") {
+    if (!(q.pedido === "recompor" ? RECOMPOR.has(camada) : CAMADAS.includes(camada))) throw new Recusa(400, "camada desconhecida");
+    const tipo = q.pedido === "recompor" ? "app_escadinha_" + camada : camada;
+    if (q.so_total) return { url: publica(tipo, "cod_imovel", "", 1), resume: (j) => ({ total: j.numberMatched, n: 0 }) };
+    return { url: publica(tipo, "cod_imovel,nu_area_imovel", apos ? `cod_imovel > '${apos}'` : ""),
       resume: (j) => {                              // um imóvel tem vários trechos: a página cheia pode cortar o último no meio, e ele fica para a próxima
         const cheia = j.features.length === PAGINA, corte = cheia ? j.features.at(-1).properties.cod_imovel : null, soma = new Map<string, number>();
         let n = 0;
@@ -167,7 +177,7 @@ export async function atende(req: Request, amb: Ambiente): Promise<Response> {
     const consulta = montaConsulta(q), w = consulta ? null : monta(q);
     const s = await amb.situacao();
     if (s.recusa) throw new Recusa(503, `o Sicar pediu para parar em ${s.recusa}; o leitor espera 24 horas`);
-    if (s.enviados_mes > TETO_MES) throw new Recusa(503, "o teto do mês acabou");
+    if (s.enviados_mes > (q.pedido === "versoes" || q.pedido === "declarado" ? TETO_COPIA : TETO_MES)) throw new Recusa(503, "o teto do mês acabou");
     if (s.ha_ms !== null && s.ha_ms < PAUSA) await amb.espera(PAUSA - s.ha_ms);
 
     linha = { execucao, pedido: q.pedido, uf: q.uf, detalhe: { campo: q.campo, desde: q.desde, apos: q.apos, codigos: q.codigos?.length, camada: q.camada, inicio: q.inicio } };
@@ -214,7 +224,12 @@ export async function atende(req: Request, amb: Ambiente): Promise<Response> {
     const itens: { properties: Record<string, unknown> }[] = j.features;
     linha.registros = itens.length;
     let saida: Record<string, unknown>;
-    if (q.pedido === "total") saida = { total: j.numberMatched ?? j.totalFeatures };
+    if (q.pedido === "total" || q.so_total) saida = { total: j.numberMatched ?? j.totalFeatures };
+    else if (q.pedido === "versoes") {
+      const corpo = await fecha(Buffer.from(JSON.stringify({ ...envios(j, Number((w as Record<string, string>).count)), sha256: createHash("sha256").update(bruto).digest("hex") })));
+      linha.enviados = corpo.length;
+      return new Response(new Uint8Array(corpo), { headers: { "content-type": "application/octet-stream", "x-comprimido": "gzip", "cache-control": "no-store" } });
+    }
     else {
       const e = Buffer.from(String(q.esperados ?? ""), "base64"), espera = new Map<number, number>(), novos = [];
       for (let i = 0; i + 6 <= e.length; i += 6) espera.set(e.readUIntBE(i, 6), i / 6);

@@ -74,6 +74,22 @@ devolve = { corpo: '{"features":[],"numberMatched":667}' }; r = await chama({ pe
 assert.deepEqual(["startIndex", "count", "sortBy"].map((k) => buscas.at(-1).searchParams.get(k)), ["20", "20", "codigo"]);
 devolve = { http: 429, tipo: "text/html", corpo: "devagar" }; r = await chama({ pedido: "carga" }); assert.equal(r.status, 502); assert.equal(linhas.at(-1).http, 429);
 devolve = { tipo: "text/html", corpo: "<html>" }; assert.equal((await chama({ pedido: "areas", camada: "quilombo" })).status, 502); assert.equal(buscas.at(-1).host, "geoservicos.ibge.gov.br");
+// 3c. As cópias do país inteiro: os envios anteriores, com desenho, e o declarado, sem ele.
+const envio = (i, dia, v) => ({ properties: { cod_imovel: cod(i), dat_criacao: dia + "T01:30:00.000Z", area: 1.5 }, geometry: { type: "MultiPolygon", coordinates: [[[[-50, -27], [-50 + v, -27], [-50 + v, -27 + v], [-50, -27]]]] } });
+const pagina = (features, total) => { resposta = http(gzipSync(JSON.stringify({ features, numberMatched: total })), "Content-Type: application/json\r\nContent-Encoding: gzip\r\n"); };
+pagina([envio(1, "2018-05-02", .01), envio(1, "2020-05-02", .01), envio(1, "2021-05-02", .02), envio(2, "2019-01-01", .01)], 4);
+j = await abre(await chama({ pedido: "versoes", uf: "SC", apos: cod(0) }));
+assert.equal(pedidos.at(-1).typeNames, "sicar:sicar_imoveis_historico_sc"); assert.equal(pedidos.at(-1).sortBy, "cod_imovel"); assert.equal(pedidos.at(-1).cql_filter, `cod_imovel > '${cod(0)}'`); assert.equal(pedidos.at(-1).count, "2000");
+assert.deepEqual([j.total, j.n, j.cheia, j.ultimo], [4, 4, false, cod(2)]); assert.deepEqual(j.itens[0][1].map((v) => [v[0], v[1], v[2] !== ""]), [["2018-05-01", 15000, true], ["2020-05-01", 15000, false], ["2021-05-01", 15000, true]]);      // 1h30 em Londres ainda é a véspera em Brasília; o desenho repetido não viaja de novo
+pagina(Array.from({ length: 100 }, (_, i) => envio(i >> 1, `20${10 + (i % 2)}-05-02`, .01)), 900);
+j = await abre(await chama({ pedido: "versoes", uf: "SC", n: 100 })); assert.deepEqual([j.n, j.cheia, j.ultimo, j.itens.length], [98, true, cod(48), 49]);
+pagina(Array(100).fill(envio(1, "2018-05-02", .01)), 900); assert.equal((await chama({ pedido: "versoes", uf: "SC", n: 100 })).status, 502);
+pagina([{ properties: { cod_imovel: cod(1) } }], 336083); assert.deepEqual(await (await chama({ pedido: "versoes", uf: "PA", so_total: true })).json(), { total: 336083 }); assert.equal(pedidos.at(-1).count, "1"); assert.equal(pedidos.at(-1).propertyName, "cod_imovel");
+resposta = null;
+devolve = { corpo: JSON.stringify({ numberMatched: 3, features: [trecho(1, 0.1), trecho(1, 0.25), trecho(2, 2)] }) };
+j = await abre(await chama({ pedido: "declarado", camada: "arl_proposta" })); assert.deepEqual(j.itens, [`${cod(1)};3500`, `${cod(2)};20000`]); assert.equal(buscas.at(-1).searchParams.get("typeNames"), "consulta_publica:arl_proposta"); assert.equal(buscas.at(-1).searchParams.get("propertyName"), "cod_imovel,nu_area_imovel");
+assert.equal((await abre(await chama({ pedido: "declarado", camada: "app_vereda", so_total: true }))).total, 3); assert.equal(buscas.at(-1).searchParams.get("count"), "1"); assert.equal((await chama({ pedido: "declarado", camada: "rio_ate_10" })).status, 400);
+estado = { enviados_mes: 2e9, recusa: null, ha_ms: null }; assert.equal((await chama({ pedido: "declarado", camada: "app_vereda", so_total: true })).status, 200); estado.enviados_mes = 4e9; assert.equal((await chama({ pedido: "declarado", camada: "app_vereda" })).status, 503); estado = { enviados_mes: 0, recusa: null, ha_ms: null };
 // 4. Quando parar.
 estado = { enviados_mes: 0, recusa: null, ha_ms: 200 }; await chama(T); assert.deepEqual(esperas, [1000]);
 const antes = pedidos.length;

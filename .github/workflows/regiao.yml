@@ -148,6 +148,8 @@ jobs:
         run: |
           test -z "$RECOMECAR" || { mkdir -p "diarios/$UF"; echo "$(date -u +%FT%TZ) história refeita: $RECOMECAR" >> "diarios/$UF/CORRECOES.txt"; }
           mkdir -p "diarios/$UF" && cp ../publico/v1/diario.txt ../publico/v1/atual.json $(ls ../publico/v1/selos.txt 2>/dev/null) "diarios/$UF/"
+          # Os envios que deixaram de valer hoje: é deles que a história cresce, sem perguntar ao Sicar (nossocar/historia.py). Ficam os 90 últimos dias.
+          if ls ../publico/trocas/*.gz >/dev/null 2>&1; then mkdir -p "diarios/$UF/trocas" && cp ../publico/trocas/*.gz "diarios/$UF/trocas/" && ls "diarios/$UF/trocas" | head -n -90 | sed "s|^|diarios/$UF/trocas/|" | xargs -r rm; fi
           git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
           git add diarios && git diff --cached --quiet || { git commit -m "$UF: execução de $(date -u +%F)" && git pull --rebase && git push; }
       - name: Avisar se o disjuntor segurou ou a fonte caiu

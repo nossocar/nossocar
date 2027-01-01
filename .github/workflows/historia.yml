@@ -1,0 +1,52 @@
+# Copia uma vez só os envios anteriores de cada cadastro e o que cada imóvel declarou de reserva legal e APP (nossocar/historia.py).
+# Depois disso, quem abre o NossoCAR não gera nenhum pedido ao Sicar. É sempre um pedido por vez, com pausa, e para se o Sicar ficar lento.
+# O que já foi copiado fica na publicação "historia", e a próxima rodada continua de onde esta parou.
+name: História
+on:
+  workflow_dispatch:
+    inputs:
+      passo: { description: "contar, copiar (envios, por estado) ou declarado (reserva e APP, por camada)", required: true, default: "contar" }
+      o_que: { description: "Estados ou camadas, separados por espaço. Vazio: tudo", required: false }
+      minutos: { description: "Por quanto tempo perguntar, no total", required: false, default: "200" }
+permissions:
+  contents: write
+  id-token: write                 # a assinatura que o leitor confere
+  issues: write
+concurrency:
+  group: leitura                  # nunca ao mesmo tempo que a leitura do dia: o Sicar recebe um pedido nosso por vez
+  cancel-in-progress: false
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", PASSO: "${{ inputs.passo }}", O_QUE: "${{ inputs.o_que }}", MINUTOS: "${{ inputs.minutos }}" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: { python-version: "3.13" }
+      - name: Perguntar e guardar
+        run: |
+          set -euo pipefail
+          mkdir -p pasta
+          gh release view historia >/dev/null 2>&1 || gh release create historia --latest=false --title "História" --notes "Os envios anteriores de cada cadastro e o que cada imóvel declarou de reserva legal e APP, copiados do Sicar uma vez só. Ver nossocar/historia.py."
+          if [ "$PASSO" = contar ]; then python -u -m nossocar historia contar pasta && gh release upload historia pasta/contagem.json --clobber; exit 0; fi
+          case "$PASSO" in
+            copiar) nome=historia; sufixo=jsonl.gz; tudo=$(python -c "from nossocar.historia import UFS; print(*UFS)") ;;
+            declarado) nome=declarado; sufixo=txt.gz; tudo=$(python -c "from nossocar.verde import CAMADAS; print(*CAMADAS)") ;;
+            *) echo "passo desconhecido"; exit 1 ;;
+          esac
+          fim=$(( $(date +%s) + MINUTOS * 60 ))
+          tem=$(gh release view historia --json assets --jq '.assets[].name')
+          for x in ${O_QUE:-$tudo}; do
+            resta=$(( (fim - $(date +%s)) / 60 )); [ "$resta" -gt 0 ] || { echo "acabou o tempo"; break; }
+            # Os dois arquivos andam juntos: sem a ficha, a cópia daquele estado recomeça.
+            if grep -qx "$nome-$x.json" <<< "$tem"; then gh release download historia -p "$nome-$x.json" -p "$nome-$x.$sufixo" -D pasta --clobber; fi
+            if grep -q '"fim":true' "pasta/$nome-$x.json" 2>/dev/null; then echo "$x: já copiado"; rm -f pasta/$nome-$x.*; continue; fi
+            codigo=0; python -u -m nossocar historia "$PASSO" pasta "$x" --minutos "$resta" || codigo=$?
+            if [ -s "pasta/$nome-$x.json" ]; then gh release upload historia "pasta/$nome-$x.$sufixo" --clobber && gh release upload historia "pasta/$nome-$x.json" --clobber; fi
+            rm -f pasta/$nome-$x.*
+            case "$codigo" in 0) ;; 4) break ;; 5) echo "::warning::O Sicar estava lento: a cópia continua outra hora"; break ;; *) exit "$codigo" ;; esac
+          done
+      - name: Avisar se parou por erro
+        if: failure()
+        run: gh issue create --title "Cópia da história parada em $(date -u +%F)" --body "Execução ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. O que já veio está guardado, e a próxima rodada continua de onde esta parou."

@@ -43,12 +43,23 @@ const GEO = "/geoserver/sicar/ows", VERSOES = 80, SEMANA = 7 * 864e5;
 export const perguntaHistoria = cod => new URLSearchParams({ service: "WFS", version: "2.0.0", request: "GetFeature", outputFormat: "application/json", srsName: "EPSG:4674", count: String(VERSOES),
   typeNames: `sicar:sicar_imoveis_historico_${cod.slice(0, 2).toLowerCase()}`, cql_filter: `cod_imovel='${cod}'` });
 /* [[dia, m², desenho], …], do envio mais antigo para o mais novo. O mesmo dia com o mesmo desenho conta uma vez. */
+const EM_BRASILIA = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" });      // um só para todas as linhas: criar um por data custa caro numa página grande
 export function versoes(json, cod) {
   const l = [], vistos = new Set(); for (const f of json.features) {
-    const p = f.properties, g = f.geometry, dia = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(p.dat_criacao || "") ? new Date(p.dat_criacao).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) : String(p.dat_criacao || "").slice(0, 10); if (p.cod_imovel !== cod || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) continue;
+    const p = f.properties, g = f.geometry, dia = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(p.dat_criacao || "") ? EM_BRASILIA.format(new Date(p.dat_criacao)) : String(p.dat_criacao || "").slice(0, 10); if (p.cod_imovel !== cod || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) continue;
     const d = codificar(g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : []), k = dia + d; if (vistos.has(k)) continue; vistos.add(k); l.push([p.dat_criacao, dia, Math.round((Number(p.area) || 0) * 1e4), d]);
   }
   return l.sort((a, b) => a[0] < b[0] ? -1 : 1).map(x => x.slice(1));
+}
+
+/* Uma página da camada de envios anteriores, para a cópia do país inteiro: [[código, [[dia, m², desenho], …]], …]. Desenho vazio é o mesmo do envio de antes.
+   A página cheia pode cortar o último imóvel no meio, e ele fica para a próxima. */
+export function envios(json, n) {
+  const cheia = json.features.length >= n, corte = cheia ? json.features.at(-1).properties.cod_imovel : null, por = new Map(); let linhas = 0;
+  for (const f of json.features) { const c = f.properties.cod_imovel; if (c === corte) continue; linhas++; if (!por.has(c)) por.set(c, []); por.get(c).push(f) }
+  if (cheia && !linhas) throw new Error("um imóvel só encheu a página inteira");
+  const itens = [...por].map(([c, features]) => { const v = versoes({ features }, c); return [c, v.map(([dia, m2, d], i) => [dia, m2, i && d === v[i - 1][2] ? "" : d])] });
+  return { total: json.numberMatched ?? json.totalFeatures, n: linhas, cheia, ultimo: itens.at(-1)?.[0] ?? null, itens };
 }
 
 export function criar(amb) {

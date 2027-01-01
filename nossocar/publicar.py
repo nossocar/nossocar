@@ -4,7 +4,7 @@ import os
 import statistics
 from datetime import date
 
-from . import geo, merkle
+from . import geo, historia, merkle
 from .diferencas import comparar, contornos
 from .modelo import (ALERTAS, AREA, ATU, COD, COND, CRI, GEOM, MOD, SIT, SITUACOES, TIPO, canonico,
                      espera_dono, faixa_fila, na_fila, porte, texto)
@@ -92,6 +92,7 @@ def processar(tarefa):
         return {"ibge": ibge, "nome": nome, "n": 0, "quarentena": quarentena}
     pasta_ant = os.path.join(v1, "imoveis", ibge)
     antes = {} if primeira else ler_particoes(pasta_ant)
+    enviado = {r[COD]: r[CRI] for r in lista}          # a data de hoje na fonte, antes de lembrar a do primeiro envio
     lembradas = sum(lembrar_data(r, antes[r[COD]]) for r in lista if r[COD] in antes)
     pols, mf = avaliar(lista, informado, nome, repetidos, hoje, ao_lado(ibge, divisas))
     n_ant = len(os.listdir(pasta_ant)) if os.path.isdir(pasta_ant) else 0
@@ -163,4 +164,5 @@ def processar(tarefa):
             "y": round(statistics.median(c[1] for c in cs), 4) if cs else None,
             "mf_ha": round(mf, 2), "fila": fila, "pan": pan,
             "saidas": 0 if primeira else len(esperava - espera), "entradas": 0 if primeira else len(espera - esperava), "dono": dono, "eventos": [] if primeira else comparar(antes, regs, {c[0] for c in mexidos}, desde),
-            "contornos": mexidos, "lembradas": lembradas}
+            "contornos": mexidos, "lembradas": lembradas,
+            "trocas": [] if primeira or desde else historia.trocas(antes, regs, {c[0] for c in mexidos}, enviado, hoje)}

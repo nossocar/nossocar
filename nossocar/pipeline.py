@@ -1,4 +1,5 @@
 """Ciclo completo: ler, conferir, comparar, publicar e registrar. Sem nenhuma etapa manual."""
+import gzip
 import hashlib
 import json
 import math
@@ -259,9 +260,17 @@ def atualizar(cfg, saida, fonte, hoje, simulado=False, processos=None, aceitar=N
                     os.remove(p)
         shutil.rmtree(os.path.join(v1, "cruzamentos"), ignore_errors=True)     # refeito inteiro a cada publicação
         shutil.copytree(preparo, v1, dirs_exist_ok=True)
+        _guardar_trocas(os.path.join(saida, "trocas"), num, [x for r in res for x in r["trocas"]])
         novo = {**atual, "publicacao": num, "manifesto": sha(manifesto), "data": hoje}
         mais = {"aceite": aceitar} if aceitar else {}
         return fim("publicada", motivos, lidos, novo, publicacao=num, manifesto=sha(manifesto), **mais)
+
+
+def _guardar_trocas(pasta, num, l):
+    """Os envios que deixaram de valer nesta publicação, para a história crescer sem perguntar ao Sicar (ver nossocar/historia.py). Não vai para o site."""
+    os.makedirs(pasta, exist_ok=True)
+    with open(os.path.join(pasta, f"{num:06d}.json.gz"), "wb") as f:
+        f.write(gzip.compress(("[\n" + ",\n".join(canonico(x) for x in sorted(l)) + "\n]\n").encode(), 9, mtime=0))
 
 
 def _descarregar(tmp, ibge, abertos):
