@@ -69,6 +69,9 @@ def main():
     a.add_argument("indice")
     a.add_argument("diarios")
     a.add_argument("ufs", help="lista em JSON")
+    a = s.add_parser("vencidos", help="diz quais estados perderam a vez na conferência completa da semana, do mais antigo ao mais novo")
+    a.add_argument("indice")
+    a.add_argument("--config", default="config/nossocar.toml")
     a = s.add_parser("prodes", help="baixa o desmatamento medido por satélite (INPE) de um estado")
     a.add_argument("uf")
     a.add_argument("destino")
@@ -170,6 +173,9 @@ def main():
         return consulta.rodada(mudancas.Leitor(cfg["url"], mudancas.assinatura_do_github()), o.pasta, o.forcar)
     if o.cmd == "pendentes":
         print(json.dumps(mudancas.pendentes(o.indice, o.diarios, json.loads(o.ufs))))
+        return 0
+    if o.cmd == "vencidos":
+        print(*mudancas.vencidos(o.indice, tomllib.load(open(o.config, "rb"))["leitor"]["base"]))
         return 0
     if o.cmd == "verificar":
         erros, r = verificar(o.origem, o.amostra)

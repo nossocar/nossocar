@@ -1001,6 +1001,19 @@ def test_resumo_igual_nas_duas_linguagens():
         assert int.from_bytes(mudancas.resumo(f["p"]), "big") == f["r"]
 
 
+def test_quem_perde_a_vez_no_repasso_tem_segunda_chance(tmp_path):
+    from nossocar.coletor import REGIOES
+    ind = tmp_path / "indice.json"
+    todos = " ".join(REGIOES.values()).split()
+    ind.write_text(json.dumps({"ufs": {uf: {"repasso": {"data": "2027-01-08"}} for uf in todos if uf != "BA"} | {"PR": {"repasso": {"data": "2027-01-01"}}, "RS": {"dia": {"data": "2027-01-09"}}}}))
+    ve = lambda hoje, base="2026-12-22": mudancas.vencidos(str(ind), base, hoje)
+    assert ve("2027-01-09") == ["BA", "RS"]                     # nunca conferidos: conta desde a leitura inicial; PR, com oito dias, espera
+    assert ve("2027-01-10") == ["BA", "RS", "PR"]               # a sexta perdida volta no domingo, e o mais antigo vai primeiro
+    assert ve("2027-01-16", "2027-01-08") == ["PR"]
+    assert len(ve("2027-01-17")) == 27                          # ninguém fica esquecido
+    assert mudancas.vencidos(str(tmp_path / "nada.json"), "2027-01-01", "2027-01-09") == []
+
+
 def test_pendentes(tmp_path):
     (tmp_path / "SC").mkdir()
     (tmp_path / "SC/atual.json").write_text('{"ultima_execucao":"2026-12-23"}')

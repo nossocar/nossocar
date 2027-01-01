@@ -317,6 +317,16 @@ def rodada(leitor, cfg, pasta, ufs=(), atraso=0, bases=None, avisa=print):
     return 3 if faltou else 0
 
 
+def vencidos(indice, base, hoje=None, dias=9):
+    """Estados que perderam a vez no repasso semanal, do mais antigo ao mais novo. Quem perde a vez (o Sicar fora do ar, por exemplo) não espera
+    uma semana inteira: entra junto com a região do dia assim que a última conferência completa fizer `dias` dias. `base` é o dia da leitura inicial."""
+    from .coletor import REGIOES
+    ind = json.load(open(indice, encoding="utf-8")) if os.path.exists(indice) else {}
+    hoje = datetime.strptime(hoje or dia_brasilia(agora()), "%Y-%m-%d")
+    feito = {uf: (ind.get("ufs", {}).get(uf, {}).get("repasso") or {}).get("data") or base for uf in " ".join(REGIOES.values()).split()}
+    return sorted((uf for uf, d in feito.items() if (hoje - datetime.strptime(d, "%Y-%m-%d")).days >= dias), key=lambda uf: (feito[uf], uf))
+
+
 def pendentes(indice, diarios, ufs, hoje=None):
     """Estados com leitura mais nova que a última execução. Sem leitura há uma semana, roda assim mesmo: as listas do Ibama e do INPE mudam sozinhas."""
     ind = json.load(open(indice, encoding="utf-8")) if os.path.exists(indice) else {"ufs": {}}

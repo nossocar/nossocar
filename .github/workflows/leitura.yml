@@ -1,4 +1,5 @@
-# Lê no Sicar só o que mudou, todo dia, e guarda no ramo "mudancas". De segunda a sábado, uma região inteira passa pelo repasso.
+# Lê no Sicar só o que mudou, todo dia, e guarda no ramo "mudancas". De segunda a sábado, uma região inteira passa pelo repasso;
+# o estado que perdeu a vez entra junto, em qualquer dia, quando a última conferência completa faz nove dias.
 # Quem fala com o Sicar é o leitor, em São Paulo (pasta leitor/). Esta rotina prova quem é com a assinatura do GitHub: não há senha.
 name: Leitura do Sicar
 on:
@@ -51,8 +52,13 @@ jobs:
           set -o pipefail
           r="$PEDIDO"
           if [ "$CADA" != 0 ]; then case $(date -u +%u) in 1) r=norte;; 2) r=nordeste;; 3) r=centro-oeste;; 4) r=sudeste;; 5) r=sul;; 6) r=bahia;; esac; fi
-          [ -n "$r" ] || exit 0
           ufs=$(python -c "import sys; from nossocar.coletor import REGIOES as R; print(R.get(sys.argv[1], sys.argv[1]))" "$r")
+          if [ "$CADA" != 0 ]; then
+            # Com o Sicar em manutenção, nem tenta: uma pergunta por rodada já basta. Quem perdeu a vez entra na frente, a partir do nono dia.
+            if grep -q "em manutenção" dia.txt; then echo "Sicar em manutenção: o repasso fica para a próxima rodada"; exit 0; fi
+            ufs=$(printf '%s\n' $(python -m nossocar vencidos ramo/indice.json) $ufs | awk '!v[$0]++')
+          fi
+          [ -n "$ufs" ] || exit 0
           mkdir -p bases
           for uf in $ufs; do
             GH_REPO="${{ github.repository_owner }}/dados-$(python -c "import sys; from nossocar.coletor import regiao_de as r; print(r(sys.argv[1]))" $uf)" bash ferramentas/cofre.sh leitura $uf bases
