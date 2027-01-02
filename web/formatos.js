@@ -15,10 +15,26 @@ const Formatos = (() => {
   const junta = l => { const r = new Uint8Array(l.reduce((s, x) => s + x.length, 0)); let i = 0; for (const x of l) { r.set(x, i); i += x.length } return r };
   const xml = s => String(s ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
-  const geojson = (itens, campos, nome) => utf(JSON.stringify({ type: "FeatureCollection", name: nome, crs: { type: "name", properties: { name: "urn:ogc:def:crs:EPSG::4674" } },
+  /* ---------- de onde veio o arquivo ---------- */
+  const SITIO = "https://nossocar.github.io/nossocar/", CREDITO = `Fonte: Sicar, Ibama e Inpe, via NossoCAR (${SITIO})`, CREDITO_SICAR = `Fonte: Sicar, via NossoCAR (${SITIO})`;
+  /* A marca de origem é o ponto em que cada contorno começa a ser escrito. Um contorno fechado pode começar em qualquer um dos seus pontos:
+     escolhemos qual pela conta sha256(chave|código|número do contorno). Os pontos, a ordem, o sentido e a área não mudam, e a marca é a mesma
+     para todo mundo: diz de onde o arquivo saiu, nunca quem baixou. Quem lê a marca é nossocar/origem.py. */
+  const CHAVE = "NossoCAR";
+  function comeco(a, sorte) {
+    const n = a.length, [x0, y0] = a[0]; if (n < 4) return 0; let s = 0, k = 0, vezes = 1;
+    for (let i = 0; i < n; i++) { const p = a[i], q = a[(i + 1) % n]; s += (p[0] - x0) * (q[1] - y0) - (q[0] - x0) * (p[1] - y0); if (!i) continue; const d = p[0] - a[k][0] || p[1] - a[k][1]; if (d < 0) { k = i; vezes = 1 } else if (!d) vezes++ }
+    if (!s || vezes > 1) return 0; const c = sorte() % n; return (k + (s > 0 ? c : n - c)) % n;
+  }
+  function marcar(pols, codigo, chave = CHAVE) {
+    if (!pols || !codigo || !chave) return pols; const N = typeof module !== "undefined" ? require("./nucleo.js") : Nucleo; let n = -1;
+    return pols.map(q => q.map(a => { n++; if (a.length < 4) return a; const f = a[0][0] === a.at(-1)[0] && a[0][1] === a.at(-1)[1], b = f ? a.slice(0, -1) : a, i = comeco(b, () => parseInt(N.sha256(`${chave}|${codigo}|${n}`).slice(0, 8), 16)); if (!i) return a; const r = [...b.slice(i), ...b.slice(0, i)]; if (f) r.push(r[0]); return r }));
+  }
+
+  const geojson = (itens, campos, nome, texto) => utf(JSON.stringify({ type: "FeatureCollection", name: nome, ...(texto ? { description: texto } : {}), crs: { type: "name", properties: { name: "urn:ogc:def:crs:EPSG::4674" } },
     features: itens.map(({ pols, p }) => ({ type: "Feature", properties: Object.fromEntries(campos.map(([c]) => [c, p[c] ?? null])), geometry: pols ? { type: "MultiPolygon", coordinates: pols.map(q => q.map((a, i) => vira(fecha(a), i > 0))) } : null })) }));
 
-  const kml = (itens, campos, nome) => utf(`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(nome)}</name><Style id="i"><LineStyle><color>ff48b8f4</color><width>1.5</width></LineStyle><PolyStyle><color>3348b8f4</color></PolyStyle></Style>\n` +
+  const kml = (itens, campos, nome, texto = "") => utf(`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(nome)}</name>${texto ? `<description>${xml(texto)}</description>` : ""}<Style id="i"><LineStyle><color>ff48b8f4</color><width>1.5</width></LineStyle><PolyStyle><color>3348b8f4</color></PolyStyle></Style>\n` +
     itens.map(({ pols, p }) => `<Placemark><name>${xml(p[campos[0][0]])}</name><styleUrl>#i</styleUrl><ExtendedData>${campos.slice(1).map(([c]) => `<Data name="${xml(c)}"><value>${xml(p[c])}</value></Data>`).join("")}</ExtendedData>${pols ? `<MultiGeometry>${pols.map(q => `<Polygon>${q.map((a, i) => { const t = i ? "innerBoundaryIs" : "outerBoundaryIs"; return `<${t}><LinearRing><coordinates>${fecha(a).map(v => v[0] + "," + v[1]).join(" ")}</coordinates></LinearRing></${t}>` }).join("")}</Polygon>`).join("")}</MultiGeometry>` : ""}</Placemark>`).join("\n") + "\n</Document></kml>\n");
 
   /* KML com uma pasta por assunto, cada uma na sua cor. camadas: [{ nome, cor: "rrggbb", cheio: 0 a 1, largura, itens: [{ nome, texto, pols }] }] */
@@ -126,10 +142,11 @@ const Formatos = (() => {
   /* CSV que o Excel em português abre direto: ponto e vírgula, vírgula decimal e marca de UTF-8. */
   const csv = (itens, campos) => utf("\ufeff" + [campos.map(c => c[0]).join(";"), ...itens.map(({ p }) => campos.map(([c, t]) => p[c] == null ? "" : t === "numero" ? String(p[c]).replace(".", ",") : /[;"\n]/.test(p[c]) ? `"${String(p[c]).replace(/"/g, '""')}"` : p[c]).join(";"))].join("\r\n") + "\r\n");
   const TIPOS = { gpkg: ["GeoPackage", "application/geopackage+sqlite3"], shp: ["Shapefile", "application/zip"], kml: ["KML, para o Google Earth", "application/vnd.google-earth.kml+xml"], geojson: ["GeoJSON", "application/geo+json"], csv: ["Planilha CSV, sem desenho", "text/csv"] };
-  /* Devolve [nome do arquivo, bytes, tipo]. */
-  async function montar(tipo, itens, campos, nome, descricao) {
-    const b = tipo === "gpkg" ? geopackage(itens, campos, nome, descricao) : tipo === "shp" ? await zip(shapefile(itens, campos, nome)) : tipo === "kml" ? kml(itens, campos, nome) : tipo === "geojson" ? geojson(itens, campos, nome) : csv(itens, campos); return [`${nome}.${tipo === "shp" ? "zip" : tipo}`, b, TIPOS[tipo][1]];
+  /* Devolve [nome do arquivo, bytes, tipo]. O crédito vai dentro de cada arquivo com desenho; a planilha fica só com as colunas. */
+  async function montar(tipo, itens, campos, nome, descricao = "", { credito = CREDITO, chave = CHAVE } = {}) {
+    const texto = [credito, descricao].filter(Boolean).join(". "); if (tipo !== "csv") itens = itens.map(t => ({ ...t, pols: marcar(t.pols, t.p.codigo, chave) }));
+    const b = tipo === "gpkg" ? geopackage(itens, campos, nome, texto) : tipo === "shp" ? await zip([...shapefile(itens, campos, nome), ["LEIA-ME.txt", utf([credito, descricao, "Coordenadas em SIRGAS 2000 (EPSG:4674)."].filter(Boolean).join("\r\n") + "\r\n")]]) : tipo === "kml" ? kml(itens, campos, nome, texto) : tipo === "geojson" ? geojson(itens, campos, nome, texto) : csv(itens, campos); return [`${nome}.${tipo === "shp" ? "zip" : tipo}`, b, TIPOS[tipo][1]];
   }
-  return { TIPOS, montar, geojson, kml, kmlPintado, shapefile, zip, geopackage, sqlite, csv };
+  return { TIPOS, CREDITO, CREDITO_SICAR, marcar, montar, geojson, kml, kmlPintado, shapefile, zip, geopackage, sqlite, csv };
 })();
 if (typeof module !== "undefined") module.exports = Formatos; else if (typeof Deno !== "undefined") globalThis.Formatos = Formatos;

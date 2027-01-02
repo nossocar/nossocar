@@ -16,3 +16,23 @@ begin
 end $$;
 revoke execute on function public.uso_da_api_v2(bigint, integer) from public, anon, authenticated;
 grant execute on function public.uso_da_api_v2(bigint, integer) to service_role;
+
+-- A chave da marca de origem (ver web/formatos.js). Nasce aqui dentro e não está escrita em lugar nenhum. Não abre nada: só diz em que ponto cada contorno começa.
+create table if not exists public.marca (unica boolean primary key default true check (unica), chave text not null check (length(chave) >= 32));
+alter table public.marca enable row level security;
+revoke all on public.marca from public, anon, authenticated, service_role;
+insert into public.marca (chave) values (replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')) on conflict do nothing;
+
+create or replace function public.chave_da_marca() returns text language sql stable security definer set search_path = '' as $$ select chave from public.marca $$;
+revoke execute on function public.chave_da_marca() from public, anon, authenticated;
+grant execute on function public.chave_da_marca() to service_role;
+
+-- Confere um arquivo sem mostrar a chave. Recebe [[código, número do contorno, pontos, posição], ...], como sai de "python -m nossocar origem ARQUIVO --medidas".
+create or replace function public.confere_marca(contornos jsonb) returns json language sql stable security definer set search_path = '' as $$
+  with c as (select (e->>0) as cod, (e->>1)::int as k, (e->>2)::int as n, (e->>3)::int as pos from jsonb_array_elements(contornos) e where (e->>2)::int >= 4)
+  select json_build_object('contornos', count(*),
+    'na_marca', count(*) filter (where pos = ('x' || left(encode(sha256(convert_to(m.chave || '|' || cod || '|' || k, 'UTF8')), 'hex'), 8))::bit(32)::bigint % n),
+    'ao_acaso', round(coalesce(sum(1.0 / n), 0), 1)) from c, public.marca m
+$$;
+revoke execute on function public.confere_marca(jsonb) from public, anon, authenticated;
+grant execute on function public.confere_marca(jsonb) to service_role;

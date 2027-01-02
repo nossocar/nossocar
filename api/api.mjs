@@ -28,7 +28,9 @@ export function criar({ N, C, R, L, F }, amb) {
   });
   const bloco = (M, cod) => parte(M.t, `imoveis/${M.m.ibge}/${N.particao(cod, M.r.particoes).toString(16).padStart(3, "0")}.json`) || [];
   const fonte = E => ({ sicar_lido_em: E.atual.lido || E.man.data, publicacao: E.man.publicacao, publicado_em: E.man.data, lista_do_ibama_de: E.cred?.total.ibama_em ?? null, cruzamentos_do_sicar_de: E.cred?.total.carga ?? null, raiz: E.man.raiz, manifesto_sha256: E.atual.manifesto });
-  const forma = pols => pols ? { type: "MultiPolygon", coordinates: pols } : null;
+  /* A marca de origem (ver formatos.js), aqui com uma chave que só a função conhece. Sem a chave, a resposta sai igual, só que sem marca. */
+  const CREDITO = F.CREDITO, chave = async () => await amb.chave?.().catch(() => null) ?? null, forma = (pols, cod, k) => pols ? { type: "MultiPolygon", coordinates: F.marcar(pols, cod, k) } : null;
+  const notaDe = E => `Publicação ${E.man.publicacao} de ${E.uf.toUpperCase()}, base de ${E.man.data.split("-").reverse().join("/")}. ${AVISO}`;
   const analisados = (M, hist) => { const { pubs, desde } = N.recentes(M.E.diario, M.E.man.data); return { ana: R.analisados(hist, pubs), desde } };
 
   async function achaImovel(cod) {
@@ -36,11 +38,11 @@ export function criar({ N, C, R, L, F }, amb) {
     const tenta = async uf => { const M = UFS.includes(uf) && await municipio(uf, m[2]), reg = M && bloco(M, cod).find(x => x[0] === cod); return reg ? { M, reg } : null };
     const D = await tenta(m[1].toLowerCase()); if (D) return D; const f = (await indices()).find(e => e.fora?.includes(cod)); const G = f && await tenta(f.uf); if (G) return G; throw new Erro(404, "Este código não está na base publicada.");
   }
-  function ficha({ M, reg }, completa) {
+  function ficha({ M, reg }, completa, k = null) {
     const hist = parte(M.t, `historico/${M.m.ibge}.json`) || [], x = M.c && C.achar(M.c, reg[0]), pols = reg[8] ? N.decodificar(reg[8]) : null, { ana } = analisados(M, hist), p = R.linha(reg, x, { municipio: M.m.nome, uf: M.E.uf, dia: M.E.man.data, analisado: ana.has(reg[0]) });
     if (!completa) return p; const s = R.montar(reg, x, (reg[10] || "").split(" ").filter(a => a && !(a === "R6" && N.porFamilia(reg[2], reg[6], reg[7], M.m.mf_ha)))), F = C.datas(M.E.cred, M.E.atual, M.E.man), datas = new Map(M.E.diario.split("\n").filter(Boolean).map(l => JSON.parse(l)).filter(l => l.resultado === "publicada").map(l => [l.publicacao, l.data]));
     return { imovel: p, resposta: { titulo: s.titulo.replace("\n", " "), resumo: s.resumo, o_que_muda: s.muda, quem_precisa_agir: s.quem, achados: s.achados.map(([, titulo, detalhe]) => ({ titulo, detalhe, fonte: C.origem(titulo, F, x) })) }, conferido: x ? C.conferidos(x).map(([item, resultado, ok]) => ({ item, resultado, ok, fonte: C.origem(item, F, x) })) : [], areas_protegidas: x ? x.areas.map(a => ({ tipo: ["terra indígena", "unidade de conservação", "território quilombola"][a.tema], nome: a.nome, categoria: a.tipo || null, area_ha: a.m2 / 1e4 })) : [],
-      mudancas: hist.filter(e => e[1] === reg[0]).map(([n, , tipo, antes, depois]) => ({ publicacao: n, data: datas.get(n) ?? null, tipo, antes, depois })), desenho: forma(pols), fonte: fonte(M.E), aviso: AVISO };
+      mudancas: hist.filter(e => e[1] === reg[0]).map(([n, , tipo, antes, depois]) => ({ publicacao: n, data: datas.get(n) ?? null, tipo, antes, depois })), desenho: forma(pols, reg[0], k), fonte: fonte(M.E), credito: CREDITO, aviso: AVISO };
   }
   const itemDe = (M, reg, ana) => ({ pols: reg[8] ? N.decodificar(reg[8]) : null, p: R.linha(reg, M.c && C.achar(M.c, reg[0]), { municipio: M.m.nome, uf: M.E.uf, dia: M.E.man.data, analisado: ana.has(reg[0]) }) });
 
@@ -51,7 +53,7 @@ export function criar({ N, C, R, L, F }, amb) {
       const M = await municipio(uf, E.man.municipios[k].ibge), mapas = parte(M.t, `mapas/${M.m.ibge}.json`) || []; versao = E;
       M.r.cod.forEach((c, i) => { if (M.r.sit[i] === 3 || !mapas[i] || Math.abs(M.r.x[i] / 1e5 - lo) > 1.5 || Math.abs(M.r.y[i] / 1e5 - la) > 1.5) return; const fino = N.decodificar(mapas[i], 5); if (!L.dentro(fino, lo, la) && L.distancia(fino, lo, la) > 60) return; const cod = N.codigo(M.m.ibge, c), reg = bloco(M, cod).find(x => x[0] === cod); if (reg?.[8] && L.dentro(N.decodificar(reg[8]), lo, la)) r.push(ficha({ M, reg })) });
     } }
-    return { ponto: { lat: la, lon: lo }, encontrados: r.length, imoveis: r.sort((a, b) => a.area_ha - b.area_ha), fonte: versao && fonte(versao), aviso: AVISO };
+    return { ponto: { lat: la, lon: lo }, encontrados: r.length, imoveis: r.sort((a, b) => a.area_ha - b.area_ha), fonte: versao && fonte(versao), credito: CREDITO, aviso: AVISO };
   }
 
   const ACHADO = { conferir: "agora", documento: "documento", nada: "nada", saber: "saber" }, SIT = { ativo: "AT", pendente: "PE", suspenso: "SU", cancelado: "CA" }, sim = v => /^(1|sim|true)$/i.test(v || "");
@@ -77,10 +79,10 @@ export function criar({ N, C, R, L, F }, amb) {
   async function responde(url) {
     const cam = url.pathname.replace(/^.*?\/api(?=\/|$)/, "").replace(/\/+$/, ""), q = url.searchParams, formato = (q.get("formato") || "json").toLowerCase(); let m;
     if (formato !== "json" && !F.TIPOS[formato]) throw new Erro(400, `formato aceita: json, ${Object.keys(F.TIPOS).join(", ")}.`);
-    if (!cam) return { corpo: { nome: "NossoCAR, consulta ao Cadastro Ambiental Rural", exemplos: { um_imovel: "/imovel/SC-4209102-0123456789ABCDEF0123456789ABCDEF", um_ponto: "/ponto?lat=-26.30&lon=-48.84", um_municipio: "/municipio/4209102?com=recompor&formato=gpkg" }, documentacao: amb.site + "nossocar/dados.html", limite: `${POR_MINUTO} pedidos por minuto`, aviso: AVISO } };
-    if (m = /^\/imovel\/([^/]+)$/.exec(cam)) { const D = await achaImovel(decodeURIComponent(m[1]).trim().toUpperCase()); if (formato === "json") return { corpo: ficha(D, true) }; const { ana } = analisados(D.M, parte(D.M.t, `historico/${D.M.m.ibge}.json`) || []); return { arquivo: await F.montar(formato, [itemDe(D.M, D.reg, ana)], R.CAMPOS, "nossocar-" + D.reg[0].toLowerCase(), AVISO) } }
+    if (!cam) return { corpo: { nome: "NossoCAR, consulta ao Cadastro Ambiental Rural", exemplos: { um_imovel: "/imovel/SC-4209102-0123456789ABCDEF0123456789ABCDEF", um_ponto: "/ponto?lat=-26.30&lon=-48.84", um_municipio: "/municipio/4209102?com=recompor&formato=gpkg" }, documentacao: amb.site + "nossocar/dados.html", limite: `${POR_MINUTO} pedidos por minuto`, credito: CREDITO, aviso: AVISO } };
+    if (m = /^\/imovel\/([^/]+)$/.exec(cam)) { const D = await achaImovel(decodeURIComponent(m[1]).trim().toUpperCase()); const k = await chave(); if (formato === "json") return { corpo: ficha(D, true, k) }; const { ana } = analisados(D.M, parte(D.M.t, `historico/${D.M.m.ibge}.json`) || []); return { arquivo: await F.montar(formato, [itemDe(D.M, D.reg, ana)], R.CAMPOS, "nossocar-" + D.reg[0].toLowerCase(), notaDe(D.M.E), { chave: k }) } }
     if (cam === "/ponto") { if (formato !== "json") throw new Erro(400, "ponto responde em json. Use o código encontrado em /imovel para baixar o desenho."); return { corpo: await ponto(q) } }
-    if (m = /^\/municipio\/(\d{7})$/.exec(cam)) { const f = await filtrar(m[1], q); if (formato !== "json") return { arquivo: await F.montar(formato, f.itens, R.CAMPOS, nomeDe(f.M), AVISO), paginas: f }; return { corpo: { municipio: { nome: f.M.m.nome, ibge: f.M.m.ibge, uf: f.M.E.uf.toUpperCase() }, total: f.total, pagina: f.pagina, paginas: f.paginas, analisados_desde: f.desde, imoveis: f.itens.map(t => sim(q.get("desenho")) ? { ...t.p, desenho: forma(t.pols) } : t.p), fonte: fonte(f.M.E), aviso: AVISO } } }
+    if (m = /^\/municipio\/(\d{7})$/.exec(cam)) { const f = await filtrar(m[1], q), k = await chave(); if (formato !== "json") return { arquivo: await F.montar(formato, f.itens, R.CAMPOS, nomeDe(f.M), notaDe(f.M.E), { chave: k }), paginas: f }; return { corpo: { municipio: { nome: f.M.m.nome, ibge: f.M.m.ibge, uf: f.M.E.uf.toUpperCase() }, total: f.total, pagina: f.pagina, paginas: f.paginas, analisados_desde: f.desde, imoveis: f.itens.map(t => sim(q.get("desenho")) ? { ...t.p, desenho: forma(t.pols, t.p.codigo, k) } : t.p), fonte: fonte(f.M.E), credito: CREDITO, aviso: AVISO } } }
     throw new Erro(404, "Não existe este endereço. Veja os exemplos na raiz da API.");
   }
 

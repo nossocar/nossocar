@@ -14,7 +14,7 @@ import pytest
 
 from simulador.dados import MUNICIPIOS, base, semana
 from simulador.servidor import Servidor
-from nossocar import amostra, carimbo, credito, geo, merkle, modelo, mudancas, qualidade, restricoes
+from nossocar import amostra, carimbo, credito, geo, merkle, modelo, mudancas, origem, qualidade, restricoes
 from nossocar.carteira import acompanhar, ler_lista
 from nossocar.diferencas import comparar, merece_atencao
 from nossocar.fonte import FonteArquivo, FonteWFS
@@ -1729,3 +1729,33 @@ def test_a_pagina_so_abre_aos_buscadores_quando_a_configuracao_manda(tmp_path):
             t = (d / f).read_text(encoding="utf-8")
             assert ("noindex" in t) is sobra, f
             assert "<title>" in t
+
+
+def test_a_marca_de_origem_diz_de_onde_o_arquivo_saiu(tmp_path):
+    """O contorno é o mesmo, só começa em outro ponto. Os três começos são os que testes/web.test.cjs confere no site."""
+    import math
+    cod = "SC-4209102-0123456789ABCDEF0123456789ABCDEF"
+
+    def roda(n, r, cx, cy, s=1):
+        return [[round(cx + r * math.cos(s * 2 * math.pi * i / n), 6), round(cy + r * math.sin(s * 2 * math.pi * i / n) * .8, 6)] for i in range(n)]
+
+    def comeca(a, p):
+        k = a.index(p)
+        return a[k:] + a[:k] + [p]
+    rodas = [roda(40, .02, -48.9, -26.3), roda(9, .004, -48.9, -26.3, -1), roda(25, .01, -48.8, -26.3, -1)]
+    marcados = [comeca(a, p) for a, p in zip(rodas, [[-48.885858, -26.288686], [-48.899305, -26.303151], [-48.79271, -26.294524]])]
+
+    def arquivo(aneis, **k):
+        d = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"codigo": cod, **k}, "geometry": {"type": "MultiPolygon", "coordinates": [aneis[:2], aneis[2:]]}}]}
+        (tmp_path / "a.geojson").write_text(json.dumps(d))
+        return origem.ler(tmp_path / "a.geojson")
+    assert origem.conferir(arquivo(marcados))["na_marca"] == 3
+    assert origem.conferir(arquivo([a[::-1] for a in marcados]))["na_marca"] == 3, "o sentido não importa"
+    assert origem.conferir(arquivo([comeca(a, a[0]) for a in rodas]))["na_marca"] == 0
+    assert origem.conferir(arquivo(marcados), "outra chave")["na_marca"] < 3
+    assert origem.medir([[0, 0], [1, 0], [0, 1], [0, 0]]) is None and origem.medir([[0, 0], [1, 1], [0, 2], [0, 0], [2, -1], [0, 0]]) is None
+
+    # com poucos contornos não se afirma nada; com muitos, a diferença para o acaso é enorme
+    assert not origem.conferir(arquivo(marcados))["do_nossocar"]
+    muitos = [[cod, k, 30, origem.lugar(origem.CHAVE, cod, k, 30)] for k in range(60)]
+    assert origem.conferir(muitos)["do_nossocar"] and not origem.conferir(muitos, "outra chave")["do_nossocar"]

@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from . import amostra as am
 from . import geo
-from . import coletor, consulta, credito, funcionamento, historia, mudancas, prodes, restricoes, verde
+from . import coletor, consulta, credito, funcionamento, historia, mudancas, origem, prodes, restricoes, verde
 from .carimbo import carimbar
 from .selo import selar
 from .carteira import acompanhar, ler_lista
@@ -42,6 +42,9 @@ def main():
     a.add_argument("--maximo-dias", type=int, help="falha se a última execução for mais antiga que isso")
     a = s.add_parser("comprovante", help="confere um comprovante ou um relatório em PDF (arquivo .html, .json ou .pdf)")
     a.add_argument("arquivo")
+    a = s.add_parser("origem", help="diz se os contornos de um GeoJSON saíram do site do NossoCAR, pela marca de origem")
+    a.add_argument("arquivo")
+    a.add_argument("--medidas", metavar="SAIDA", help="grava as medidas de cada contorno, para conferir no banco a marca da API")
     a = s.add_parser("carimbar", help="pede a uma autoridade externa um carimbo de tempo da última linha do diário")
     a.add_argument("origem", nargs="?", default="publico")
     a = s.add_parser("selar", help="acrescenta um elo à corrente dos selos, com a hora assinada por uma autoridade externa (ver selo.py)")
@@ -143,6 +146,15 @@ def main():
     a.add_argument("--megas", type=float, default=35, help="quanto a função pode entregar nesta noite")
     o = p.parse_args()
 
+    if o.cmd == "origem":
+        ms = origem.ler(o.arquivo)
+        if o.medidas:
+            with open(o.medidas, "w", encoding="utf-8") as f:
+                json.dump(ms, f, separators=(",", ":"))
+        r = origem.conferir(ms)
+        print(f"{r['contornos']} contornos lidos. {r['na_marca']} começam no lugar da marca do site; por acaso seriam cerca de {r['ao_acaso']}.")
+        print("O arquivo saiu do site do NossoCAR." if r["do_nossocar"] else "Não dá para dizer que saiu do site.")
+        return 0 if r["do_nossocar"] else 1
     if o.cmd == "verde":
         cfg = tomllib.load(open(o.config, "rb"))["leitor"]
         r = verde.rodada(mudancas.Leitor(cfg["url"].rsplit("/", 1)[0] + "/verde/lote", mudancas.assinatura_do_github(), pausa=.1, tentativas=2, espera=6), o.dados, o.acervo, o.minutos, o.megas)

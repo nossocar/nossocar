@@ -236,6 +236,20 @@ test("os arquivos de mapa abrem: GeoPackage é um SQLite válido, Shapefile e KM
   const j = JSON.parse(Buffer.from(await faz("geojson"))); assert.equal(j.features.length, 700); assert.equal(j.features[3].geometry, null); assert.match(Buffer.from(await faz("csv")).toString(), /233/);
 });
 
+test("a marca de origem só muda o ponto em que o contorno começa, e o crédito vai dentro de cada arquivo", async () => {
+  const F = require("../web/formatos.js"), cod = "SC-4209102-0123456789ABCDEF0123456789ABCDEF", roda = (n, r, cx, cy, sentido = 1) => { const a = Array.from({ length: n }, (_, i) => { const t = sentido * 2 * Math.PI * i / n; return [+(cx + r * Math.cos(t)).toFixed(6), +(cy + r * Math.sin(t) * .8).toFixed(6)] }); return [...a, a[0]] };
+  const pols = [[roda(40, .02, -48.9, -26.3), roda(9, .004, -48.9, -26.3, -1)], [roda(25, .01, -48.8, -26.3, -1)]], area = a => { let s = 0; for (let i = 0; i + 1 < a.length; i++) s += a[i][0] * a[i + 1][1] - a[i + 1][0] * a[i][1]; return s }, gira = (a, k) => { const b = a.slice(0, -1); return [...b.slice(k), ...b.slice(0, k), b[k]] };
+  const m = F.marcar(pols, cod); m.forEach((q, i) => q.forEach((a, j) => { const o = pols[i][j], k = o.findIndex(p => p.join() === a[0].join()); assert.deepEqual(a, gira(o, k)); assert.ok(Math.abs(area(a) - area(o)) < 1e-9) }));
+  assert.deepEqual(m.flat().map(a => a[0]), [[-48.885858, -26.288686], [-48.899305, -26.303151], [-48.79271, -26.294524]]);      // os mesmos três pontos que testes/test_nossocar.py confere em Python
+  assert.deepEqual(F.marcar(pols.map(q => q.map(a => gira([...a].reverse(), 3))), cod).flat().map(a => a[0]), m.flat().map(a => a[0]), "não depende de onde começava nem do sentido");
+  assert.deepEqual(F.marcar(pols, cod, null), pols); assert.deepEqual(F.marcar(pols, null), pols); assert.equal(F.marcar(null, cod), null); assert.notDeepEqual(F.marcar(pols, cod, "outra"), m);
+  const tri = [[[[0, 0], [1, 0], [0, 1], [0, 0]]]]; assert.deepEqual(F.marcar(tri, cod), tri); const laco = [[[[0, 0], [1, 1], [0, 2], [0, 0], [2, -1], [0, 0]]]]; assert.deepEqual(F.marcar(laco, cod), laco);
+  const campos = [["codigo", "texto"]], faz = async (t, o) => Buffer.from((await F.montar(t, [{ pols, p: { codigo: cod } }], campos, "teste", "Nota.", o))[1]), credito = "Fonte: Sicar, Ibama e Inpe, via NossoCAR (https://nossocar.github.io/nossocar/)";
+  const g = JSON.parse(await faz("geojson")); assert.equal(g.description, credito + ". Nota."); assert.deepEqual(g.features[0].geometry.coordinates.flat().map(a => a[0]), m.flat().map(a => a[0]));
+  assert.ok((await faz("kml")).toString().includes(`<description>${credito}. Nota.</description>`)); assert.ok((await faz("gpkg")).includes(credito)); assert.ok((await faz("shp")).includes("LEIA-ME.txt")); assert.equal((await faz("csv")).toString(), `\ufeffcodigo\r\n${cod}\r\n`);
+  assert.match(JSON.parse(await faz("geojson", { credito: F.CREDITO_SICAR })).description, /^Fonte: Sicar, via NossoCAR/); assert.deepEqual(JSON.parse(await faz("geojson", { chave: null })).features[0].geometry.coordinates[0][0][0], pols[0][0][0]);
+});
+
 test("quem mudou depois da carga do Sicar é medido por nós, com o nome da área e a origem à vista", () => {
   const C = require("../web/credito.js"), R = require("../web/resposta.js"), arq = { ibge: "4200606", k: 2, cod: "AABB", sit: "00", porte: "00", ibama: "2026-12-23", medido: true, app: true, areas: [["uc", "Parque Estadual da Serra", "PES"], ["ti", "Morro Alto", ""]], novos: ["BB"],
     x: { AA: [[0, 25000, 0, 0, 0], 0, 0, 0, 0, [[0, 25000]], 12000], BB: [[0, 40000, 0, 0, 0], 0, 0, 0, 0, [[0, 40000]]] } }, cod = k => "SC-4200606-" + k + "0".repeat(30), a = C.achar(arq, cod("AA")), b = C.achar(arq, cod("BB"));

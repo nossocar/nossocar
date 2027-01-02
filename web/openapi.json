@@ -3,7 +3,7 @@
  "info": {
   "title": "NossoCAR, API de leitura",
   "version": "1",
-  "description": "Duas formas de ler os mesmos dados. Consultas prontas: /imovel, /ponto e /municipio/{ibge} (sem extensão), no servidor indicado em cada uma. Base inteira: os arquivos estáticos terminados em .json e .txt. Sem chave e sem cadastro. Coordenadas em SIRGAS 2000 (EPSG:4674). Não traz nome, CPF, CNPJ nem contato.",
+  "description": "Duas formas de ler os mesmos dados. Consultas prontas: /imovel, /ponto e /municipio/{ibge} (sem extensão), no servidor indicado em cada uma. Base inteira: os arquivos estáticos terminados em .json e .txt. Sem chave e sem cadastro. Coordenadas em SIRGAS 2000 (EPSG:4674). Não traz nome, CPF, CNPJ nem contato. Todo arquivo com desenho e toda resposta das consultas prontas levam o crédito da fonte, no campo credito, na descrição ou no LEIA-ME.txt. Ao usar, cite: Fonte: Sicar, Ibama e Inpe, via NossoCAR (https://nossocar.github.io/nossocar/). Nas consultas prontas e nos arquivos montados no site, o ponto em que cada contorno começa é escolhido por nós, para reconhecer depois de onde o arquivo saiu. Os pontos, a ordem, o sentido e a área são os do Sicar, e a marca é a mesma para todo mundo: não diz quem baixou. Os arquivos da base inteira não têm marca.",
   "license": {
    "name": "AGPL-3.0-only",
    "url": "https://www.gnu.org/licenses/agpl-3.0.html"
